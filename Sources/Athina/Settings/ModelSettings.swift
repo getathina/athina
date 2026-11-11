@@ -1,9 +1,10 @@
 import AthinaCore
 import SwiftUI
 
-/// The Models pane: which provider answers and its key, and what it may spend
-/// first, as the two things a person must set, then each model and its effort,
-/// how often they are called, what the mentor model sees, and the understanding.
+/// The Models pane: which provider answers and its key, the TypeSafe key
+/// triage needs, and what they may spend first, as the things a person must
+/// set, then each model and its effort, how often they are called, what the
+/// mentor model sees, and the understanding.
 struct ModelSettings: View {
   @Environment(AppState.self)
   private var state
@@ -14,17 +15,11 @@ struct ModelSettings: View {
     Form {
       SettingsSaveFailureSection()
       ProviderSection()
+      TriageKeySection()
       SpendSection()
 
       Section(
         content: {
-          TierRows(
-            tier: "First look",
-            choices: ModelCatalog.choices(for: .triage, provider: provider),
-            provider: provider,
-            model: $state.settings.mentor.tierModels.triage,
-            effort: $state.settings.mentor.tierModels.triageEffort
-          )
           TierRows(
             tier: "Mentor",
             choices: ModelCatalog.choices(for: .mentor, provider: provider),
@@ -46,11 +41,11 @@ struct ModelSettings: View {
         footer: {
           Text(
             """
-            The first-look model takes a quick look whenever what you are doing changes and \
-            decides whether the mentor model should look closer. The understanding model \
-            rewrites what Athina believes you are working toward, only when the mentor model \
-            has not done so recently. Effort sets how much a model thinks before answering, \
-            for the models that offer the choice. Each provider keeps its own choices.
+            The mentor model writes a suggestion when the first look finds a moment worth a \
+            closer look, and answers your questions about it. The understanding model rewrites \
+            what Athina believes you are working toward, only when the mentor model has not \
+            done so recently. Effort sets how much a model thinks before answering, for the \
+            models that offer the choice. Each provider keeps its own choices.
             """
           )
         }
@@ -129,10 +124,9 @@ struct ModelSettings: View {
         footer: {
           Text(
             """
-            The first-look model receives text only: the app and window, the field you are working \
+            The first look receives text only: the app and window, the field you are working \
             in, the text read from the latest screen, and a short summary of recent events. \
-            Excluded apps and password fields are never captured, so they never reach either \
-            model.
+            Excluded apps and password fields are never captured, so they never reach any model.
             """
           )
         }
@@ -157,7 +151,7 @@ struct ProviderSection: View {
   var body: some View {
     @Bindable var state = state
     let picker = Picker("Provider", selection: $state.settings.mentor.provider) {
-      ForEach(ModelProvider.allCases) { choice in
+      ForEach(ModelProvider.chatProviders) { choice in
         Label {
           Text(choice.name)
         } icon: {
@@ -167,11 +161,69 @@ struct ProviderSection: View {
       }
     }
     .accessibilityIdentifier("models.provider")
+    let provider = state.settings.mentor.provider
     if state.clientMode.isOffline {
-      ReplayConnectionSection(header: "Model provider") { picker }
+      ReplayConnectionSection(provider: provider, header: "Model provider") { picker }
     } else {
-      APIKeySection(provider: state.settings.mentor.provider, header: "Model provider") {
+      APIKeySection(
+        provider: provider,
+        header: "Model provider",
+        keyLabel: "API key",
+        footer: ProviderSection.footer(for: provider),
+        identifier: "models"
+      ) {
         picker
+      }
+    }
+  }
+
+  /// What the provider's key section says about where calls go and who
+  /// bills them.
+  static func footer(for provider: ModelProvider) -> String {
+    var text =
+      """
+      Everything Athina asks is billed to your own account with \(provider.name), with the key \
+      you add here, and choosing a provider that sends to another company asks for your \
+      consent again. The key is kept safely on this Mac, shown to no one, and sent only to \
+      \(provider.name), and nothing is sent until one is saved.
+      """
+    if provider == .openCode {
+      text += " OpenCode passes what it is asked to Anthropic or OpenAI, whichever makes the model."
+    }
+    return text
+  }
+}
+
+/// The TypeSafe key that triage needs, whichever provider is chosen.
+///
+/// While calls are replayed it says what triage is replayed from instead.
+/// The Setup window's model page shows it too (`ModelPage`).
+struct TriageKeySection: View {
+  @Environment(AppState.self)
+  private var state
+
+  /// What the section says about triage, for a person rather than about how
+  /// it is built.
+  static let footer =
+    """
+    Triage takes a quick look each time what you are doing changes, using Jev, a model by \
+    TypeSafe, and decides whether the mentor model should look closer. It is billed to your \
+    TypeSafe account, with the key you add here. The key is kept safely on this Mac, shown to \
+    no one, and sent only to TypeSafe, and nothing is sent until one is saved.
+    """
+
+  var body: some View {
+    if state.clientMode.isOffline {
+      ReplayConnectionSection(provider: .typeSafe, header: "Triage") { EmptyView() }
+    } else {
+      APIKeySection(
+        provider: .typeSafe,
+        header: "Triage",
+        keyLabel: "TypeSafe API key",
+        footer: TriageKeySection.footer,
+        identifier: "models.triage"
+      ) {
+        EmptyView()
       }
     }
   }
@@ -226,15 +278,21 @@ enum APIKeyEntry {
   static let saveFailure = "Paste the whole key. It is one word with no spaces."
 }
 
-/// The provider in force's key: pasted here, kept in the login keychain, and
-/// tested with one tiny call, with `leading` first when the layout keeps the
-/// picker in this section.
+/// One key, the provider in force's or TypeSafe's: pasted here, kept in the
+/// login keychain, and tested with one tiny call, with `leading` first when
+/// the layout keeps the picker in this section.
+///
+/// `identifier` prefixes the controls' accessibility identifiers, so the two
+/// key sections' controls stay apart.
 private struct APIKeySection<Leading: View>: View {
   @Environment(AppState.self)
   private var state
 
   let provider: ModelProvider
   let header: String
+  let keyLabel: String
+  let footer: String
+  let identifier: String
   let leading: Leading
 
   @State private var draft = ""
@@ -243,9 +301,19 @@ private struct APIKeySection<Leading: View>: View {
   @State private var saveFailed = false
   @State private var confirmRemove = false
 
-  init(provider: ModelProvider, header: String, @ViewBuilder leading: () -> Leading) {
+  init(
+    provider: ModelProvider,
+    header: String,
+    keyLabel: String,
+    footer: String,
+    identifier: String,
+    @ViewBuilder leading: () -> Leading
+  ) {
     self.provider = provider
     self.header = header
+    self.keyLabel = keyLabel
+    self.footer = footer
+    self.identifier = identifier
     self.leading = leading()
   }
 
@@ -253,36 +321,38 @@ private struct APIKeySection<Leading: View>: View {
     Section(
       content: {
         leading
-        LabeledContent("API key") {
+        LabeledContent(keyLabel) {
           HStack(spacing: 8) {
-            SecureField("API key", text: $draft, prompt: Text(provider.keyPlaceholder))
+            SecureField(keyLabel, text: $draft, prompt: Text(provider.keyPlaceholder))
               .labelsHidden()
               .onSubmit(save)
               // The complaint is about the key that was saved; a new one being
               // typed has not been judged yet.
               .onChange(of: draft) { _, _ in saveFailed = false }
+              .accessibilityIdentifier("\(identifier).key")
             Button("Save", action: save)
               .disabled(APIKey.normalized(draft) == nil)
+              .accessibilityIdentifier("\(identifier).saveKey")
           }
         }
         if saveFailed {
           StatusLabel(APIKeyEntry.saveFailure, kind: .error)
         }
-        if let error = state.apiKeyError {
+        if let error = state.keyError(for: provider) {
           // The code's own text stays a tooltip away, as a failed call's does.
           StatusLabel(error, kind: .error)
-            .help(state.apiKeyErrorDetail ?? "")
+            .help(state.keyErrorDetail(for: provider) ?? "")
         }
         LabeledContent("Saved key") {
-          if let hint = state.apiKeyHint {
+          if let hint = state.keyHint(for: provider) {
             HStack(spacing: 8) {
               Text("Ends in \(hint)")
                 .monospacedDigit()
               Button("Remove…", role: .destructive) {
                 confirmRemove = true
               }
-              .accessibilityLabel("Remove saved key")
-              .accessibilityIdentifier("models.removeKey")
+              .accessibilityLabel("Remove saved \(provider.name) key")
+              .accessibilityIdentifier("\(identifier).removeKey")
             }
           } else {
             Text("None")
@@ -292,7 +362,8 @@ private struct APIKeySection<Leading: View>: View {
         LabeledContent(
           content: {
             Button("Test Connection", action: test)
-              .disabled(!state.hasAPIKey || testing)
+              .disabled(state.keyHint(for: provider) == nil || testing)
+              .accessibilityIdentifier("\(identifier).testConnection")
           },
           label: {
             Text("Connection")
@@ -327,7 +398,7 @@ private struct APIKeySection<Leading: View>: View {
       titleVisibility: .visible,
       actions: {
         Button("Remove Key") {
-          state.removeAPIKey()
+          state.removeAPIKey(for: provider)
           testResult = nil
         }
         Button("Cancel", role: .cancel) {}
@@ -343,22 +414,8 @@ private struct APIKeySection<Leading: View>: View {
     )
   }
 
-  private var footer: String {
-    var text =
-      """
-      Everything Athina asks is billed to your own account with \(provider.name), with the key \
-      you add here, and choosing a provider that sends to another company asks for your \
-      consent again. The key is kept safely on this Mac, shown to no one, and sent only to \
-      \(provider.name), and nothing is sent until one is saved.
-      """
-    if provider == .openCode {
-      text += " OpenCode passes what it is asked to Anthropic or OpenAI, whichever makes the model."
-    }
-    return text
-  }
-
   private func save() {
-    saveFailed = !state.saveAPIKey(draft)
+    saveFailed = !state.saveAPIKey(draft, for: provider)
     if saveFailed {
       Announce.post(APIKeyEntry.saveFailure)
     } else {
@@ -371,7 +428,7 @@ private struct APIKeySection<Leading: View>: View {
     testing = true
     testResult = nil
     Task {
-      let result = await state.testConnection()
+      let result = await state.testConnection(for: provider)
       testResult = result
       testing = false
       ConnectionResult.announce(result, replayed: false, provider: provider)
@@ -379,19 +436,22 @@ private struct APIKeySection<Leading: View>: View {
   }
 }
 
-/// Stands in for the key section while calls are replayed: there is no key to
-/// save, and Test Connection replays a recorded test call.
+/// Stands in for a key section while calls are replayed: there is no key to
+/// save, and Test Connection replays a recorded test call to `provider`, the
+/// provider in force or TypeSafe.
 private struct ReplayConnectionSection<Leading: View>: View {
   @Environment(AppState.self)
   private var state
 
+  let provider: ModelProvider
   let header: String
   let leading: Leading
 
   @State private var testing = false
   @State private var testResult: Result<String, ClaudeClientError>?
 
-  init(header: String, @ViewBuilder leading: () -> Leading) {
+  init(provider: ModelProvider, header: String, @ViewBuilder leading: () -> Leading) {
+    self.provider = provider
     self.header = header
     self.leading = leading()
   }
@@ -400,11 +460,13 @@ private struct ReplayConnectionSection<Leading: View>: View {
     Section(
       content: {
         leading
-        LabeledContent("Model calls") {
-          Text(state.clientModeLine ?? "Replay mode")
-            .multilineTextAlignment(.leading)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
+        if provider != .typeSafe {
+          LabeledContent("Model calls") {
+            Text(state.clientModeLine ?? "Replay mode")
+              .multilineTextAlignment(.leading)
+              .textSelection(.enabled)
+              .fixedSize(horizontal: false, vertical: true)
+          }
         }
         LabeledContent(
           content: {
@@ -417,7 +479,7 @@ private struct ReplayConnectionSection<Leading: View>: View {
               testing: testing,
               result: testResult,
               replayed: true,
-              provider: state.settings.mentor.provider
+              provider: provider
             )
           }
         )
@@ -426,13 +488,18 @@ private struct ReplayConnectionSection<Leading: View>: View {
         Text(header)
       },
       footer: {
-        Text(
-          """
-          Athina was launched to replay recorded calls, so every call is answered from fixture \
-          files, whichever provider is chosen. No key is read, nothing is sent to any provider, \
-          and nothing is billed. Launch Athina without --replay to use your saved keys.
-          """
-        )
+        if provider == .typeSafe {
+          Text("Triage is answered from the same recorded calls.")
+        } else {
+          Text(
+            """
+            Athina was launched to replay recorded calls, so every call is answered from \
+            fixture files, whichever provider is chosen. No key is read, nothing is sent to any \
+            provider, and nothing is billed. Launch Athina without --replay to use your saved \
+            keys.
+            """
+          )
+        }
       }
     )
   }
@@ -441,14 +508,10 @@ private struct ReplayConnectionSection<Leading: View>: View {
     testing = true
     testResult = nil
     Task {
-      let result = await state.testConnection()
+      let result = await state.testConnection(for: provider)
       testResult = result
       testing = false
-      ConnectionResult.announce(
-        result,
-        replayed: true,
-        provider: state.settings.mentor.provider
-      )
+      ConnectionResult.announce(result, replayed: true, provider: provider)
     }
   }
 }
@@ -557,9 +620,10 @@ struct SpendSection: View {
           Text(
             """
             Spend is estimated from how much text each answer reports reading and writing, at \
-            these prices. Providers list them in dollars per million tokens, and a token is \
-            about \(TokenEstimate.charactersPerToken) characters of text. Update them when \
-            \(state.settings.mentor.provider.name)'s pricing changes.
+            these prices, across every provider. Providers list them in dollars per million \
+            tokens, and a token is about \(TokenEstimate.charactersPerToken) characters of text. \
+            Update them when \(state.settings.mentor.provider.name)'s or TypeSafe's pricing \
+            changes.
             """
           )
         }
@@ -602,6 +666,7 @@ private struct SpendDetailRows: View {
         PriceTableEditor(
           table: $state.settings.mentor.prices,
           models: ModelCatalog.models(for: state.settings.mentor.provider)
+            + ModelCatalog.models(for: .typeSafe)
         )
       }
       .accessibilityIdentifier("models.prices")

@@ -55,12 +55,52 @@ struct ReplayLoopTests {
     )
   }
 
+  /// A TypeSafe call of `kind` that answers triage's questions with a
+  /// verdict of `worthALook`.
+  static func jevFixture(
+    _ kind: String,
+    worthALook: Bool,
+    model: String = "jev-1.14.0",
+    promptVersion: Int = MentorPrompts.version
+  ) -> ReplayClaudeClient.Entry {
+    ReplayClaudeClient.Entry(
+      name: "\(kind)-typesafe.json",
+      fixture: CallFixture(
+        identity: CallIdentity(kind: kind, promptVersion: promptVersion),
+        recordedAt: Date(timeIntervalSince1970: 1_789_000_000),
+        exchange: .systemOne(
+          JevRequest(
+            model: model,
+            state: "App: TextEdit",
+            questions: MentorPrompts.triageQuestions(contexts: [])
+          ),
+          .success(
+            JevResponse(
+              model: model,
+              answers: ScriptedClaudeClient.triageAnswers(worthALook: worthALook),
+              usage: Usage(inputTokens: 1300, outputTokens: 30)
+            )
+          )
+        ),
+        latency: 0.2,
+        cost: 0.0001
+      )
+    )
+  }
+
+  /// Every call the loop makes, by kind and API: triage asks TypeSafe, Test
+  /// Connection asks either, and every other kind asks the chosen provider.
+  static let calls: [(kind: String, systemOne: Bool)] = ModelTier.allCases.flatMap {
+    tier -> [(kind: String, systemOne: Bool)] in
+    switch tier {
+    case .triage: [(tier.rawValue, true)]
+    case .test: [(tier.rawValue, false), (tier.rawValue, true)]
+    case .mentor, .followUp, .understanding: [(tier.rawValue, false)]
+    }
+  }
+
   private static let candidateAndSuggestion = [
-    fixture(
-      "triage",
-      #"{"worth_a_look": true, "reason": "Renaming files one at a time"}"#,
-      model: "claude-haiku-4-5-20251001"
-    ),
+    jevFixture("triage", worthALook: true),
     fixture(
       "mentor",
       #"""
@@ -117,6 +157,7 @@ struct ReplayLoopTests {
     )
     #expect(keys.loadCount == 0)
     #expect(await h.hasAPIKey)
+    #expect(await h.hasTriageKey)
 
     // Test Connection in replay mode replays too, and still reads no key.
     #expect(await h.testConnection() == .failure(.replay("no recorded test call to replay")))
@@ -144,7 +185,7 @@ struct ReplayLoopTests {
     let h = await Harness(
       journal: journal,
       client: client,
-      keyStore: InMemoryKeyStore(key: "sk-ant-test")
+      keyStore: InMemoryKeyStore(keys: [.anthropic: "sk-ant-test", .typeSafe: "ts-test"])
     )
     #expect(await h.currentStatus().availability == .ready)
     #expect(await h.testConnection() == .failure(.notSent(client.reason)))
@@ -407,11 +448,25 @@ struct ReplayLoopTests {
       \(entry.fixture.identity.promptVersion), the current prompt version is \(current)
       """
     }
-    let kinds = Set(loaded.map(\.fixture.identity.kind))
-    let uncovered = ModelTier.allCases.map(\.rawValue).filter { !kinds.contains($0) }.map {
-      "tier \($0) has no fixture"
+    func covers(_ call: (kind: String, systemOne: Bool)) -> Bool {
+      loaded.contains {
+        $0.fixture.identity.kind == call.kind && $0.fixture.isSystemOne == call.systemOne
+      }
     }
-    let findings = stale + uncovered
+    let uncovered = calls.filter { !covers($0) }.map {
+      "tier \($0.kind) has no \($0.systemOne ? "TypeSafe " : "")fixture"
+    }
+    let unmade = loaded.filter { entry in
+      !calls.contains {
+        $0.kind == entry.fixture.identity.kind && $0.systemOne == entry.fixture.isSystemOne
+      }
+    }.map {
+      """
+      \($0.name) records a \($0.fixture.isSystemOne ? "TypeSafe" : "Messages") \
+      \($0.fixture.identity.kind) call, which the loop no longer makes
+      """
+    }
+    let findings = stale + uncovered + unmade
     guard !findings.isEmpty else { return true }
     let report =
       [
@@ -436,7 +491,7 @@ struct ReplayLoopTests {
         """
         The committed fixtures are current: \
         \(Plural.count(loaded.count, "fixture", "fixtures")) recorded with prompt version \
-        \(MentorPrompts.version), and every tier has one.
+        \(MentorPrompts.version), and every call the loop makes has one.
         """
       )
     }
@@ -452,10 +507,11 @@ struct ReplayLoopTests {
     )
     defer { try? FileManager.default.removeItem(at: directory) }
     try CallFixtureFiles.write(
-      CallFixtureTests.fixture(
-        kind: ModelTier.triage.rawValue,
+      Self.jevFixture(
+        ModelTier.triage.rawValue,
+        worthALook: true,
         promptVersion: MentorPrompts.version - 1
-      ),
+      ).fixture,
       to: directory,
       redacting: ""
     )
@@ -480,14 +536,35 @@ struct ReplayLoopTests {
         """
       )
         && text.contains("- tier \(ModelTier.test.rawValue) has no fixture")
+        && text.contains("- tier \(ModelTier.test.rawValue) has no TypeSafe fixture")
         && !text.contains("tier \(ModelTier.mentor.rawValue) has no fixture")
+        && !text.contains("tier \(ModelTier.triage.rawValue) has no")
         && text.contains("make record")
     }
 
-    let complete = ModelTier.allCases.map { tier in
-      (name: "\(tier.rawValue).json", fixture: CallFixtureTests.fixture(kind: tier.rawValue))
+    let complete = Self.calls.map { call in
+      call.systemOne
+        ? (
+          name: "\(call.kind)-typesafe.json",
+          fixture: Self.jevFixture(call.kind, worthALook: false).fixture
+        )
+        : (name: "\(call.kind).json", fixture: CallFixtureTests.fixture(kind: call.kind))
     }
     #expect(Self.expectCurrent(complete))
+    // A triage recording from before triage asked TypeSafe is named.
+    withKnownIssue {
+      #expect(
+        !Self.expectCurrent(
+          complete + [
+            (name: "old-triage.json", fixture: CallFixtureTests.fixture(kind: "triage"))
+          ]
+        )
+      )
+    } matching: { issue in
+      issue.comments.map(\.rawValue).joined().contains(
+        "old-triage.json records a Messages triage call, which the loop no longer makes"
+      )
+    }
   }
 
   @Test func theCommittedFixturesCarryEveryPathAndHoldNoKey() throws {
@@ -495,7 +572,7 @@ struct ReplayLoopTests {
     let loaded = try CallFixtureFiles.load(from: directory)
     let triage = loaded.filter { $0.fixture.identity.kind == ModelTier.triage.rawValue }.compactMap
     { entry in
-      (try? entry.fixture.result.get()).flatMap { MentorLoop.decode(TriageVerdict.self, from: $0) }
+      (try? entry.fixture.jevResult?.get()).flatMap { TriageVerdict(jev: $0, contexts: []) }
     }
     #expect(
       triage.contains { $0.worthALook },
@@ -504,7 +581,7 @@ struct ReplayLoopTests {
     #expect(triage.contains { !$0.worthALook }, "a triage recording must pass on a moment")
     let mentor = loaded.filter { $0.fixture.identity.kind == ModelTier.mentor.rawValue }.compactMap
     { entry in
-      (try? entry.fixture.result.get()).flatMap { MentorLoop.decode(MentorVerdict.self, from: $0) }
+      (try? entry.fixture.result?.get()).flatMap { MentorLoop.decode(MentorVerdict.self, from: $0) }
     }
     #expect(
       mentor.contains { ($0.suggestion?.confidence ?? 0) >= MentorSettings().minimumConfidence },
@@ -518,7 +595,7 @@ struct ReplayLoopTests {
       $0.fixture.identity.kind == ModelTier.understanding.rawValue
     }
     let refreshes = refreshEntries.compactMap { entry in
-      (try? entry.fixture.result.get()).flatMap {
+      (try? entry.fixture.result?.get()).flatMap {
         MentorLoop.decode(UnderstandingVerdict.self, from: $0)
       }
     }
@@ -571,9 +648,7 @@ struct ReplayLoopTests {
       // debounce never holds a moment and the cycle carries on.
       let h = await Harness(journal: journal, client: client, settings: settings, clock: clock)
       let verdict = try #require(
-        (try? entry.fixture.result.get()).flatMap {
-          MentorLoop.decode(TriageVerdict.self, from: $0)
-        }
+        (try? entry.fixture.jevResult?.get()).flatMap { TriageVerdict(jev: $0, contexts: []) }
       )
       let standing = await h.currentUnderstanding()
       let before = await client.servedCount
@@ -602,7 +677,7 @@ struct ReplayLoopTests {
         nextMentor += 1
         #expect(served[1].fixtureName == mentorEntry.name)
         let reply = try #require(
-          (try? mentorEntry.fixture.result.get()).flatMap {
+          (try? mentorEntry.fixture.result?.get()).flatMap {
             MentorLoop.decode(MentorVerdict.self, from: $0)
           }
         )
@@ -648,12 +723,21 @@ struct ReplayLoopTests {
     #expect(!shown.isEmpty, "the committed fixtures must show at least one suggestion")
     let again = try #require(lastHarness)
 
-    // Test Connection replays the recorded test call.
+    // Test Connection replays the recorded test call to each.
     let testEntry = try #require(
-      client.entries.first { $0.fixture.identity.kind == ModelTier.test.rawValue }
+      client.entries.first {
+        $0.fixture.identity.kind == ModelTier.test.rawValue && !$0.fixture.isSystemOne
+      }
     )
-    let testModel = try testEntry.fixture.result.get().model
+    let testModel = try #require(try testEntry.fixture.result?.get().model)
     #expect(await again.testConnection() == .success(testModel))
+    let triageTestEntry = try #require(
+      client.entries.first {
+        $0.fixture.identity.kind == ModelTier.test.rawValue && $0.fixture.isSystemOne
+      }
+    )
+    let triageTestModel = try #require(try triageTestEntry.fixture.jevResult?.get().model)
+    #expect(await again.testTriageConnection() == .success(triageTestModel))
 
     let calls = try await journal.recentModelCalls(limit: 100)
     #expect(!calls.isEmpty)
@@ -679,7 +763,7 @@ struct ReplayLoopTests {
       client.entries.first { $0.fixture.identity.kind == ModelTier.understanding.rawValue }
     )
     let verdict = try #require(
-      (try? entry.fixture.result.get()).flatMap {
+      (try? entry.fixture.result?.get()).flatMap {
         MentorLoop.decode(UnderstandingVerdict.self, from: $0)
       }
     )
@@ -741,7 +825,7 @@ struct ReplayLoopTests {
     #expect(call.outcome == .refreshed)
     #expect(call.detail == verdict.reason.withPlainDashes)
     #expect(call.replayed && call.cost == 0)
-    #expect(call.model == (try entry.fixture.result.get()).model)
+    #expect(call.model == (try entry.fixture.result?.get())?.model)
     #expect(status.spendThisHour == 0)
     #expect(status.callsThisHour == 0)
 

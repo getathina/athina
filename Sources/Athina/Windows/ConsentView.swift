@@ -51,6 +51,9 @@ struct ConsentPage: View {
           Text(disclosure.destination)
             .font(.callout)
             .fixedSize(horizontal: false, vertical: true)
+          Text(disclosure.triage)
+            .font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
         }
       }
 

@@ -328,9 +328,10 @@ public struct ModelCallRecord: Codable, Equatable, Sendable, Identifiable {
   ///
   /// The usage is the recorded call's; the cost is zero.
   public var replayed: Bool
-  /// Whose API answered, which the menu names with the model.
+  /// Whose API answered, which the menu names with the model: TypeSafe for
+  /// triage, the provider in force for every other call.
   ///
-  /// For a replayed call, the provider in force when it was replayed.
+  /// For a replayed call, the one the call would have gone to live.
   public var provider: ModelProvider
 
   /// Creates a call record, with an id of 0 until the journal stores it.
@@ -387,6 +388,8 @@ public struct MentorStatus: Equatable, Sendable {
     case ready
     case disabled
     case noAPIKey
+    /// No TypeSafe key is saved, so nothing is triaged.
+    case noTriageKey
     case capReached(until: Date)
 
     /// The availability as the debug panel's badge reads it.
@@ -396,6 +399,7 @@ public struct MentorStatus: Equatable, Sendable {
       case .ready: "Ready"
       case .disabled: "Off in Settings"
       case .noAPIKey: "No API key"
+      case .noTriageKey: "No TypeSafe key"
       case .capReached: "Spend cap reached"
       }
     }
@@ -407,7 +411,7 @@ public struct MentorStatus: Equatable, Sendable {
     public var formsUnderstanding: Bool {
       switch self {
       case .ready, .capReached: true
-      case .noConsent, .disabled, .noAPIKey: false
+      case .noConsent, .disabled, .noAPIKey, .noTriageKey: false
       }
     }
   }

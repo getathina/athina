@@ -154,6 +154,14 @@ final class AppState {
   /// the tooltip of what Settings and the menu say about it; nil once a save
   /// succeeds.
   private(set) var settingsSaveFailure: String?
+  /// Last four characters of the saved TypeSafe key, which triage needs, or
+  /// nil when there is none.
+  private(set) var typeSafeKeyHint: String?
+  /// What went wrong with the saved TypeSafe key, in Athina's words, or nil.
+  private(set) var typeSafeKeyError: String?
+  /// The code's own text for `typeSafeKeyError`, kept for its tooltip and
+  /// the log.
+  private(set) var typeSafeKeyErrorDetail: String?
 
   // MARK: Callouts and voice state
 
@@ -378,6 +386,7 @@ final class AppState {
         .anthropic: "sk-ant-sample-key-0000-7Q2x",
         .openAI: "sk-proj-sample-key-0000-Vn3c",
         .openCode: "sk-sample-zen-key-0000-Qp8d",
+        .typeSafe: "ts-sample-key-0000-Jv4k",
       ])
     isSample = true
     self.settings = settings
@@ -756,8 +765,9 @@ final class AppState {
   /// asks for consent to it without leaving the walk.
   var setupIsOpen = false
 
-  /// Whether the model page is still needed: a live run with no key saved.
-  var needsAPIKey: Bool { !clientMode.isOffline && !hasAPIKey }
+  /// Whether the model page is still needed: a live run missing the
+  /// provider's key or the TypeSafe key.
+  var needsAPIKey: Bool { !clientMode.isOffline && (!hasAPIKey || !hasTypeSafeKey) }
 
   /// Opens the Setup window on a page, on its own unless a walk through is
   /// already open, or brings forward an unanswered consent page it shows
@@ -958,19 +968,48 @@ final class AppState {
   // MARK: API key
 
   var hasAPIKey: Bool { apiKeyHint != nil }
+  /// Whether a TypeSafe key is saved, which triage needs.
+  var hasTypeSafeKey: Bool { typeSafeKeyHint != nil }
 
-  /// Saves a new key for the provider in force to the Keychain.
+  /// The last four characters of the saved key for `provider`, the provider
+  /// in force or TypeSafe.
+  func keyHint(for provider: ModelProvider) -> String? {
+    provider == .typeSafe ? typeSafeKeyHint : apiKeyHint
+  }
+
+  /// Why the key for `provider` could not be saved, read or removed, in
+  /// Athina's words, if it could not.
+  func keyError(for provider: ModelProvider) -> String? {
+    provider == .typeSafe ? typeSafeKeyError : apiKeyError
+  }
+
+  /// The code's own text for `keyError(for:)`, kept for its tooltip.
+  func keyErrorDetail(for provider: ModelProvider) -> String? {
+    provider == .typeSafe ? typeSafeKeyErrorDetail : apiKeyErrorDetail
+  }
+
+  private func setKeyError(_ message: String?, detail: Error? = nil, for provider: ModelProvider) {
+    let detail = detail.map { String(describing: $0) }
+    if provider == .typeSafe {
+      typeSafeKeyError = message
+      typeSafeKeyErrorDetail = detail
+    } else {
+      apiKeyError = message
+      apiKeyErrorDetail = detail
+    }
+  }
+
+  /// Saves a new key for `provider`, the provider in force or TypeSafe, to
+  /// the Keychain.
   ///
   /// Returns false when the text is not usable as a key, or when the
-  /// Keychain save fails, which `apiKeyError` then says.
+  /// Keychain save fails, which `keyError(for:)` then says.
   @discardableResult
-  func saveAPIKey(_ raw: String) -> Bool {
+  func saveAPIKey(_ raw: String, for provider: ModelProvider) -> Bool {
     guard let key = APIKey.normalized(raw) else { return false }
-    let provider = settings.mentor.provider
     do {
       try keyStore.save(key, for: provider)
-      apiKeyError = nil
-      apiKeyErrorDetail = nil
+      setKeyError(nil, for: provider)
       AppState.log.notice(
         """
         \(provider.rawValue, privacy: .public) api key saved \
@@ -978,67 +1017,95 @@ final class AppState {
         """
       )
     } catch {
-      apiKeyError = "The key could not be saved on this Mac. Try again."
-      apiKeyErrorDetail = String(describing: error)
+      setKeyError(
+        "The key could not be saved on this Mac. Try again.",
+        detail: error,
+        for: provider
+      )
       AppState.log.error("api key save failed: \(String(describing: error), privacy: .public)")
-      Announce.post(apiKeyError ?? "")
+      Announce.post(keyError(for: provider) ?? "")
     }
     reloadKeyHint()
     Task { await mentor?.apiKeyChanged() }
-    return apiKeyError == nil
+    return keyError(for: provider) == nil
   }
 
-  /// Deletes the provider in force's key from the Keychain.
-  func removeAPIKey() {
-    let provider = settings.mentor.provider
+  /// Deletes the key for `provider`, the provider in force or TypeSafe, from
+  /// the Keychain.
+  func removeAPIKey(for provider: ModelProvider) {
     do {
       try keyStore.delete(for: provider)
-      apiKeyError = nil
-      apiKeyErrorDetail = nil
+      setKeyError(nil, for: provider)
       AppState.log.notice("\(provider.rawValue, privacy: .public) api key removed")
       Announce.post("Saved \(provider.name) API key removed")
     } catch {
-      apiKeyError = "The saved key could not be removed. Try again."
-      apiKeyErrorDetail = String(describing: error)
+      setKeyError("The saved key could not be removed. Try again.", detail: error, for: provider)
       AppState.log.error("api key removal failed: \(String(describing: error), privacy: .public)")
-      Announce.post(apiKeyError ?? "")
+      Announce.post(keyError(for: provider) ?? "")
     }
     reloadKeyHint()
     Task { await mentor?.apiKeyChanged() }
   }
 
-  /// One tiny request; the result is the answering model's id or the API's error text.
-  func testConnection() async -> Result<String, ClaudeClientError> {
+  /// One tiny request to `provider`, the provider in force or TypeSafe; the
+  /// result is the answering model's id or the API's error text.
+  func testConnection(for provider: ModelProvider) async -> Result<String, ClaudeClientError> {
     guard let mentor else { return .failure(.transport("the mentor loop is not running")) }
-    return await mentor.testConnection()
+    return provider == .typeSafe
+      ? await mentor.testTriageConnection() : await mentor.testConnection()
   }
 
-  /// Reads the provider in force's key's last four characters off the main
-  /// thread: the keychain can block on its own prompt, and the rest of the
-  /// app must not wait.
+  /// Reads the last four characters of the provider in force's key and of
+  /// the TypeSafe key off the main thread: the keychain can block on its own
+  /// prompt, and the rest of the app must not wait.
   private func reloadKeyHint() {
     let keyStore = keyStore
     let provider = settings.mentor.provider
     Task { [weak self] in
-      let outcome: Result<String?, Error>
-      do {
-        outcome = .success(
-          try await keyStore.loadInBackground(for: provider).map(APIKey.lastFour)
+      let outcome = await AppState.hint(for: provider, in: keyStore)
+      let typeSafe = await AppState.hint(for: .typeSafe, in: keyStore)
+      guard let self else { return }
+      switch typeSafe {
+      case .success(let hint):
+        self.typeSafeKeyHint = hint
+      case .failure(let error):
+        self.typeSafeKeyHint = nil
+        self.setKeyError(
+          "The saved key could not be read. Paste it again.",
+          detail: error,
+          for: .typeSafe
         )
-      } catch {
-        outcome = .failure(error)
+        AppState.log.error(
+          "typesafe key read failed: \(String(describing: error), privacy: .public)"
+        )
       }
       // A switch while the keychain was read reads again for the new one.
-      guard let self, self.settings.mentor.provider == provider else { return }
+      guard self.settings.mentor.provider == provider else { return }
       switch outcome {
       case .success(let hint):
         self.apiKeyHint = hint
       case .failure(let error):
         self.apiKeyHint = nil
-        self.apiKeyError = "The saved key could not be read. Paste it again."
-        self.apiKeyErrorDetail = String(describing: error)
+        self.setKeyError(
+          "The saved key could not be read. Paste it again.",
+          detail: error,
+          for: provider
+        )
         AppState.log.error("api key read failed: \(String(describing: error), privacy: .public)")
       }
+    }
+  }
+
+  /// The last four characters of the key for `provider` in `keyStore`, read
+  /// off the main thread.
+  private static func hint(
+    for provider: ModelProvider,
+    in keyStore: any KeyStore
+  ) async -> Result<String?, Error> {
+    do {
+      return .success(try await keyStore.loadInBackground(for: provider).map(APIKey.lastFour))
+    } catch {
+      return .failure(error)
     }
   }
 
@@ -1561,11 +1628,21 @@ final class AppState {
     if !settings.hasConsent {
       return MenuModel.StatusAction(title: "Allow Watching…", command: .openConsent)
     }
-    guard !clientMode.isOffline, mentorStatus.availability == .noAPIKey else { return nil }
-    return MenuModel.StatusAction(
-      title: "Add API Key…",
-      command: .openSettings(pane: SettingsPane.models.rawValue)
-    )
+    guard !clientMode.isOffline else { return nil }
+    switch mentorStatus.availability {
+    case .noAPIKey:
+      return MenuModel.StatusAction(
+        title: "Add API Key…",
+        command: .openSettings(pane: SettingsPane.models.rawValue)
+      )
+    case .noTriageKey:
+      return MenuModel.StatusAction(
+        title: "Add TypeSafe Key…",
+        command: .openSettings(pane: SettingsPane.models.rawValue)
+      )
+    case .noConsent, .ready, .disabled, .capReached:
+      return nil
+    }
   }
 
   /// The menu bar item's menu, which the menu bar extra draws and the
@@ -2137,7 +2214,8 @@ final class AppState {
     case .ready, .capReached:
       let spend = Formatting.dollars(mentorStatus.spendThisHour)
       let cap = Formatting.dollars(settings.mentor.hourlySpendCap)
-      let line = "Mentor: \(spend) of \(cap) this hour via \(settings.mentor.provider.name)"
+      let line =
+        "Mentor: \(spend) of \(cap) this hour via \(settings.mentor.provider.name) and TypeSafe"
       if case .capReached = mentorStatus.availability {
         return "\(line), limit reached"
       }
@@ -2149,6 +2227,7 @@ final class AppState {
     case .disabled: return "Mentor: off"
     case .noConsent: return "Mentor: not allowed to send"
     case .noAPIKey: return "Mentor: no \(settings.mentor.provider.name) API key"
+    case .noTriageKey: return "Mentor: no TypeSafe API key"
     }
   }
 

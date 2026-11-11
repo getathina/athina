@@ -31,7 +31,7 @@ Anything that sends, stores or shows what Athina sensed beyond what
 
 - Screen content, window titles, accessibility text, transcripts or the
   understanding reaching any network peer other than the chosen provider's
-  host ([Privacy model](docs/privacy.md) lists them), or reaching it outside
+  host and TypeSafe's for triage ([Privacy model](docs/privacy.md) lists them), or reaching it outside
   the mentor loop and Test Connection.
 - An excluded app or a secure text field being captured, read, recognized or
   sent.

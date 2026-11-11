@@ -222,13 +222,17 @@ import Testing
     #expect(ClockFormat.time(afternoon) == "15:23:06")
     #expect(ClockFormat.hourAndMinute(afternoon) == "15:23")
     #expect(ClockFormat.dayAndTime(afternoon) == "Sep 14 at 15:23")
-    #expect(
-      PromptBuilder.triageMessage(
+    guard
+      case .object(let state) = PromptBuilder.triageState(
         observation: Fixtures.observation(at: afternoon),
         recentEvents: [],
         now: afternoon
-      ).hasPrefix("Time: 15:23:06\n")
-    )
+      )
+    else {
+      Issue.record("the triage state is not an object")
+      return
+    }
+    #expect(state["time"] == "15:23:06")
   }
 }
 

@@ -116,21 +116,6 @@ import Testing
     )
   }
 
-  /// Without contexts the schema leaves out the context field, which the
-  /// verdict reads as none.
-  @Test func theTriageSchemaMatchesTheTriageVerdict() throws {
-    try expectSchema(
-      MentorPrompts.triageSchema(contexts: []),
-      matches: TriageVerdict.self,
-      readingAlso: ["context"]
-    )
-  }
-
-  @Test func theTriageSchemaWithContextsMatchesTheTriageVerdict() throws {
-    let contexts = [MentorshipContext(name: "writing Swift"), MentorshipContext(name: "email")]
-    try expectSchema(MentorPrompts.triageSchema(contexts: contexts), matches: TriageVerdict.self)
-  }
-
   @Test func theMentorSchemaMatchesTheMentorVerdict() throws {
     try expectSchema(MentorPrompts.mentorSchema, matches: MentorVerdict.self)
   }

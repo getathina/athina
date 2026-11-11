@@ -1,12 +1,13 @@
 import Foundation
 import OSLog
 
-/// Subscribes to the sensing stream, runs the three Claude tiers behind
+/// Subscribes to the sensing stream, runs the tiers behind
 /// `MentorScheduler`'s gates, accounts spend, and publishes suggestions.
 ///
-/// Everything that reaches the network passes through `perform`, to the
-/// provider in force with its key, which is read here and nowhere else.
-/// Prompt text is never journaled or logged.
+/// Everything that reaches the network passes through `perform`: triage to
+/// TypeSafe with the TypeSafe key, every other call to the provider in force
+/// with its key. Both keys are read here and nowhere else. Prompt text is
+/// never journaled or logged.
 ///
 /// With a replay client (`ClaudeClient.isReplay`) no key is read at all, every
 /// call is journaled as a replay with zero cost, and none of them counts
@@ -26,8 +27,6 @@ public actor MentorLoop {
   public static func timeout(forReplyOf maxTokens: Int) -> TimeInterval {
     min(AnthropicClient.resourceTimeout, 30 + Double(maxTokens) / outputTokensPerSecond)
   }
-  /// Triage answers a short JSON object.
-  public static let triageMaxTokens = 200
   /// Mentor replies include adaptive thinking, which counts against this.
   ///
   /// They now also carry the rewritten understanding.
@@ -111,6 +110,9 @@ public actor MentorLoop {
   /// The key last read and the provider it was read for, or nil when none
   /// is saved.
   private var loadedKey: CallRoute?
+  /// The TypeSafe key last read, as the route triage goes by, or nil when
+  /// none is saved.
+  private var triageRoute: CallRoute?
   /// Tiers with a call in progress; a Test Connection can overlap a tier call.
   private var inFlight: Set<ModelTier> = []
   /// A toast the user has talked to is up (`setTalkingBack`).
@@ -383,15 +385,19 @@ public actor MentorLoop {
     workEndedAt = clock.date
   }
 
-  /// Call after the key is saved or removed in Settings.
+  /// Call after the provider's key or the TypeSafe key is saved or removed
+  /// in Settings.
   public func apiKeyChanged() async {
     await reloadKey()
     await publishStatus()
   }
 
-  /// Whether the loop holds a key to call with: one read from the key store,
-  /// or the replay stand-in when calls are replayed.
+  /// Whether the loop holds a key for the provider in force: one read from
+  /// the key store, or the replay stand-in when calls are replayed.
   public var hasAPIKey: Bool { route != nil }
+
+  /// Whether the loop holds a TypeSafe key, which triage needs.
+  public var hasTriageKey: Bool { triageRoute != nil }
 
   /// How the next call goes: to the provider in force with its key, or nil
   /// while no key is saved for it or its key has not been read yet.
@@ -451,7 +457,7 @@ public actor MentorLoop {
     }
   }
 
-  /// One tiny request on the triage model.
+  /// One tiny request to the provider in force, on its first model.
   ///
   /// Returns the model that answered, or the API's own error message. Counted
   /// as spend like any other call.
@@ -462,7 +468,7 @@ public actor MentorLoop {
     await reloadKey()
     guard route != nil else { return .failure(.transport("no API key saved")) }
     let request = MessagesRequest(
-      model: settings.triageModelInfo.id,
+      model: settings.model(for: .test).id,
       maxTokens: 16,
       system: [],
       messages: [Message(role: .user, content: [.text("Reply with the single word OK.")])]
@@ -473,14 +479,56 @@ public actor MentorLoop {
       timeout: MentorLoop.testTimeout,
       begun: nil
     )
+    return await finishTest(call, model: \.model)
+  }
+
+  /// One tiny question to TypeSafe's Jev, with the TypeSafe key.
+  ///
+  /// Returns the model that answered, or the API's own error message. Counted
+  /// as spend like any other call.
+  public func testTriageConnection() async -> Result<String, ClaudeClientError> {
+    if let hold = MentorScheduler.callGate(consented: consented) {
+      return .failure(.notSent(hold.label))
+    }
+    await reloadKey()
+    guard triageRoute != nil else { return .failure(.transport("no TypeSafe key saved")) }
+    let request = JevRequest(
+      model: ModelCatalog.jev.id,
+      state: "Hello there.",
+      questions: ["greeting": .noul(instructions: "Is this text a greeting?", criteria: nil)]
+    )
+    var call = await perform(
+      tier: .test,
+      request: request,
+      timeout: MentorLoop.testTimeout,
+      begun: nil
+    )
+    if case .success(let response) = call.result {
+      do {
+        try response.check(answering: request)
+      } catch {
+        call.result = .failure(
+          error as? ClaudeClientError ?? .badResponse(String(describing: error))
+        )
+      }
+    }
+    return await finishTest(call, model: \.model)
+  }
+
+  /// Journals a Test Connection call and returns the model that answered or
+  /// the error.
+  private func finishTest<Response>(
+    _ call: CallResult<Response>,
+    model: (Response) -> String
+  ) async -> Result<String, ClaudeClientError> {
     var record = call.record
     switch call.result {
     case .success(let response):
       record.outcome = .ok
-      record.detail = response.model
+      record.detail = model(response)
       await store(record)
       await publishStatus()
-      return .success(response.model)
+      return .success(model(response))
     case .failure(let error):
       record.outcome = .error
       record.detail = error.description
@@ -555,6 +603,7 @@ public actor MentorLoop {
       mode: mode,
       consented: consented,
       hasAPIKey: route != nil,
+      hasTriageKey: triageRoute != nil,
       callInFlight: !inFlight.isEmpty,
       talkingBack: talkingBack,
       paused: paused,
@@ -636,37 +685,31 @@ public actor MentorLoop {
 
   // MARK: Triage tier
 
-  /// Text only: app and window, accessibility summary, the latest OCR text, and
-  /// a compact event summary.
+  /// Jev's questions about the snapshot as text only: app and window,
+  /// accessibility summary, the latest OCR text, a compact event summary and
+  /// the standing understanding.
   ///
-  /// While contexts are enforced the system prompt also carries the declared
-  /// list and the reply places the snapshot in one of them, so the placement
-  /// costs no extra call. Returns the verdict with that placement, or nil when
-  /// the call did not produce one.
+  /// While contexts are enforced the questions also ask which declared one
+  /// the snapshot belongs to, so the placement costs no extra call. Returns
+  /// the verdict with that placement, or nil when the call did not produce
+  /// one; an error or an answer that cannot be read is never worth a look.
   private func runTriage(
     _ observation: ActivityObservation,
     begun: Work
   ) async -> (TriageVerdict, ContextPlacement)? {
-    guard route != nil else { return nil }
+    guard triageRoute != nil else { return nil }
     let now = clock.date
     let events = await recentEvents()
     let contexts = settings.onlyMentorInsideContexts ? settings.contexts : []
-    let text = PromptBuilder.triageMessage(
-      observation: observation,
-      recentEvents: events,
-      understanding: understanding?.content,
-      now: now
-    )
-    let model = settings.triageModelInfo
-    let request = MessagesRequest(
-      model: model.id,
-      maxTokens: MentorLoop.triageMaxTokens,
-      system: [SystemBlock(text: MentorPrompts.triageSystem(contexts: contexts))],
-      messages: [Message(role: .user, content: [.text(text)])],
-      outputConfig: OutputConfig(
-        format: OutputFormat(schema: MentorPrompts.triageSchema(contexts: contexts)),
-        effort: settings.effort(for: .triage)
-      )
+    let request = JevRequest(
+      model: settings.triageModelInfo.id,
+      state: PromptBuilder.triageState(
+        observation: observation,
+        recentEvents: events,
+        understanding: understanding?.content,
+        now: now
+      ),
+      questions: MentorPrompts.triageQuestions(contexts: contexts)
     )
     let call = await perform(
       tier: .triage,
@@ -676,17 +719,26 @@ public actor MentorLoop {
     )
     var record = call.record
     var triaged: (TriageVerdict, ContextPlacement)?
-    switch TierReply<TriageVerdict>.read(call.result, reply: "triage") {
-    case .noVerdict(let none):
-      record.outcome = none.outcome
-      record.detail = none.detail
-    case .verdict(var decoded, _):
-      decoded.reason = decoded.reason.withPlainDashes
-      let placement = settings.contextPlacement(triage: decoded)
-      triaged = (decoded, placement)
-      record.outcome =
-        placement.isOutside ? .outOfContext : (decoded.worthALook ? .candidate : .quiet)
-      record.detail = decoded.reason
+    switch call.result {
+    case .failure(let error):
+      record.outcome = .error
+      record.detail = error.description
+    case .success(let response):
+      do {
+        // A replayed answer has not been through the live client's check.
+        try response.check(answering: request)
+        guard let verdict = TriageVerdict(jev: response, contexts: contexts) else {
+          throw ClaudeClientError.badResponse("an answer the verdict needs is missing")
+        }
+        let placement = settings.contextPlacement(triage: verdict)
+        triaged = (verdict, placement)
+        record.outcome =
+          placement.isOutside ? .outOfContext : (verdict.worthALook ? .candidate : .quiet)
+        record.detail = verdict.reason
+      } catch {
+        record.outcome = .error
+        record.detail = "could not read the triage answers: \(error)"
+      }
     }
     let stored = await store(record, while: begun.isKept)
     guard begun.isKept() else { return nil }
@@ -1424,9 +1476,51 @@ public actor MentorLoop {
 
   // MARK: Calls
 
-  private struct CallResult {
-    var result: Result<MessagesResponse, ClaudeClientError>
+  private struct CallResult<Response> {
+    var result: Result<Response, ClaudeClientError>
     var record: ModelCallRecord
+  }
+
+  /// A Messages call to the provider in force, through `perform`.
+  private func perform(
+    tier: ModelTier,
+    request: MessagesRequest,
+    timeout: TimeInterval,
+    begun: Work?
+  ) async -> CallResult<MessagesResponse> {
+    await perform(
+      tier: tier,
+      provider: settings.provider,
+      model: request.model,
+      promptCharacters: request.promptCharacterCount,
+      imageBytes: request.imageByteCount,
+      begun: begun,
+      usage: \.usage,
+      answeredBy: \.model
+    ) { client, route, identity in
+      try await client.send(request, call: identity, route: route, timeout: timeout)
+    }
+  }
+
+  /// A System One call to TypeSafe, through `perform`.
+  private func perform(
+    tier: ModelTier,
+    request: JevRequest,
+    timeout: TimeInterval,
+    begun: Work?
+  ) async -> CallResult<JevResponse> {
+    await perform(
+      tier: tier,
+      provider: .typeSafe,
+      model: request.model,
+      promptCharacters: request.promptCharacterCount,
+      imageBytes: 0,
+      begun: begun,
+      usage: \.usage,
+      answeredBy: \.model
+    ) { client, route, identity in
+      try await client.judge(request, call: identity, route: route, timeout: timeout)
+    }
   }
 
   /// The single path to the network.
@@ -1437,19 +1531,25 @@ public actor MentorLoop {
   /// before an await: nothing is sent without consent, and nothing that
   /// carries the screen while paused or when the work `begun` began before
   /// the last pause, withdrawal or Delete Everything. Nothing is sent with a
-  /// key other than the one read for the provider the request was built for.
-  private func perform(
+  /// key other than the one read for the provider the request was built for:
+  /// the TypeSafe key for TypeSafe, the chosen provider's for every other call.
+  private func perform<Response: Sendable>(
     tier: ModelTier,
-    request: MessagesRequest,
-    timeout: TimeInterval,
-    begun: Work?
-  ) async -> CallResult {
-    let provider = settings.provider
+    provider: ModelProvider,
+    model: String,
+    promptCharacters: Int,
+    imageBytes: Int,
+    begun: Work?,
+    usage: (Response) -> Usage,
+    answeredBy: (Response) -> String,
+    _ send: (any ClaudeClient, CallRoute, CallIdentity) async throws -> Response
+  ) async -> CallResult<Response> {
     inFlight.insert(tier)
     await publishStatus()
     let started = clock.date
     let identity = CallIdentity(kind: tier.rawValue, promptVersion: MentorPrompts.version)
-    let result: Result<MessagesResponse, ClaudeClientError>
+    let route = provider == .typeSafe ? triageRoute : self.route
+    let result: Result<Response, ClaudeClientError>
     if let hold = MentorScheduler.callGate(
       for: tier,
       conditions: conditions(now: started, begun: begun)
@@ -1457,18 +1557,17 @@ public actor MentorLoop {
       result = .failure(.notSent(hold.label))
     } else if let route, route.provider == provider {
       do {
-        result = .success(
-          try await client.send(request, call: identity, route: route, timeout: timeout)
-        )
+        result = .success(try await send(client, route, identity))
       } catch let error as ClaudeClientError {
         result = .failure(error)
       } catch {
         result = .failure(.transport(error.localizedDescription))
       }
     } else {
-      result = .failure(.notSent(MentorScheduler.Hold.noAPIKey.label))
+      let hold: MentorScheduler.Hold = provider == .typeSafe ? .noTriageKey : .noAPIKey
+      result = .failure(.notSent(hold.label))
     }
-    let usage = (try? result.get().usage) ?? Usage()
+    let used = (try? result.get()).map(usage) ?? Usage()
     let latency = clock.date.timeIntervalSince(started)
     inFlight.remove(tier)
     if inFlight.isEmpty, let pending = pendingQuestion {
@@ -1482,14 +1581,14 @@ public actor MentorLoop {
       tier: tier,
       // A replayed answer came from whichever model was recorded, not
       // necessarily the one the settings ask for now.
-      model: replayed ? ((try? result.get().model) ?? request.model) : request.model,
+      model: replayed ? ((try? result.get()).map(answeredBy) ?? model) : model,
       promptVersion: identity.promptVersion,
-      promptCharacters: request.promptCharacterCount,
-      imageBytes: request.imageByteCount,
-      usage: usage,
+      promptCharacters: promptCharacters,
+      imageBytes: imageBytes,
+      usage: used,
       cost: replayed
         ? 0
-        : (settings.prices.cost(of: usage, model: request.model, provider: provider) ?? 0),
+        : (settings.prices.cost(of: used, model: model, provider: provider) ?? 0),
       latency: latency,
       outcome: .error,
       detail: nil,
@@ -1558,6 +1657,7 @@ public actor MentorLoop {
     if !consented { return .noConsent }
     if !settings.enabled { return .disabled }
     if route == nil { return .noAPIKey }
+    if triageRoute == nil { return .noTriageKey }
     if spend.isCapped(now: now) { return .capReached(until: SpendMeter.nextHourStart(after: now)) }
     return .ready
   }
@@ -1586,24 +1686,38 @@ public actor MentorLoop {
     await broadcaster.send(.status(status))
   }
 
-  /// Keeps the key only while the provider it was read for is still in
-  /// force, so a read that finishes after a switch never pairs one
+  /// Reads the provider in force's key and the TypeSafe key.
+  ///
+  /// Keeps the provider's key only while the provider it was read for is
+  /// still in force, so a read that finishes after a switch never pairs one
   /// provider's key with another.
   private func reloadKey() async {
     let provider = settings.provider
     guard !client.isReplay else {
       loadedKey = CallRoute(provider, key: MentorLoop.replayCredential)
+      triageRoute = CallRoute(.typeSafe, key: MentorLoop.replayCredential)
       return
     }
-    let key: String?
-    do {
-      key = try await keyStore.loadInBackground(for: provider)
-    } catch {
-      key = nil
-      MentorLoop.log.error("api key unreadable: \(String(describing: error), privacy: .public)")
-    }
+    let key = await readKey(for: provider)
+    triageRoute = await readKey(for: .typeSafe).map { CallRoute(.typeSafe, key: $0) }
     guard settings.provider == provider else { return }
     loadedKey = key.map { CallRoute(provider, key: $0) }
+  }
+
+  /// The key saved for `provider`, or nil when there is none or it cannot be
+  /// read.
+  private func readKey(for provider: ModelProvider) async -> String? {
+    do {
+      return try await keyStore.loadInBackground(for: provider)
+    } catch {
+      MentorLoop.log.error(
+        """
+        \(provider.rawValue, privacy: .public) api key unreadable: \
+        \(String(describing: error), privacy: .public)
+        """
+      )
+      return nil
+    }
   }
 
   /// Restores this hour's spend and the last call of each tier after a relaunch.

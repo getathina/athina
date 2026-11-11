@@ -23,13 +23,14 @@ Sources/AthinaCore            library, fully testable
                               SensingPipeline (orchestration), EventBroadcaster (fan-out AsyncStream)
   Claude/                     ClaudeClient (Messages API request and response types, CallIdentity, AnthropicClient
                               over URLSession, LiveModelClient routing each call by provider), ModelProvider
-                              (Anthropic, OpenAI, OpenCode, and CallRoute), OpenAIClient (the Responses API
+                              (Anthropic, OpenAI, OpenCode, TypeSafe for triage, and CallRoute), OpenAIClient (the Responses API
                               shape, and OpenCodeClient for Zen's two endpoints), CallFixture (recorded call
                               format and files),
                               RecordingClaudeClient, ReplayClaudeClient, ModelClientMode (live, record, or replay
                               from the command line), ScriptedClaudeClient (hand-written answers for tests),
                               ModelCatalog and PriceTable (every provider's models and prices), KeyStore (Keychain
-                              and in-memory, one key per provider), JSONValue (schemas)
+                              and in-memory, one key per provider), JSONValue (schemas), JevClient (TypeSafe's
+                              System One request and response types, and its client, which triage goes through)
   Mentor/                     MentorScheduler (pure trigger, debounce, and gate state machine, including the
                               refresh gate), SpendMeter, SuppressionRules (snooze and never-for-this),
                               MentorshipContexts (declared contexts, normalizing, placement), ContextBuilder

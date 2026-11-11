@@ -15,12 +15,7 @@ extension MentorHarness where Client == ScriptedClaudeClient {
   /// Every text the loop has sent, joined.
   var sentText: String {
     get async {
-      await client.sent.flatMap { sent in
-        sent.request.messages.flatMap(\.content).compactMap { block -> String? in
-          guard case .text(let text) = block else { return nil }
-          return text
-        }
-      }.joined(separator: "\n")
+      await client.calls.map(\.text).joined(separator: "\n")
     }
   }
 }

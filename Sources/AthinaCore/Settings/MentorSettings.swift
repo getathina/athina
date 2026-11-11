@@ -7,11 +7,13 @@ import Foundation
 public struct MentorSettings: SettingsSection, Equatable, Sendable {
   // MARK: Provider
 
-  /// Whose API answers model calls, with the person's own key for it:
-  /// Anthropic unless the person picks another in Settings > Models.
+  /// Whose API answers every call but triage, with the person's own key for
+  /// it: Anthropic unless the person picks another of
+  /// `ModelProvider.chatProviders` in Settings > Models.
   ///
   /// Each provider sends to a different company, so each needs its own Allow
-  /// on the consent page (`SensingSettings.hasConsent`).
+  /// on the consent page (`SensingSettings.hasConsent`). Triage always goes
+  /// to TypeSafe (`ModelCatalog.jev`).
   public var provider: ModelProvider = .anthropic
   /// The models and efforts OpenAI answers with.
   public var openAIModels = TierModels.openAIDefaults
@@ -25,20 +27,16 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   /// Off means no model call of any kind, but for a Test Connection the user
   /// asks for.
   public var enabled = true
-  /// The id of the Anthropic model that makes the triage call, one of
-  /// `ModelCatalog.triageChoices`; each other provider keeps its own
+  /// The id of the Anthropic model that makes mentor and follow-up calls,
+  /// one of `ModelCatalog.mentorChoices`; each other provider keeps its own
   /// (`TierModels`).
-  public var triageModel = ModelCatalog.haiku45.id
-  /// The id of the model that makes mentor and follow-up calls, one of
-  /// `ModelCatalog.mentorChoices`.
-  public var mentorModel = ModelCatalog.opus5.id
+  public var mentorModel = ModelCatalog.opus55.id
   /// The model that rewrites the understanding on a periodic refresh.
   ///
   /// A mentor call refreshes it for free, so this one runs only in the gaps.
   public var understandingModel = ModelCatalog.opus5.id
-  /// Reasoning depth per tier, sent only to models that accept it.
-  public var triageEffort: Effort = .low
-  /// The reasoning depth sent with mentor and follow-up calls.
+  /// The reasoning depth sent with mentor and follow-up calls, only to
+  /// models that accept it.
   public var mentorEffort: Effort = .medium
   /// The reasoning depth sent with the understanding's refresh calls.
   public var understandingEffort: Effort = .low
@@ -103,6 +101,18 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   /// How long "Not now" keeps that category quiet for that app.
   public var notNowSnooze: TimeInterval = 3600
 
+  // MARK: Moves
+
+  /// Whether a mentor model still on Claude Opus 5, the default before
+  /// Claude Opus 5.5, has been moved to it.
+  ///
+  /// A file written before the move lacks this key, and reading it makes the
+  /// move once (`MentorSettings.migrated(_:)`); every file written since
+  /// holds it, so a person who picks Opus 5 afterwards keeps it. An OpenAI
+  /// mentor model is never moved: GPT-6 Astra, the new default there, costs
+  /// more than GPT-6 Sol.
+  public var movedMentorToOpus55 = true
+
   // MARK: Callouts and talking back
 
   /// Draw a callout on screen when a suggestion points at one spot.
@@ -140,9 +150,7 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   /// Clamps every value into a range the loop can operate with.
   public func validated() -> MentorSettings {
     var s = self
-    if !ModelCatalog.triageChoices.contains(where: { $0.id == s.triageModel }) {
-      s.triageModel = ModelSettingsDefaults.triageModel
-    }
+    if !ModelProvider.chatProviders.contains(s.provider) { s.provider = .anthropic }
     if !ModelCatalog.mentorChoices.contains(where: { $0.id == s.mentorModel }) {
       s.mentorModel = ModelSettingsDefaults.mentorModel
     }
@@ -179,19 +187,33 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
     return s
   }
 
+  /// A mentor section an older build wrote, with an Anthropic mentor model
+  /// still on Claude Opus 5, the default before, moved to Claude Opus 5.5,
+  /// and the move marked so it is made only once.
+  public static func migrated(_ file: JSONValue) -> JSONValue {
+    guard case .object(var fields) = file, fields[movedMentorKey] == nil else { return file }
+    if fields["mentorModel"] == .string(ModelCatalog.opus5.id) {
+      fields["mentorModel"] = .string(ModelCatalog.opus55.id)
+    }
+    fields[movedMentorKey] = .bool(true)
+    return .object(fields)
+  }
+
+  private static let movedMentorKey = "movedMentorToOpus55"
+
   // MARK: Convenience
 
   /// The provider in force's models and efforts: Anthropic's in the fields
   /// above, every other provider's in its own `TierModels`.
+  ///
+  /// TypeSafe is never in force (`validated()`), and reads as Anthropic.
   public var tierModels: TierModels {
     get {
       switch provider {
-      case .anthropic:
+      case .anthropic, .typeSafe:
         TierModels(
-          triage: triageModel,
           mentor: mentorModel,
           understanding: understandingModel,
-          triageEffort: triageEffort,
           mentorEffort: mentorEffort,
           understandingEffort: understandingEffort
         )
@@ -201,11 +223,9 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
     }
     set {
       switch provider {
-      case .anthropic:
-        triageModel = newValue.triage
+      case .anthropic, .typeSafe:
         mentorModel = newValue.mentor
         understandingModel = newValue.understanding
-        triageEffort = newValue.triageEffort
         mentorEffort = newValue.mentorEffort
         understandingEffort = newValue.understandingEffort
       case .openAI: openAIModels = newValue
@@ -214,7 +234,7 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
     }
   }
 
-  /// The catalog entry for the provider in force's triage model.
+  /// The model that answers triage: Jev, whichever provider is in force.
   public var triageModelInfo: ClaudeModel { model(for: .triage) }
   /// The catalog entry for the provider in force's mentor model, which also
   /// answers follow-ups.
@@ -222,17 +242,19 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   /// The catalog entry for the provider in force's understanding model.
   public var understandingModelInfo: ClaudeModel { model(for: .understanding) }
 
-  /// The catalog entry for the model that makes the calls of `tier` at the
-  /// provider in force, or the provider's default when its id is not in the
-  /// catalog.
+  /// The catalog entry for the model that makes the calls of `tier`: Jev
+  /// for triage, the provider in force's first model for Test Connection,
+  /// and otherwise the provider in force's choice, or its default when the id
+  /// is not in the catalog.
   public func model(for tier: ModelTier) -> ClaudeModel {
     let models = tierModels
-    let id =
-      switch tier {
-      case .triage, .test: models.triage
-      case .mentor, .followUp: models.mentor
-      case .understanding: models.understanding
-      }
+    let id: String
+    switch tier {
+    case .triage: return ModelCatalog.jev
+    case .test: return ModelCatalog.connectionTestModel(for: provider)
+    case .mentor, .followUp: id = models.mentor
+    case .understanding: id = models.understanding
+    }
     return ModelCatalog.model(id: id, provider: provider)
       ?? ModelCatalog.choices(for: tier, provider: provider)[0]
   }
@@ -272,7 +294,7 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   public func effort(for tier: ModelTier) -> Effort? {
     let models = tierModels
     switch tier {
-    case .triage: return triageModelInfo.supportsEffort ? models.triageEffort : nil
+    case .triage: return nil
     case .mentor, .followUp: return mentorModelInfo.supportsEffort ? models.mentorEffort : nil
     case .understanding:
       return understandingModelInfo.supportsEffort ? models.understandingEffort : nil
@@ -317,24 +339,20 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
 }
 
 private enum ModelSettingsDefaults {
-  static let triageModel = MentorSettings().triageModel
   static let mentorModel = MentorSettings().mentorModel
   static let understandingModel = MentorSettings().understandingModel
 }
 
-/// One provider's model and effort for each tier.
+/// One provider's model and effort for each tier it answers, every tier but
+/// triage, which Jev answers.
 ///
 /// Anthropic's live in `MentorSettings`' own fields, where every earlier build
 /// reads them; each other provider keeps one of these.
 public struct TierModels: Codable, Equatable, Sendable {
-  /// The id of the model that makes the triage call.
-  public var triage: String
   /// The id of the model that makes mentor and follow-up calls.
   public var mentor: String
   /// The id of the model that makes the understanding's refresh calls.
   public var understanding: String
-  /// The reasoning depth sent with triage calls.
-  public var triageEffort: Effort
   /// The reasoning depth sent with mentor and follow-up calls.
   public var mentorEffort: Effort
   /// The reasoning depth sent with refresh calls.
@@ -342,30 +360,24 @@ public struct TierModels: Codable, Equatable, Sendable {
 
   /// Creates a set of tier models.
   public init(
-    triage: String,
     mentor: String,
     understanding: String,
-    triageEffort: Effort = .low,
     mentorEffort: Effort = .medium,
     understandingEffort: Effort = .low
   ) {
-    self.triage = triage
     self.mentor = mentor
     self.understanding = understanding
-    self.triageEffort = triageEffort
     self.mentorEffort = mentorEffort
     self.understandingEffort = understandingEffort
   }
 
-  /// OpenAI's: GPT-6 Luna triages, GPT-6 Sol mentors and refreshes.
+  /// OpenAI's: GPT-6 Astra mentors, GPT-6 Sol refreshes.
   public static let openAIDefaults = TierModels(
-    triage: ModelCatalog.gpt6Luna.id,
-    mentor: ModelCatalog.gpt6Sol.id,
+    mentor: ModelCatalog.gpt6Astra.id,
     understanding: ModelCatalog.gpt6Sol.id
   )
-  /// OpenCode's: the same Claude models as Anthropic's defaults.
+  /// OpenCode's: Claude Opus 5 mentors and refreshes.
   public static let openCodeDefaults = TierModels(
-    triage: ModelCatalog.zenHaiku45.id,
     mentor: ModelCatalog.zenOpus5.id,
     understanding: ModelCatalog.zenOpus5.id
   )
@@ -378,7 +390,6 @@ public struct TierModels: Codable, Equatable, Sendable {
     func offered(_ id: String, _ tier: ModelTier) -> Bool {
       ModelCatalog.choices(for: tier, provider: provider).contains { $0.id == id }
     }
-    if !offered(models.triage, .triage) { models.triage = defaults.triage }
     if !offered(models.mentor, .mentor) { models.mentor = defaults.mentor }
     if !offered(models.understanding, .understanding) {
       models.understanding = defaults.understanding

@@ -11,19 +11,34 @@ private enum Tier: CaseIterable {
   case followUp
 }
 
-/// What only the reply on the network says.
-private let replyWords = "quarterly figures"
+/// The sign triage's reply on the network picks, worth a look.
+private let triageSign = MentorPrompts.triageSigns.first { $0.worthALook }!
 
-private let yes = #"{"worth_a_look": true, "reason": "Repeated manual runs"}"#
-private let no = #"{"worth_a_look": false, "reason": "Reading docs"}"#
+/// What only the reply on the network says: Jev answers in probabilities,
+/// so a triage reply says only its sign's phrase.
+private func replyWords(_ tier: Tier) -> String {
+  tier == .triage ? triageSign.phrase : "quarterly figures"
+}
+
 private let suggestion =
   #"""
   {"reason": "Saw it", "suggestion": {"title": "Use --filter", "body": "Run one suite.", \#
   "explanation": "swift test --filter Name", "category": "shortcut", "confidence": 0.9}}
   """#
 
-/// A reply to each tier that says `replyWords` in everything it can.
+/// Queues a reply to `tier` that says `replyWords(tier)` in everything it can.
+private func enqueueReply(to tier: Tier, on client: ScriptedClaudeClient) async {
+  guard tier != .triage else {
+    await client.enqueueTriage(worthALook: true, sign: triageSign.key)
+    return
+  }
+  await client.enqueue(json: reply(to: tier))
+}
+
+/// A Messages reply to each tier but triage that says `replyWords` in
+/// everything it can.
 private func reply(to tier: Tier) -> String {
+  let replyWords = replyWords(tier)
   let understanding = """
     {"goals": [{"goal": "\(replyWords)", "evidence": "\(replyWords)", "confidence": 0.8}], \
     "timeline": ["\(replyWords)"], "mentor_history": ["\(replyWords)"], \
@@ -31,7 +46,7 @@ private func reply(to tier: Tier) -> String {
     """
   return switch tier {
   case .triage:
-    #"{"worth_a_look": true, "reason": "\#(replyWords)"}"#
+    preconditionFailure("triage asks TypeSafe, whose reply is not text")
   case .mentor:
     #"""
     {"reason": "\#(replyWords)", "suggestion": {"title": "\#(replyWords)", \#
@@ -82,9 +97,9 @@ private struct CallOnNetwork {
     self.h = h
     self.tier = tier
     await h.client.setDelay(callTime)
-    if tier == .mentor { await h.client.enqueue(json: yes) }
-    if tier == .understanding { await h.client.enqueue(json: no) }
-    await h.client.enqueue(json: reply(to: tier))
+    if tier == .mentor { await h.client.enqueueTriage(worthALook: true) }
+    if tier == .understanding { await h.client.enqueueTriage(worthALook: false) }
+    await enqueueReply(to: tier, on: h.client)
 
     if tier == .followUp {
       let asked = try await h.journaledSuggestion()
@@ -153,7 +168,7 @@ extension MentorHarness where Client == ScriptedClaudeClient {
   /// Returns with a mentor call on the network that will suggest something.
   fileprivate func startSuggesting() async {
     await client.setDelay(callTime)
-    await client.enqueue(json: yes)
+    await client.enqueueTriage(worthALook: true)
     await client.enqueue(json: suggestion)
     send(.observation(Fixtures.observation(at: clock.date)))
     await clock.waitForSleepers()
@@ -205,7 +220,7 @@ extension StopGuaranteeTests {
       let answer = await call.finish()
 
       #expect(answer == nil)
-      #expect(try await !h.journal.allText().contains(replyWords))
+      #expect(try await !h.journal.allText().contains(replyWords(tier)))
       #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
       #expect(try await h.journal.recentFollowUps(limit: 5).isEmpty)
       #expect(try await h.journal.recentEvents(limit: 5).map(\.kind) == [.journalCleared])
@@ -231,7 +246,7 @@ extension StopGuaranteeTests {
       #expect(status.lastContext == cleared.lastContext)
       await h.stop()
       let published = await h.published()
-      #expect(!String(describing: published).contains(replyWords))
+      #expect(!String(describing: published).contains(replyWords(tier)))
       #expect(!published.contains(where: showsASuggestion))
 
       let relaunched = await h.relaunched()
@@ -259,9 +274,9 @@ extension StopGuaranteeTests {
       blocked.release()
       _ = await waiting.value
       _ = await call.finish()
-      #expect(try await !h.journal.allText().contains(replyWords))
+      #expect(try await !h.journal.allText().contains(replyWords(tier)))
       await h.stop()
-      #expect(await !String(describing: h.published()).contains(replyWords))
+      #expect(await !String(describing: h.published()).contains(replyWords(tier)))
     }
 
     @Test func testConnectionUnderWayAtDeleteIsJournaledAsUsual() async throws {
@@ -282,7 +297,7 @@ extension StopGuaranteeTests {
     @Test func deleteDropsAHeldSuggestion() async throws {
       let h = try await MentorLoopTests.Harness()
       await h.setTalkingBack(true)
-      await h.client.enqueue(json: yes)
+      await h.client.enqueueTriage(worthALook: true)
       await h.client.enqueue(json: suggestion)
       await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 2)
       await h.waitUntil { $0.holdsSuggestionsAfter != nil }
@@ -304,7 +319,7 @@ extension StopGuaranteeTests {
       let h = try await MentorLoopTests.Harness()
       let asked = try await h.journaledSuggestion()
       await h.client.setDelay(callTime)
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       h.send(.observation(try await h.journal.record(Fixtures.observation(at: h.clock.date))))
       await h.clock.waitForSleepers()
       let waiting = Task { await h.askFollowUp(about: asked, question: "why this one") }
@@ -317,7 +332,7 @@ extension StopGuaranteeTests {
       h.clock.advance(by: callTime)
       #expect(await waiting.value == nil)
       await h.settle()
-      #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+      #expect(await h.client.calls.map(\.kind) == ["triage"])
       #expect(try await h.journal.recentFollowUps(limit: 5).isEmpty)
       await h.stop()
     }
@@ -337,7 +352,7 @@ extension StopGuaranteeTests {
       await h.client.enqueue(json: #"{"answer": "An answer"}"#)
 
       #expect(await h.askFollowUp(about: deleted, question: "why this one") == nil)
-      #expect(await h.client.sent.isEmpty)
+      #expect(await h.client.calls.isEmpty)
       #expect(try await h.journal.recentFollowUps(limit: 5).isEmpty)
       #expect(try await !h.journal.recentEvents(limit: 5).contains { $0.kind == .talkBack })
       await h.stop()
@@ -518,7 +533,7 @@ extension StopGuaranteeTests {
         )
       }
       h.clock.advance(by: .seconds(1))
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
 
       let sent = await h.sentText

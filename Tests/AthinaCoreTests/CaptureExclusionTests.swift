@@ -239,15 +239,20 @@ struct CaptureExclusionTests {
 
     let clock = AdjustableClock(startingAt: run.clock.date)
     let client = ScriptedClaudeClient(clock: clock)
-    await client.enqueue(json: #"{"worth_a_look": true, "reason": "Repeated edits"}"#)
+    await client.enqueueTriage(worthALook: true)
     await client.enqueue(json: #"{"reason": "Nothing stands out", "suggestion": null}"#)
     let mentor = await MentorLoopTests.Harness(journal: run.journal, client: client, clock: clock)
     var sensed = observation
     sensed.frame.jpeg = saved
     await mentor.observe(sensed, expectCalls: 2)
 
+    let calls = await client.calls
+    #expect(calls.map(\.kind).prefix(2) == ["triage", "mentor"])
+    for call in calls {
+      #expect(call.text.contains("editor draft"))
+      #expect(!call.text.contains("vault recovery phrase"))
+    }
     let sent = await client.sent
-    #expect(sent.map(\.call.kind).prefix(2) == ["triage", "mentor"])
     for call in sent {
       for block in call.request.messages.flatMap(\.content) {
         switch block {

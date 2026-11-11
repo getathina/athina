@@ -465,22 +465,38 @@ public struct CallIdentity: Codable, Hashable, Sendable {
   }
 }
 
-/// Sends one Messages API request.
+/// Sends one model call: a Messages API request to the chosen provider, or
+/// a System One request to TypeSafe's Jev.
 ///
 /// The route says which provider answers it, with the person's key for that
-/// provider, passed per call and never stored.
+/// provider, passed per call and never stored. Every client answers both
+/// kinds, if only by refusing, so a client that wraps another can never drop
+/// one.
 public protocol ClaudeClient: Sendable {
   /// True when calls are answered from recordings: nothing reaches the
   /// network, nothing is billed, and no key is needed.
   var isReplay: Bool { get }
 
+  /// Sends a Messages request and returns its response.
   func send(
     _ request: MessagesRequest,
     call: CallIdentity,
     route: CallRoute,
     timeout: TimeInterval
   ) async throws -> MessagesResponse
+
+  /// Asks Jev the questions in a System One request and returns its answers.
+  func judge(
+    _ request: JevRequest,
+    call: CallIdentity,
+    route: CallRoute,
+    timeout: TimeInterval
+  ) async throws -> JevResponse
 }
+
+/// Why a client that sends only Messages requests refused a System One one;
+/// nothing was sent.
+let onlyTypeSafeJudges = ClaudeClientError.notSent("only TypeSafe answers triage's questions")
 
 extension ClaudeClient {
   /// False: a client is live unless it says otherwise.
@@ -566,6 +582,18 @@ public struct AnthropicClient: ClaudeClient {
     return try AnthropicClient.decode(status: http.statusCode, body: data)
   }
 
+  /// Refuses: Anthropic answers no System One request.
+  ///
+  /// - Throws: `ClaudeClientError.notSent`, sending nothing.
+  public func judge(
+    _ request: JevRequest,
+    call: CallIdentity,
+    route: CallRoute,
+    timeout: TimeInterval
+  ) async throws -> JevResponse {
+    throw onlyTypeSafeJudges
+  }
+
   /// Maps a status and body to a response or a typed error.
   ///
   /// Shared with tests.
@@ -598,36 +626,59 @@ public struct AnthropicClient: ClaudeClient {
 /// names.
 ///
 /// The provider is chosen in Settings and can change while the app runs, so
-/// it travels with each call rather than being fixed here.
+/// it travels with each call rather than being fixed here. Triage's
+/// questions go to TypeSafe and nowhere else.
 public struct LiveModelClient: ClaudeClient {
   private let anthropic: any ClaudeClient
   private let openAI: any ClaudeClient
   private let openCode: any ClaudeClient
+  private let typeSafe: JevClient
 
-  /// Creates a client that routes to these three.
+  /// Creates a client that routes to these four.
   public init(
     anthropic: any ClaudeClient = AnthropicClient(),
     openAI: any ClaudeClient = OpenAIClient(),
-    openCode: any ClaudeClient = OpenCodeClient()
+    openCode: any ClaudeClient = OpenCodeClient(),
+    typeSafe: JevClient = JevClient()
   ) {
     self.anthropic = anthropic
     self.openAI = openAI
     self.openCode = openCode
+    self.typeSafe = typeSafe
   }
 
   /// Sends the call through the client for its route's provider.
+  ///
+  /// - Throws: `ClaudeClientError.notSent` for a route to TypeSafe, which
+  ///   answers only System One requests; otherwise what that client throws.
   public func send(
     _ request: MessagesRequest,
     call: CallIdentity,
     route: CallRoute,
     timeout: TimeInterval
   ) async throws -> MessagesResponse {
-    let client: any ClaudeClient =
-      switch route.provider {
-      case .anthropic: anthropic
-      case .openAI: openAI
-      case .openCode: openCode
-      }
+    let client: any ClaudeClient
+    switch route.provider {
+    case .anthropic: client = anthropic
+    case .openAI: client = openAI
+    case .openCode: client = openCode
+    case .typeSafe: throw ClaudeClientError.notSent("TypeSafe answers only triage's questions")
+    }
     return try await client.send(request, call: call, route: route, timeout: timeout)
+  }
+
+  /// Asks TypeSafe's Jev, with the route's key.
+  ///
+  /// - Throws: `ClaudeClientError.notSent` for a route to any other provider,
+  ///   so screen text never goes to TypeSafe with another company's key;
+  ///   otherwise what `JevClient.send` throws.
+  public func judge(
+    _ request: JevRequest,
+    call: CallIdentity,
+    route: CallRoute,
+    timeout: TimeInterval
+  ) async throws -> JevResponse {
+    guard route.provider == .typeSafe else { throw onlyTypeSafeJudges }
+    return try await typeSafe.send(request, key: route.key, timeout: timeout)
   }
 }

@@ -23,13 +23,15 @@ open -n build/Athina.app --args --replay <dir> --open debug
 The whole product runs as it does live. Sensing watches the real screen, the
 triage and mentor gates decide as usual, and each call they allow is answered
 from `<dir>` by `ReplayClaudeClient`. It matches a call on its kind (the tier:
-`triage`, `mentor`, `understanding`, `followUp`, `test`, and any kind added later), never on the request
+`triage`, `mentor`, `understanding`, `followUp`, `test`, and any kind added later) and its API, a
+Messages call to the chosen provider or a TypeSafe one, never on the request
 bytes, which differ on every run. The fixtures of a kind are served in file-name
 order, then from the first again, so a long session keeps working and the same
 sequence of calls always gets the same answers. Each answer arrives after the
 recorded latency, so the in-flight states look the way they do live. Suggestions
 from replayed answers become toasts, take feedback, and land in the history like
-live ones. Test Connection replays the recorded test call.
+live ones. Test Connection replays the recorded test call, to the provider or
+to TypeSafe as the button asks.
 
 **Replay latency.** `--replay-latency immediate` answers every replayed call
 at once instead, for a scripted check that waits on what the calls bring: the
@@ -260,7 +262,8 @@ spend cap from Settings > Models before it launches.
 `RecordingClaudeClient` writes each call to its own JSON file named
 `<UTC time>-<kind>-<id>.json`. A file holds the fixture format version, the
 call's kind and prompt version, the time, the model, the request exactly as it
-was sent (system blocks, messages with the screenshot, output format, effort),
+was sent (system blocks, messages with the screenshot, output format, effort;
+for a TypeSafe call, marked `"api": "systemone"`, its state and questions),
 the response as Athina decodes it or the error, usage, latency, and the
 estimated cost. The key is never written: the recorder redacts it, and anything
 shaped like an Anthropic key, from the text before writing. Files are created
@@ -306,9 +309,11 @@ fail when a file carries anything shaped like a key, or an em dash, and when the
 set has no shown suggestion with a region or no follow-up answer.
 
 They also fail when the set is not current: a fixture recorded with another
-prompt version than `MentorPrompts.version`, or a tier with no fixture, fails
-`swift test` with a message naming each stale fixture with both versions and
-each tier with no fixture. The loop replay is strict, as the app's is.
+prompt version than `MentorPrompts.version`, a call the loop makes with no
+fixture (triage to TypeSafe, Test Connection to the provider and to TypeSafe,
+every other kind to the provider), or a fixture of a call the loop no longer
+makes, such as a triage call to a chat model, fails `swift test` with a
+message naming each. The loop replay is strict, as the app's is.
 `make test FILTER=theCommittedFixturesAreCurrent` runs that check on its own,
 with no network.
 
@@ -326,7 +331,9 @@ scenario and an empty journal:
 3. Run `make record SPEND=1 RECORD_DIR=recordings`, drive it through a moment worth a
    look that yields a shown suggestion pointing at one spot, a quiet moment, a
    follow-up question typed into the debug panel's Talk back field, a Test
-   Connection, and one call of every other kind, then quit. Drive it without
+   Connection for each key, the provider's and TypeSafe's, and one call of
+   every other kind, then quit. Both keys must be saved in Settings > Models
+   first. Drive it without
    keystrokes (TextEdit scripting and accessibility actions), so no other app
    takes the front and reaches a request's event history; raise the idle
    threshold for the session so sensing does not stop behind it. For the

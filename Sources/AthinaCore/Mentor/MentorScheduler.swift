@@ -30,8 +30,10 @@ public struct MentorScheduler: Equatable, Sendable {
     public var mode: SensingMode
     /// The person has allowed Athina to watch and send (`Consent.grants`).
     public var consented: Bool
-    /// Whether the loop holds a key to call with.
+    /// Whether the loop holds a key for the chosen provider.
     public var hasAPIKey: Bool
+    /// Whether the loop holds a TypeSafe key, which triage needs.
+    public var hasTriageKey: Bool
     /// Whether a model call is in progress.
     public var callInFlight: Bool
     /// A toast the user has talked to is up: from the key going down until
@@ -63,6 +65,7 @@ public struct MentorScheduler: Equatable, Sendable {
       mode: SensingMode,
       consented: Bool,
       hasAPIKey: Bool,
+      hasTriageKey: Bool = true,
       callInFlight: Bool = false,
       talkingBack: Bool = false,
       paused: Bool = false,
@@ -76,6 +79,7 @@ public struct MentorScheduler: Equatable, Sendable {
       self.mode = mode
       self.consented = consented
       self.hasAPIKey = hasAPIKey
+      self.hasTriageKey = hasTriageKey
       self.callInFlight = callInFlight
       self.talkingBack = talkingBack
       self.paused = paused
@@ -94,6 +98,8 @@ public struct MentorScheduler: Equatable, Sendable {
     case noConsent
     case disabled
     case noAPIKey
+    /// No TypeSafe key is saved, so nothing can be triaged.
+    case noTriageKey
     case paused
     /// It began before the last pause, withdrawal or Delete Everything.
     case interrupted
@@ -118,6 +124,7 @@ public struct MentorScheduler: Equatable, Sendable {
       case .noConsent: "not allowed to watch and send"
       case .disabled: "mentor is off in Settings"
       case .noAPIKey: "no API key"
+      case .noTriageKey: "no TypeSafe key"
       case .paused: "paused"
       case .interrupted: "from before a pause, a withdrawal or Delete Everything"
       case .idle: "idle"
@@ -288,6 +295,7 @@ public struct MentorScheduler: Equatable, Sendable {
     now: Date
   ) -> TriageGate {
     if let hold = availabilityHold(conditions: conditions) { return .hold(hold) }
+    if let hold = triageKeyHold(conditions: conditions) { return .hold(hold) }
     if let hold = contextHold() { return .hold(hold) }
     if conditions.callInFlight { return .hold(.callInFlight) }
     guard observation.reason.isChangeMoment else {
@@ -330,6 +338,15 @@ public struct MentorScheduler: Equatable, Sendable {
     guard conditions.hasAPIKey else { return .noAPIKey }
     if conditions.spendFraction >= 1 { return .spendCapReached(until: conditions.nextHourStart) }
     return nil
+  }
+
+  /// What a missing TypeSafe key decides: nothing can be triaged.
+  ///
+  /// Neither triage nor the understanding's own refresh runs, and Athina
+  /// waits for the key. A question about a suggestion already made still
+  /// goes to the chosen provider.
+  public func triageKeyHold(conditions: Conditions) -> Hold? {
+    conditions.hasTriageKey ? nil : .noTriageKey
   }
 
   /// What the declared contexts decide before any call: enforcing an empty
@@ -591,6 +608,7 @@ public struct MentorScheduler: Equatable, Sendable {
     now: Date
   ) -> RefreshGate {
     if let hold = availabilityHold(conditions: conditions) { return .hold(.unavailable(hold)) }
+    if let hold = triageKeyHold(conditions: conditions) { return .hold(.unavailable(hold)) }
     if let hold = contextHold() { return .hold(.unavailable(hold)) }
     if let hold = placementHold(context) { return .hold(hold) }
     if conditions.callInFlight { return .hold(.callInFlight) }

@@ -55,7 +55,7 @@ public enum MenuBarMark: String, CaseIterable, Sendable {
       // never says watching once consent is gone.
       case .noConsent: return .paused
       case .ready: return .watching
-      case .noAPIKey: return .needsSomething
+      case .noAPIKey, .noTriageKey: return .needsSomething
       case .disabled, .capReached: return .held
       }
     }

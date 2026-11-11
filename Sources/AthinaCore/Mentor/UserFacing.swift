@@ -44,6 +44,8 @@ public enum UserFacing {
       "Athina did not ask: suggestions are off in General settings."
     case .noAPIKey:
       "Athina did not ask: there is no API key. Add one in Models settings."
+    case .noTriageKey:
+      "Athina did not ask: there is no TypeSafe API key. Add one in Models settings."
     case .paused:
       "Athina did not ask: it is paused. Choose Resume Watching in the Athina menu, then ask again."
     case .interrupted:
@@ -160,8 +162,9 @@ public enum UserFacing {
   /// What `Hold.label` writes for each hold with nothing varying in it.
   private static let holdsByLabel: [String: MentorScheduler.Hold] = Dictionary(
     uniqueKeysWithValues: [
-      MentorScheduler.Hold.noConsent, .disabled, .noAPIKey, .paused, .interrupted, .idle,
-      .excludedApp, .waitingForPermissions, .notSensing, .callInFlight, .noContextsDeclared,
+      MentorScheduler.Hold.noConsent, .disabled, .noAPIKey, .noTriageKey, .paused,
+      .interrupted, .idle, .excludedApp, .waitingForPermissions, .notSensing, .callInFlight,
+      .noContextsDeclared,
     ].map { ($0.label, $0) }
   )
 
@@ -226,7 +229,8 @@ public enum UserFacing {
       return "\(name) is limiting requests from this API key. Try again in a minute."
     case (529, _), (_, "overloaded_error"):
       return "\(name) is busy right now. Try again in a minute."
-    case (400, _) where message.localizedCaseInsensitiveContains("credit balance"):
+    case (400, _) where message.localizedCaseInsensitiveContains("credit balance"),
+      (402, _), (_, "billing_error"):
       return "The \(name) account has run out of credit. Add credit in your \(name) account."
     case (500..., _):
       return "\(name) had a problem answering. Try again in a minute."

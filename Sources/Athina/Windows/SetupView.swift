@@ -177,25 +177,26 @@ struct ModelPage: View {
       SetupHero(icon: .symbol("key.circle.fill"), title: "Connect a model") {
         Text(
           """
-          Athina asks the model you choose, with your own API key, and everything it asks is \
-          billed to your account. Nothing is sent until a key is saved, and spending stops at \
-          the hourly limit.
+          Athina asks the model you choose, and Jev by TypeSafe for its quick look at each new \
+          screen, each with your own API key, and everything it asks is billed to your accounts. \
+          Nothing is sent until the keys are saved, and spending stops at the hourly limit.
           """
         )
       }
       Form {
         ProviderSection()
+        TriageKeySection()
         SpendSection(limitOnly: true)
       }
       .formStyle(.grouped)
       // On the window's own background, as the other pages are, and tall
-      // enough for every provider's rows and footer, a failed key's line
-      // included, so nothing scrolls and no scroll bar crowds the cards' right
-      // edge; only a replay's extra rows make it scroll. The form draws its
-      // cards `SetupGrid.margin` inside its own edge, so it reaches the
+      // enough for both keys' rows and footers and the limit, a failed key's
+      // line included, so nothing scrolls and no scroll bar crowds the cards'
+      // right edge; only a replay's extra rows make it scroll. The form draws
+      // its cards `SetupGrid.margin` inside its own edge, so it reaches the
       // window's edges and its cards land on the page's.
       .scrollContentBackground(.hidden)
-      .frame(height: 440)
+      .frame(height: 675)
       .padding(.horizontal, -SetupGrid.margin)
     }
   }

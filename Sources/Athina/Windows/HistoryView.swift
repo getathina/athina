@@ -128,6 +128,13 @@ private struct EmptyHistory: View {
         action: "Add API Key…",
         command: .openSettings(pane: SettingsPane.models.rawValue)
       )
+    case .noTriageKey:
+      unavailable(
+        "Athina Needs a TypeSafe Key",
+        "Athina makes suggestions once a TypeSafe API key is saved in Models settings.",
+        action: "Add TypeSafe Key…",
+        command: .openSettings(pane: SettingsPane.models.rawValue)
+      )
     case .capReached(let until):
       unavailable(
         "Spend Limit Reached",

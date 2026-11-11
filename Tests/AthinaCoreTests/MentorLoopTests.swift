@@ -24,8 +24,10 @@ struct MentorLoopTests {
     return calendar
   }
 
-  private static let yes = #"{"worth_a_look": true, "reason": "Repeated manual runs"}"#
-  private static let no = #"{"worth_a_look": false, "reason": "Reading docs"}"#
+  /// The reason a scripted pass (`ScriptedClaudeClient.enqueueTriage`) reads
+  /// as: the first sign to pass on, with its probability of a look.
+  static let passReason = "reading, watching or browsing (8% worth a look)"
+
   private static func suggestion(
     category: String = "shortcut",
     confidence: Double = 0.9,
@@ -88,7 +90,7 @@ struct MentorLoopTests {
 
   @Test func triageRunsOnChangeMomentsOnlyAndReceivesTextOnly() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     let jpeg = Data(repeating: 0xFF, count: 100)
     await h.observe(
       Fixtures.observation(id: 1, at: h.clock.date, reason: .floor, jpeg: jpeg),
@@ -102,19 +104,20 @@ struct MentorLoopTests {
       Fixtures.observation(id: 2, at: h.clock.date, reason: .focusChange, jpeg: jpeg),
       expectCalls: 1
     )
-    let sent = await h.client.sent
-    #expect(sent.count == 1)
-    let request = try #require(sent.first?.request)
-    #expect(request.model == "claude-haiku-4-5-20251001")
-    #expect(request.system.first?.cacheControl == .ephemeral)
-    #expect(request.system.first?.text == MentorPrompts.triageSystem(contexts: []))
-    #expect(request.outputConfig?.format?.schema == MentorPrompts.triageSchema(contexts: []))
-    #expect(request.outputConfig?.effort == nil)
-    #expect(request.imageByteCount == 0)
-    #expect(sent.first?.route == CallRoute(.anthropic, key: "sk-ant-test"))
+    #expect(await h.client.sent.isEmpty)
+    let judged = await h.client.judged
+    #expect(judged.count == 1)
+    let request = try #require(judged.first?.request)
+    #expect(request.model == "jev-1.14.0")
+    #expect(request.questions == MentorPrompts.triageQuestions(contexts: []))
+    // Text only: nothing in the state is an image.
+    let body = String(decoding: try JevClient.encoder.encode(request), as: UTF8.self)
+    #expect(!body.contains("/9j/") && !body.contains("image"))
+    #expect(judged.first?.route == CallRoute(.typeSafe, key: "ts-test-key"))
     let after = await h.currentStatus()
     #expect(after.lastTriage?.outcome == .quiet)
-    #expect(after.lastMentorHold?.hold == .triageSaidNo(reason: "Reading docs"))
+    #expect(after.lastTriage?.provider == .typeSafe)
+    #expect(after.lastMentorHold?.hold == .triageSaidNo(reason: Self.passReason))
     #expect(after.callsThisHour == 1)
     #expect(after.spendThisHour > 0)
     let calls = try await h.journal.recentModelCalls(limit: 10)
@@ -124,7 +127,7 @@ struct MentorLoopTests {
 
   @Test func candidateTriggersMentorWithWindowAndThumbnail() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: Self.suggestion(),
       model: "claude-opus-5",
@@ -150,9 +153,10 @@ struct MentorLoopTests {
     await h.observe(latest, expectCalls: 2)
 
     let sent = await h.client.sent
-    #expect(sent.count == 2)
+    #expect(sent.count == 1)
+    #expect(await h.client.judged.count == 1)
     let mentor = try #require(sent.last?.request)
-    #expect(mentor.model == "claude-opus-5")
+    #expect(mentor.model == "claude-opus-5-5")
     #expect(mentor.outputConfig?.effort == .medium)
     #expect(mentor.system.first?.text == MentorPrompts.mentorSystem)
     #expect(mentor.imageByteCount == 100)
@@ -192,17 +196,12 @@ struct MentorLoopTests {
         cacheCreationInputTokens: 700,
         cacheReadInputTokens: 0
       ),
-      model: "claude-opus-5"
+      model: "claude-opus-5-5"
     )!
     #expect(abs((status.lastMentor?.cost ?? 0) - expectedCost) < 1e-9)
   }
 
   // MARK: Mentorship contexts
-
-  private static func triage(_ worth: Bool, context: String?) -> String {
-    let name = context.map { "\"\($0)\"" } ?? "null"
-    return #"{"worth_a_look": \#(worth), "reason": "Repeated manual runs", "context": \#(name)}"#
-  }
 
   private static func enforcing(
     contexts: [MentorshipContext] = [MentorshipContext(name: "writing Swift")]
@@ -219,17 +218,20 @@ struct MentorLoopTests {
       MentorshipContext(name: "drafting documents"),
     ]
     let h = try await Harness(settings: Self.enforcing(contexts: contexts))
-    await h.client.enqueue(json: Self.triage(true, context: "writing Swift"))
+    await h.client.enqueueTriage(worthALook: true, contexts: contexts, placedIn: "writing Swift")
     await h.client.enqueue(json: Self.suggestion())
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
 
-    let triage = try #require(await h.client.sent.first?.request)
     // No extra call: the same triage request carries the question.
-    #expect(await h.client.sent.count == 2)
-    #expect(triage.system.first?.text == MentorPrompts.triageSystem(contexts: contexts))
-    #expect(triage.system.first?.cacheControl == .ephemeral)
-    #expect(triage.system.first?.text.contains("- \"drafting documents\"") == true)
-    #expect(triage.outputConfig?.format?.schema == MentorPrompts.triageSchema(contexts: contexts))
+    #expect(await h.client.judged.count == 1)
+    #expect(await h.client.sent.count == 1)
+    let triage = try #require(await h.client.judged.first?.request)
+    #expect(triage.questions == MentorPrompts.triageQuestions(contexts: contexts))
+    guard case .choice(_, let options)? = triage.questions["context"] else {
+      Issue.record("the triage request does not ask for the context")
+      return
+    }
+    #expect(options["drafting documents"] != nil)
 
     guard case .text(let mentorText) = (await h.client.sent.last?.request.messages[0].content.last)
     else {
@@ -245,12 +247,14 @@ struct MentorLoopTests {
   }
 
   @Test func outOfContextStopsAtTriageAndIsRecordedAsSuch() async throws {
-    let h = try await Harness(settings: Self.enforcing())
-    await h.client.enqueue(json: Self.triage(true, context: nil))
+    let settings = Self.enforcing()
+    let h = try await Harness(settings: settings)
+    await h.client.enqueueTriage(worthALook: true, contexts: settings.contexts)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
 
     // Triage ran, the mentor tier never did, and nothing was shown.
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.client.judged.count == 1)
+    #expect(await h.client.sent.isEmpty)
     let status = await h.currentStatus()
     #expect(status.lastTriage?.outcome == .outOfContext)
     #expect(status.lastMentorHold?.hold == .outOfContext(.noMatch(reason: "")))
@@ -261,26 +265,49 @@ struct MentorLoopTests {
     #expect(calls.first?.outcome == .outOfContext)
   }
 
-  @Test func anUndeclaredContextNameIsOutOfContext() async throws {
-    let h = try await Harness(settings: Self.enforcing())
-    await h.client.enqueue(json: Self.triage(true, context: "cooking"))
-    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
-    #expect(await h.client.sent.count == 1)
-    let status = await h.currentStatus()
-    #expect(status.lastTriage?.outcome == .outOfContext)
-    #expect(
-      status.lastMentorHold?.hold
-        == .outOfContext(
-          .noMatch(reason: "triage answered \"cooking\", which is not declared")
-        )
+  /// An answer naming a context the question never offered, or a yes with
+  /// no answer to read, is an error, never a verdict, so the mentor tier
+  /// never runs on it.
+  @Test func anAnswerOutsideTheQuestionsOptionsIsNeverAVerdict() async throws {
+    let settings = Self.enforcing()
+    let h = try await Harness(settings: settings)
+    var answers = ScriptedClaudeClient.triageAnswers(worthALook: true, contexts: settings.contexts)
+    answers["context"] = .choice(
+      JevChoice(choice: "cooking", confidence: 0.9, probabilities: ["cooking": 1])
     )
+    await h.client.enqueue(
+      jev: .success(JevResponse(model: "jev-1.14.0", answers: answers, usage: Usage()))
+    )
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
+    #expect(await h.client.sent.isEmpty)
+    var status = await h.currentStatus()
+    #expect(status.lastTriage?.outcome == .error)
+    #expect(status.lastTriage?.detail?.hasPrefix("could not read the triage answers") == true)
+    #expect(status.lastMentor == nil)
+
+    // A missing answer is the same.
+    h.clock.advance(by: .seconds(settings.triageMinInterval + 1))
+    var missing = ScriptedClaudeClient.triageAnswers(worthALook: true, contexts: settings.contexts)
+    missing["worth_a_look"] = nil
+    await h.client.enqueue(
+      jev: .success(JevResponse(model: "jev-1.14.0", answers: missing, usage: Usage()))
+    )
+    await h.observe(
+      Fixtures.observation(id: 2, at: h.clock.date, window: "other.swift"),
+      expectCalls: 2
+    )
+    #expect(await h.client.sent.isEmpty)
+    status = await h.currentStatus()
+    #expect(status.lastTriage?.outcome == .error)
+    #expect(status.lastMentor == nil)
   }
 
   @Test func enforcingWithNoContextDeclaredMakesNoModelCallAtAll() async throws {
     let h = try await Harness(settings: Self.enforcing(contexts: []))
-    await h.client.enqueue(json: Self.triage(true, context: nil))
+    await h.client.enqueueTriage(worthALook: true)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
     #expect(await h.client.sent.isEmpty)
+    #expect(await h.client.judged.isEmpty)
     let status = await h.currentStatus()
     #expect(status.lastGate?.hold == .noContextsDeclared)
     #expect(status.lastContext?.placement == .outside(.noContextsDeclared))
@@ -288,24 +315,30 @@ struct MentorLoopTests {
   }
 
   @Test func beingInsideAContextStillLeavesTriagesOwnJudgementInCharge() async throws {
-    let h = try await Harness(settings: Self.enforcing())
-    await h.client.enqueue(json: Self.triage(false, context: "writing Swift"))
+    let settings = Self.enforcing()
+    let h = try await Harness(settings: settings)
+    await h.client.enqueueTriage(
+      worthALook: false,
+      contexts: settings.contexts,
+      placedIn: "writing Swift"
+    )
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
     let status = await h.currentStatus()
     #expect(status.lastTriage?.outcome == .quiet)
     #expect(status.lastContext?.placement.contextName == "writing Swift")
-    #expect(status.lastMentorHold?.hold == .triageSaidNo(reason: "Repeated manual runs"))
+    #expect(status.lastMentorHold?.hold == .triageSaidNo(reason: Self.passReason))
   }
 
   @Test func withTheSwitchOffNothingAboutContextsReachesTheRequestOrTheRecord() async throws {
     var settings = MentorSettings()
     settings.contexts = [MentorshipContext(name: "writing Swift")]
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
-    let triage = try #require(await h.client.sent.first?.request)
-    #expect(triage.system.first?.text == MentorPrompts.triageBase)
-    #expect(triage.outputConfig?.format?.schema == MentorPrompts.triageSchema(contexts: []))
+    let triage = try #require(await h.client.judged.first?.request)
+    #expect(triage.questions["context"] == nil)
+    let body = String(decoding: try JevClient.encoder.encode(triage), as: UTF8.self)
+    #expect(!body.contains("writing Swift"))
     let status = await h.currentStatus()
     #expect(status.lastContext?.placement == .notEnforced)
     // Nor the refresh gate, which is held only as not yet due.
@@ -325,11 +358,12 @@ struct MentorLoopTests {
       understanding: Self.existing(age: 400),
       activeUse: 400
     )
-    await h.client.enqueue(json: Self.triage(true, context: nil))
+    await h.client.enqueueTriage(worthALook: true, contexts: settings.contexts)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
 
     // Triage ran and nothing else did: not the mentor tier, not a refresh.
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.client.judged.count == 1)
+    #expect(await h.client.sent.isEmpty)
     let status = await h.currentStatus()
     #expect(status.lastMentorHold?.hold == .outOfContext(.noMatch(reason: "")))
     #expect(status.lastRefreshHold?.hold == .outOfContext(.noMatch(reason: "")))
@@ -347,10 +381,14 @@ struct MentorLoopTests {
     )
     // Inside, with triage passing: no mentor call carries the record, so
     // the refresh of its own runs as it would with the switch off.
-    await h.client.enqueue(json: Self.triage(false, context: "writing Swift"))
+    await h.client.enqueueTriage(
+      worthALook: false,
+      contexts: settings.contexts,
+      placedIn: "writing Swift"
+    )
     await h.client.enqueue(json: Self.refresh, model: "claude-opus-5")
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
-    #expect(await h.client.sent.count == 2)
+    #expect(await h.client.sent.count == 1)
     #expect(await h.currentStatus().lastRefreshHold == nil)
     let record = try #require(await h.currentUnderstanding())
     #expect(record.revision == 2)
@@ -368,14 +406,18 @@ struct MentorLoopTests {
       ),
       expectCalls: 2
     )
-    #expect(await h.client.sent.count == 2)
+    #expect(await h.client.sent.count == 1)
     #expect(await h.currentStatus().lastRefreshHold?.hold == .notPlacedInAContext)
   }
 
   @Test func editingTheContextListDropsTheRecordedVerdict() async throws {
     let settings = Self.enforcing()
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.triage(false, context: "writing Swift"))
+    await h.client.enqueueTriage(
+      worthALook: false,
+      contexts: settings.contexts,
+      placedIn: "writing Swift"
+    )
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
     #expect(await h.currentStatus().lastContext?.placement.contextName == "writing Swift")
 
@@ -390,21 +432,19 @@ struct MentorLoopTests {
     #expect(await h.currentStatus().lastContext == nil)
   }
 
-  @Test func perTierEffortReachesEachRequest() async throws {
+  @Test func theMentorTiersModelAndEffortReachItsRequestAndTriageAsksJev() async throws {
     var settings = MentorSettings()
-    settings.triageModel = "claude-sonnet-5"
-    settings.triageEffort = .xhigh
     settings.mentorModel = "claude-fable-5-1"
-    settings.mentorEffort = .high
+    settings.mentorEffort = .xhigh
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.yes, model: "claude-sonnet-5")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-fable-5-1")
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
+    #expect(await h.client.judged.first?.request.model == ModelCatalog.jev.id)
     let sent = await h.client.sent
-    #expect(sent[0].request.model == "claude-sonnet-5")
+    #expect(sent.count == 1)
+    #expect(sent[0].request.model == "claude-fable-5-1")
     #expect(sent[0].request.outputConfig?.effort == .xhigh)
-    #expect(sent[1].request.model == "claude-fable-5-1")
-    #expect(sent[1].request.outputConfig?.effort == .high)
     let json = String(decoding: try AnthropicClient.encoder.encode(sent[0].request), as: UTF8.self)
     #expect(json.contains(#""effort":"xhigh""#))
   }
@@ -413,7 +453,7 @@ struct MentorLoopTests {
     var settings = MentorSettings()
     settings.sendThumbnail = false
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence)
     await h.observe(
       Fixtures.observation(id: 1, at: h.clock.date, jpeg: Data(repeating: 1, count: 50)),
@@ -431,7 +471,7 @@ struct MentorLoopTests {
     var settings = MentorSettings()
     settings.minimumConfidence = 0.7
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(confidence: 0.5))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 2)
     let status = await h.currentStatus()
@@ -451,7 +491,7 @@ struct MentorLoopTests {
       )
     ]
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(category: "tool", confidence: 0.95))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 2)
     let status = await h.currentStatus()
@@ -470,7 +510,7 @@ struct MentorLoopTests {
   @Test func turningSuggestionsOffDuringTriageStopsTheMentorCall() async throws {
     let h = try await Harness()
     await h.client.setDelay(.milliseconds(400))
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion())
     h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
     await h.clock.waitForSleepers()
@@ -485,14 +525,16 @@ struct MentorLoopTests {
     // The refresh gate runs last for an observation, whatever the tiers did.
     await h.waitUntil { $0.inFlight == nil && $0.lastRefreshHold != nil }
     #expect(await h.currentStatus().lastMentorHold?.hold == .unavailable(.disabled))
-    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.isEmpty)
   }
 
   @Test func nothingIsSentWithoutAKeyAndKeyChangesAreNoticed() async throws {
     let h = try await Harness(key: nil)
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: true)
+    await h.client.enqueue(json: Self.silence)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
-    #expect(await h.client.sent.isEmpty)
+    #expect(await h.callCount() == 0)
     let status = await h.currentStatus()
     #expect(status.availability == .noAPIKey)
     #expect(status.lastGate?.hold == .noAPIKey)
@@ -502,9 +544,78 @@ struct MentorLoopTests {
     #expect(await h.currentStatus().availability == .ready)
     await h.observe(
       Fixtures.observation(id: 2, at: h.clock.date, window: "b", text: "b"),
-      expectCalls: 1
+      expectCalls: 2
     )
     #expect(await h.client.sent.first?.route == CallRoute(.anthropic, key: "sk-ant-new"))
+  }
+
+  /// Without a TypeSafe key nothing is triaged, and so nothing reaches the
+  /// mentor tier or refreshes the understanding; Athina says it is waiting
+  /// for the key, and a saved one is noticed.
+  @Test func nothingIsTriagedWithoutATypeSafeKey() async throws {
+    var settings = MentorSettings()
+    settings.understandingRefreshInterval = MentorSettings.refreshIntervalRange.lowerBound
+    let h = try await Harness(
+      settings: settings,
+      typeSafeKey: nil,
+      understanding: Self.existing(age: 400),
+      activeUse: 400
+    )
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
+    #expect(await h.callCount() == 0)
+    var status = await h.currentStatus()
+    #expect(status.availability == .noTriageKey)
+    #expect(status.lastGate?.hold == .noTriageKey)
+    #expect(status.lastRefreshHold?.hold == .unavailable(.noTriageKey))
+    #expect(await h.hasAPIKey)
+    #expect(await h.hasTriageKey == false)
+    #expect(
+      await h.testTriageConnection() == .failure(.transport("no TypeSafe key saved"))
+    )
+
+    try h.keyStore.save("ts-new", for: .typeSafe)
+    await h.apiKeyChanged()
+    status = await h.currentStatus()
+    #expect(status.availability == .ready)
+    await h.client.enqueueTriage(worthALook: false)
+    await h.observe(
+      Fixtures.observation(id: 2, at: h.clock.date, window: "b", text: "b"),
+      expectCalls: 1
+    )
+    #expect(await h.client.judged.first?.route == CallRoute(.typeSafe, key: "ts-new"))
+  }
+
+  /// Test Connection asks the provider in force on its first model, and
+  /// TypeSafe's Jev a question of its own, each with its own key.
+  @Test func eachKeyHasItsOwnTestConnection() async throws {
+    let h = try await Harness()
+    await h.client.enqueue(json: "OK", model: "claude-haiku-4-5-20251001")
+    #expect(await h.testConnection() == .success("claude-haiku-4-5-20251001"))
+    let sent = try #require(await h.client.sent.first)
+    #expect(sent.request.model == ModelCatalog.haiku45.id)
+    #expect(sent.route == CallRoute(.anthropic, key: "sk-ant-test"))
+
+    await h.client.enqueue(
+      jev: .success(
+        JevResponse(model: "jev-1.14.0", answers: ["greeting": .noul(0.97)], usage: Usage())
+      )
+    )
+    #expect(await h.testTriageConnection() == .success("jev-1.14.0"))
+    let judged = try #require(await h.client.judged.first)
+    #expect(judged.route == CallRoute(.typeSafe, key: "ts-test-key"))
+    #expect(judged.call.kind == ModelTier.test.rawValue)
+    let calls = try await h.journal.recentModelCalls(limit: 2)
+    #expect(calls.map(\.provider) == [.typeSafe, .anthropic])
+    #expect(calls.allSatisfy { $0.tier == .test && $0.outcome == .ok })
+
+    // An answer that does not answer the question is a failure.
+    await h.client.enqueue(
+      jev: .success(JevResponse(model: "jev-1.14.0", answers: [:], usage: Usage()))
+    )
+    #expect(
+      await h.testTriageConnection()
+        == .failure(.badResponse("no answer to greeting"))
+    )
   }
 
   /// A harness whose journal already holds `spent` dollars of calls this
@@ -602,7 +713,7 @@ struct MentorLoopTests {
     // Ten minutes before the hour turns, with this hour already over the cap.
     let h = try await harness(spent: 0.06, cap: 0.05, at: nextHour.addingTimeInterval(-600))
     #expect(await h.currentStatus().availability == .capReached(until: nextHour))
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
     #expect(await h.currentStatus().lastGate?.hold == .spendCapReached(until: nextHour))
 
@@ -619,7 +730,7 @@ struct MentorLoopTests {
       Fixtures.observation(id: 3, at: h.clock.date, window: "c", text: "c"),
       expectCalls: 1
     )
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     let status = await h.currentStatus()
     #expect(status.lastGate?.hold == nil)
     #expect(status.availability == .ready)
@@ -650,9 +761,9 @@ struct MentorLoopTests {
       clock: clock
     )
     #expect(await h.currentStatus().availability == .capReached(until: nextHour))
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
-    #expect(await h.client.sent.isEmpty)
+    #expect(await h.callCount() == 0)
     #expect(await h.currentStatus().lastGate?.hold == .spendCapReached(until: nextHour))
 
     h.clock.advance(toDate: nextHour)
@@ -660,67 +771,51 @@ struct MentorLoopTests {
       Fixtures.observation(id: 2, at: h.clock.date, window: "b", text: "b"),
       expectCalls: 1
     )
-    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.isEmpty)
     #expect(await h.currentStatus().availability == .ready)
   }
 
   @Test(arguments: [
     (
-      Result<MessagesResponse, ClaudeClientError>.failure(
+      Result<JevResponse, ClaudeClientError>.failure(
         .api(status: 529, type: "overloaded_error", message: "Overloaded")
       ),
-      ModelCallOutcome.error,
       "overloaded_error (HTTP 529): Overloaded"
     ),
     (
-      .success(
-        MessagesResponse(id: "r", model: "m", stopReason: "refusal", content: [], usage: Usage())
-      ),
-      .refused,
-      "the API declined this request"
+      .failure(.api(status: 402, type: "billing_error", message: "Payment required")),
+      "billing_error (HTTP 402): Payment required"
+    ),
+    (
+      .success(JevResponse(model: "m", answers: [:], usage: Usage())),
+      "could not read the triage answers: bad response: no answer to sign"
     ),
     (
       .success(
-        MessagesResponse(
-          id: "g",
+        JevResponse(
           model: "m",
-          stopReason: "end_turn",
-          content: [ResponseBlock(type: "text", text: "not json")],
+          answers: ["worth_a_look": .noul(1.5), "sign": .noul(0.5)],
           usage: Usage()
         )
       ),
-      .error,
-      "could not parse the triage reply (not valid JSON)"
-    ),
-    (
-      .success(
-        MessagesResponse(
-          id: "t",
-          model: "m",
-          stopReason: "max_tokens",
-          content: [ResponseBlock(type: "text", text: "{\"worth")],
-          usage: Usage()
-        )
-      ),
-      .truncated,
-      "could not parse the triage reply (not valid JSON)"
+      "could not read the triage answers: bad response: sign was answered as noul, asked as choice"
     ),
   ])
-  func errorsRefusalsAndGarbageAreRecordedNotShown(
-    response: Result<MessagesResponse, ClaudeClientError>,
-    outcome: ModelCallOutcome,
+  func errorsAndUnreadableAnswersAreRecordedNeverShown(
+    response: Result<JevResponse, ClaudeClientError>,
     detail: String
   ) async throws {
     let h = try await Harness()
-    await h.client.enqueue(response)
+    await h.client.enqueue(jev: response)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 1)
     let status = await h.currentStatus()
-    #expect(status.lastTriage?.outcome == outcome)
+    #expect(status.lastTriage?.outcome == .error)
     #expect(status.lastTriage?.detail == detail)
     #expect(status.lastMentor == nil)
     let calls = try await h.journal.recentModelCalls(limit: 10)
     #expect(calls.count == 1)
-    #expect(calls.first?.outcome == outcome)
+    #expect(calls.first?.outcome == .error)
   }
 
   /// A mentor reply that does not match its schema is journaled with the
@@ -755,7 +850,7 @@ struct MentorLoopTests {
     reason: String
   ) async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: reply)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 2)
     let detail = "could not parse the mentor reply (\(reason))"
@@ -873,7 +968,7 @@ struct MentorLoopTests {
 
   @Test func aMentorCallCarriesTheUnderstandingForwardForFree() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date)),
@@ -902,7 +997,7 @@ struct MentorLoopTests {
 
   @Test func anExistingUnderstandingGoesToMentorAsItsOwnUncachedSystemBlock() async throws {
     let h = try await Harness(understanding: Self.existing(age: 60))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date)),
@@ -925,23 +1020,20 @@ struct MentorLoopTests {
     }
     #expect(mentorText.contains("standing understanding is the block above"))
 
-    // Triage got the compact paragraph in its user message, not a block.
-    let triage = try #require(sent.first?.request)
-    #expect(triage.system.count == 1)
-    guard case .text(let triageText) = triage.messages[0].content[0] else {
-      Issue.record("expected triage to send text")
+    // Triage got the compact paragraph in its state, not the record.
+    let triage = try #require(await h.client.judged.first?.request)
+    guard case .object(let state) = triage.state,
+      case .string(let standing)? = state["standing_understanding"]
+    else {
+      Issue.record("expected triage's state to carry the understanding")
       return
     }
-    #expect(
-      triageText.contains(
-        "Standing understanding: The user appears to be working toward: ship the mentor loop"
-      )
-    )
+    #expect(standing.hasPrefix("The user appears to be working toward: ship the mentor loop"))
   }
 
   @Test func thereIsNoUnderstandingBlockOrParagraphBeforeOneExists() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date)),
@@ -949,12 +1041,14 @@ struct MentorLoopTests {
     )
 
     let sent = await h.client.sent
-    let triage = try #require(sent.first?.request)
-    guard case .text(let triageText) = triage.messages[0].content[0] else {
-      Issue.record("expected triage to send text")
+    let triage = try #require(await h.client.judged.first?.request)
+    guard case .object(let state) = triage.state,
+      case .string(let standing)? = state["standing_understanding"]
+    else {
+      Issue.record("expected triage's state to say there is no understanding")
       return
     }
-    #expect(triageText.contains("Standing understanding: none yet"))
+    #expect(standing.hasPrefix("none yet"))
 
     let mentor = try #require(sent.last?.request)
     #expect(mentor.system.count == 1)
@@ -968,7 +1062,7 @@ struct MentorLoopTests {
 
   @Test func aMentorReplyWithoutAnUnderstandingLeavesTheRecordAlone() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silenceWithoutUnderstanding, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date)),
@@ -982,7 +1076,7 @@ struct MentorLoopTests {
   /// must not take it down with it.
   @Test func aMalformedUnderstandingStillDeliversTheSuggestion() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json:
         #"""
@@ -1011,7 +1105,7 @@ struct MentorLoopTests {
       understanding: Self.existing(age: 400),
       activeUse: 400
     )
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(
       json: Self.refresh,
       model: "claude-opus-5",
@@ -1072,7 +1166,7 @@ struct MentorLoopTests {
         )
       )
     }
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(json: Self.refresh, model: "claude-opus-5")
     await h.observe(
       Fixtures.observation(at: h.clock.date, text: "back at the desk"),
@@ -1107,7 +1201,7 @@ struct MentorLoopTests {
         text: "work just after the record was written"
       )
     )
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date, text: "the screen now")),
@@ -1154,7 +1248,7 @@ struct MentorLoopTests {
         )
       )
     }
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date, text: "the screen now")),
@@ -1179,7 +1273,7 @@ struct MentorLoopTests {
     let relaunched = await h.relaunched()
     await h.client.setDelay(.zero)
     let sentBefore = await h.client.sent.count
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await relaunched.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date, text: "the screen now")),
@@ -1198,7 +1292,7 @@ struct MentorLoopTests {
   @Test func aScreenJournaledAfterAMentorCallReadTheJournalIsInTheNextWindow() async throws {
     let h = try await Harness(understanding: Self.existing(age: 60, coveredThrough: 0))
     await h.client.setDelay(.milliseconds(300))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     let read = try await h.journal.record(Fixtures.observation(at: h.clock.date))
     h.send(.observation(read))
@@ -1235,7 +1329,7 @@ struct MentorLoopTests {
       activeUse: 400
     )
     await h.client.setDelay(.milliseconds(300))
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(json: Self.refresh, model: "claude-opus-5")
     let read = try await h.journal.record(Fixtures.observation(at: h.clock.date))
     h.send(.observation(read))
@@ -1282,7 +1376,7 @@ struct MentorLoopTests {
         )
       )
     }
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(json: Self.refresh, model: "claude-opus-5")
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 2)
     guard case .text(let message)? = await h.client.sent.last?.request.messages[0].content.last
@@ -1304,7 +1398,7 @@ struct MentorLoopTests {
       understanding: Self.existing(age: 400),
       activeUse: 400
     )
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(
       .failure(.api(status: 529, type: "overloaded_error", message: "Overloaded"))
     )
@@ -1317,7 +1411,7 @@ struct MentorLoopTests {
       Fixtures.observation(id: 2, at: h.clock.date, window: "other.swift"),
       expectCalls: 2
     )
-    #expect(await h.client.sent.count == 2)
+    #expect(await h.callCount() == 2)
     guard case .notDue = await h.currentStatus().lastRefreshHold?.hold ?? .callInFlight else {
       Issue.record("expected the failed refresh to hold the gate for a whole interval")
       return
@@ -1332,7 +1426,7 @@ struct MentorLoopTests {
       understanding: Self.existing(age: 400),
       activeUse: 400
     )
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(
       json:
         #"""
@@ -1350,9 +1444,9 @@ struct MentorLoopTests {
 
   @Test func noRefreshCallIsMadeBeforeTheIntervalHasPassed() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     guard case .notDue = await h.currentStatus().lastRefreshHold?.hold ?? .callInFlight else {
       Issue.record("expected the refresh to be held as not due")
       return
@@ -1393,11 +1487,11 @@ struct MentorLoopTests {
   /// of work.
   @Test func comingBackFromLunchBuysNoRefreshOverTheScreensSince() async throws {
     let h = try await Harness(understanding: Self.existing(age: 3600), activeUse: 300)
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     let back = h.clock.date
     await h.observe(Fixtures.observation(id: 1, at: back), expectCalls: 1)
 
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     #expect(
       !(try await h.journal.recentModelCalls(limit: 10)).contains { $0.tier == .understanding }
     )
@@ -1449,10 +1543,10 @@ struct MentorLoopTests {
     #expect(atQuit.activeUse == 840)
 
     let relaunched = await h.relaunched(after: .seconds(3600))
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     let back = h.clock.date
     await relaunched.observe(Fixtures.observation(id: 1, at: back), expectCalls: 1)
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     guard
       case .notDue(let until) = await relaunched.currentStatus().lastRefreshHold?.hold
         ?? .callInFlight
@@ -1471,7 +1565,7 @@ struct MentorLoopTests {
   /// so the standing a readout shows never names a refresh that is not coming.
   @Test func pausingOrResettingDropsTheLastRefreshHold() async throws {
     let h = try await Harness(understanding: Self.existing(age: 60), activeUse: 60)
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
     let held = await h.currentStatus()
     guard case .notDue(let until) = held.lastRefreshHold?.hold ?? .callInFlight else {
@@ -1512,7 +1606,7 @@ struct MentorLoopTests {
   /// suggestion it produced, for the per-kind cases below.
   private func suggest(category: String, judgedGoal: String?) async throws -> Suggestion? {
     let h = try await Harness(understanding: Self.existing(age: 60))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: Self.suggestion(category: category, judgedGoal: judgedGoal),
       model: "claude-opus-5"
@@ -1559,7 +1653,7 @@ struct MentorLoopTests {
       "timeline": [], "mentor_history": [], "open_concerns": []}
       """
     let h = try await Harness(understanding: Self.existing(age: 60))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: Self.suggestion(category: "less_efficient", judgedGoal: nil, understanding: rewritten),
       model: "claude-opus-5"
@@ -1599,7 +1693,7 @@ struct MentorLoopTests {
       )
     ]
     let h = try await Harness(settings: settings, understanding: Self.existing(age: 60))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: Self.suggestion(category: "wont_achieve_goal", judgedGoal: "g"),
       model: "claude-opus-5"
@@ -1629,7 +1723,7 @@ struct MentorLoopTests {
       )
     ]
     let h = try await Harness(settings: settings, understanding: Self.existing(age: 60))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: Self.suggestion(category: "less_efficient", judgedGoal: "g"),
       model: "claude-opus-5"
@@ -1657,7 +1751,7 @@ struct MentorLoopTests {
       promptVersion: MentorPrompts.version
     )
     let h = try await Harness(understanding: recordWithoutGoals ? goalless : nil)
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: Self.suggestion(category: "wont_achieve_goal", judgedGoal: "get the release out"),
       model: "claude-opus-5"
@@ -1697,7 +1791,7 @@ struct MentorLoopTests {
   @Test func aResetDuringAMentorCallIsNotUndoneByItsReply() async throws {
     let h = try await Harness(understanding: Self.existing(age: 60))
     await h.client.setDelay(.milliseconds(400))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     h.send(.observation(Fixtures.observation(at: h.clock.date)))
     await h.clock.waitForSleepers()
@@ -1715,7 +1809,7 @@ struct MentorLoopTests {
 
   @Test func resetForgetsTheUnderstandingAndJournalsIt() async throws {
     let h = try await Harness()
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date)),
@@ -1764,27 +1858,27 @@ struct MentorLoopTests {
     )
     // A quiet triage and a periodic refresh, then a mentor call, then a
     // triage that holds the mentor gate, so every record is set at once.
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(json: Self.refresh, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date, text: "one")),
       expectCalls: 2
     )
     h.clock.advance(by: .seconds(30))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date, text: "two")),
       expectCalls: 4
     )
     h.clock.advance(by: .seconds(30))
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     let last = try await h.journal.record(Fixtures.observation(at: h.clock.date, text: "three"))
     await h.observe(last, expectCalls: 5)
     let before = await h.currentStatus()
     #expect(before.lastGate?.observationID == last.id)
     #expect(before.lastTriage?.outcome == .quiet)
-    #expect(before.lastMentorHold?.hold == .triageSaidNo(reason: "Reading docs"))
+    #expect(before.lastMentorHold?.hold == .triageSaidNo(reason: Self.passReason))
     #expect(before.lastMentor?.outcome == .nothingToSay)
     #expect(before.lastRefresh?.outcome == .refreshed)
     #expect(before.lastContext != nil)
@@ -1821,9 +1915,9 @@ struct MentorLoopTests {
 
     // The record was long overdue, but the reset cleared the period with it,
     // so the next observation triages and nothing refreshes.
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     #expect(
       !(try await h.journal.recentModelCalls(limit: 10)).contains { $0.tier == .understanding }
     )
@@ -1851,14 +1945,14 @@ struct MentorLoopTests {
     settings.understandingIdleGap = 600
     await h.updateSettings(settings)
 
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
     #expect(await h.currentUnderstanding() == nil)
     let events = try await h.journal.recentEvents(limit: 10)
     #expect(events.contains { $0.kind == .understanding && ($0.detail ?? "").contains("expired") })
     // Long overdue by the old record's clock, but that record is gone and
     // this observation started a new period, so nothing refreshes.
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     #expect(
       !(try await h.journal.recentModelCalls(limit: 10)).contains { $0.tier == .understanding }
     )
@@ -1876,7 +1970,7 @@ struct MentorLoopTests {
     let h = try await Harness(settings: settings, understanding: Self.existing(age: 1200))
     settings.understandingIdleGap = 600
     await h.updateSettings(settings)
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(
       try await h.journal.record(Fixtures.observation(at: h.clock.date)),
       expectCalls: 1
@@ -1899,7 +1993,7 @@ struct MentorLoopTests {
     var settings = MentorSettings()
     settings.understandingRefreshInterval = MentorSettings.refreshIntervalRange.upperBound
     let h = try await Harness(settings: settings, understanding: Self.existing(age: 1200))
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
     // The record is now older than the gap, but the user was active a moment ago.
     settings.understandingIdleGap = 600
@@ -2031,7 +2125,7 @@ struct MentorLoopTests {
     let interval = MentorSettings().understandingRefreshInterval
     let h = try await Harness(understanding: Self.existing(age: 0), activeUse: 0)
     // A triage call that costs nothing, so no spend stretches the interval.
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001", usage: Usage())
+    await h.client.enqueueTriage(worthALook: false, usage: Usage())
 
     // Five minutes of work.
     h.clock.advance(by: .seconds(300))
@@ -2090,7 +2184,7 @@ struct MentorLoopTests {
       Snooze(bundleID: "com.apple.dt.Xcode", appName: "Xcode", category: .shortcut, until: until)
     ]
     let h = try await Harness(settings: settings)
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(category: "shortcut"), model: "claude-opus-5")
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
     #expect(
@@ -2100,7 +2194,7 @@ struct MentorLoopTests {
 
     // Three minutes before it runs out it still holds.
     h.clock.advance(toDate: until.addingTimeInterval(-180))
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(category: "shortcut"), model: "claude-opus-5")
     await h.observe(
       Fixtures.observation(id: 2, at: h.clock.date, window: "b.swift", text: "b"),
@@ -2110,7 +2204,7 @@ struct MentorLoopTests {
 
     // Once it has run out the suggestion is shown.
     h.clock.advance(toDate: until)
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(category: "shortcut"), model: "claude-opus-5")
     await h.observe(
       Fixtures.observation(id: 3, at: h.clock.date, window: "c.swift", text: "c"),
@@ -2136,7 +2230,7 @@ struct MentorLoopTests {
       promptVersion: MentorPrompts.version
     )
     let h = try await Harness(understanding: written, activeUse: 0, start: evening)
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
 
     h.clock.advance(toDate: midnight.addingTimeInterval(-60))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
@@ -2156,7 +2250,7 @@ struct MentorLoopTests {
   @Test func theUnderstandingExpiresAfterTheIdleGapWithNoActivity() async throws {
     let gap = MentorSettings().understandingIdleGap
     let h = try await Harness(understanding: Self.existing(age: 0), activeUse: 0)
-    await h.client.enqueue(json: Self.no, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
 
     h.send(.modeChanged(.idle))
@@ -2187,7 +2281,7 @@ struct MentorLoopTests {
       {"goals": [{"goal": "the one goal", "evidence": "e", "confidence": 0.9}], \
       "timeline": [\(long)], "mentor_history": [], "open_concerns": []}
       """
-    await h.client.enqueue(json: Self.yes, model: "claude-haiku-4-5-20251001")
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json: #"{"reason": "r", "suggestion": null, "updated_understanding": \#(big)}"#,
       model: "claude-opus-5"

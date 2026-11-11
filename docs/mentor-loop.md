@@ -27,19 +27,27 @@ each kept observation it runs, in order:
    (line-set overlap of at least `triageSimilarityThreshold`, 0.9). Nothing
    runs before the person's Allow (see [Consent](privacy.md#consent)), while
    paused, idle, on an excluded app, without permissions, without an
-   API key for the provider in force, while another call is in flight, or
-   while the spend cap holds.
-2. **Triage call** on the cheap model (`claude-haiku-4-5-20251001` by default;
-   Sonnet 5, Opus 5, Opus 5.5, and Fable 5.1 are offered too; each provider has
-   its own models, see [Providers](#providers)) with structured output:
-   `{"worth_a_look": bool, "reason": string}`, plus `context` while
-   mentorship contexts are enforced.
+   API key for the provider in force or a TypeSafe key, while another call is
+   in flight, or while the spend cap holds.
+2. **Triage call** to Jev, TypeSafe's decision model (`ModelCatalog.jev`,
+   `jev-1.14.0`), whichever provider is chosen (see [Providers](#providers)).
+   Triage prompts no chat model: it sends the snapshot as named fields
+   (`PromptBuilder.triageState`) with typed questions
+   (`MentorPrompts.triageQuestions`): a yes-or-no question whether it shows a
+   concrete sign worth the mentor model's look, a pick of what it shows, and,
+   while mentorship contexts are enforced, a pick of the declared context. Jev
+   answers with probabilities and writes no text. The snapshot is worth a look
+   only at a probability of `MentorPrompts.worthALookThreshold` (0.7) or more,
+   and the call log's one-line reason names the sign picked on the side that
+   decided, with that probability (`TriageVerdict.init(jev:contexts:)`). An
+   error, or a reply that does not answer every question with one of its own
+   options, is logged as an error and is never worth a look.
 3. **Mentor gate** (`MentorScheduler.mentorGate`), the single yes-or-no between
    triage and the strong model: the activity is inside a declared mentorship
    context (see below), triage said yes, the spend cap is not reached, and at
    least `mentorMinInterval` (2 min) has passed since the last mentor call.
-4. **Mentor call** on the strong model (`claude-opus-5` at medium effort by
-   default; Sonnet 5, Opus 5.5, and Fable 5.1 are offered too) with a rolling window of
+4. **Mentor call** on the strong model (`claude-opus-5-5` at medium effort by
+   default; Sonnet 5, Opus 5, and Fable 5.1 are offered too) with a rolling window of
    recent observations' text (bounded by `mentorWindowDuration` and
    `mentorWindowTokenBudget`), a compact event summary, the categories
    currently suppressed for the app, the standing understanding as its own
@@ -54,10 +62,10 @@ each kept observation it runs, in order:
    attached screenshot (see [Callouts](#callouts)). The understanding comes back on every
    call.
 
-   Each tier has its own model and effort in Settings > Models. Effort (low,
-   medium, high, extra high) goes out as `output_config.effort` only to models
-   that accept it; Haiku 4.5 rejects the parameter, so its effort control is
-   disabled and nothing is sent. Thinking is left at each model's default
+   Each tier but triage has its own model and effort in Settings > Models.
+   Effort (low, medium, high, extra high) goes out as `output_config.effort`
+   only to models that accept it; Haiku 4.5 rejects the parameter, so its
+   effort control is disabled and nothing is sent. Thinking is left at each model's default
    (adaptive on Sonnet 5, Opus 5, Opus 5.5, and Fable 5.1); no thinking configuration is
    sent.
 
@@ -99,13 +107,13 @@ request encoder sorts keys so the cached prefix is byte identical between
 calls. Caching only engages above
 a model's minimum cacheable prefix (512 tokens on Claude Fable 5.1 and Opus 5,
 1024 on Sonnet 5, 4096 on Haiku 4.5), so in practice the mentor prompt is
-served from cache within its five-minute window and the small triage prompt
-is not; the marker stays so a triage model with a lower minimum benefits.
+served from cache within its five-minute window. Triage's questions are
+versioned there too, and TypeSafe has no prompt cache.
 Menu > Show Last Suggestion brings a missed toast back; a toast asked for
 that way never expires on its own, and a non-answer never overwrites an
-answer already given. The provider in force's API key is read from the
-Keychain inside the loop and passed per request; it is never journaled or
-logged.
+answer already given. The provider in force's API key and the TypeSafe key
+are read from the Keychain inside the loop and passed per request; neither is
+ever journaled or logged.
 
 ## Providers
 
@@ -118,6 +126,19 @@ fields), and its own Allow on the Setup window's consent page, since each sends 
 different company (see [Consent](privacy.md#consent)). A provider with no
 key holds every call as a missing key does.
 
+Triage goes to TypeSafe whichever provider is chosen, with the TypeSafe key
+saved in Settings > Models' Triage section (`ModelProvider.typeSafe`, never
+offered in the provider picker). `LiveModelClient.judge` hands it to
+`JevClient`, which posts it to `https://api.typesafe.ai/v1/systemone` with the
+key only as a bearer token, refuses a redirect so the key goes nowhere else,
+refuses a request over 64,000 bytes before anything is sent, and checks that
+every question has an answer of its own type among its own options. Without a
+TypeSafe key nothing is triaged: triage and the understanding's own refresh
+hold (`MentorScheduler.triageKeyHold`), the menu offers Add TypeSafe Key…, and
+only a question about a suggestion already made still goes out. Test
+Connection asks the provider in force's first model (Claude Haiku 4.5, GPT-6
+Luna) to prove its key, and asks Jev one tiny question to prove TypeSafe's.
+
 Every call is built once, in the Messages API's terms, and `LiveModelClient`
 sends it to the provider in force. `AnthropicClient` posts it as it is.
 `OpenAIClient` maps it onto the Responses API with its words unchanged: the
@@ -125,7 +146,7 @@ system blocks become one developer message with a text part per block, the
 screenshot a base64 JPEG data URL, the schema a strict `json_schema` format
 named after the call's kind, the effort `reasoning.effort`, and `store:
 false`. Reasoning counts against `max_output_tokens`, so a budget shorter
-than `MentorLoop.thinkingAllowance` (triage, Test Connection) gets that
+than `MentorLoop.thinkingAllowance` (Test Connection) gets that
 allowance added; the longer budgets already include it. The reply maps
 back, a refusal part to `refusal`, a reply cut off at `max_output_tokens` to
 `max_tokens`, cached input tokens to cache reads and cache writes to cache
@@ -338,20 +359,19 @@ an optional sentence saying what counts. **Only mentor inside these contexts**
 turns that list into a hard boundary; it is off by default, and while it is off
 the contexts change nothing.
 
-While it is on, the declared names and descriptions are appended to the triage
-system prompt and triage answers `context` (one of the declared names, or null)
-alongside its usual verdict, so placing the moment costs no extra call. Null is
-the one way the model declines to place a snapshot, and the prompt tells it to
-answer null whenever it is unsure rather than guessing. A moment triage leaves
-at null never reaches the mentor tier and never becomes a suggestion; the
-triage call is logged with the `outOfContext` outcome and the reason. The
-standing understanding (below) stands behind the same boundary: a moment
-outside every context neither reaches the mentor tier that rewrites it nor
-buys a refresh of its own. The schema offers only the declared names, so the
-model cannot answer with a context that does not exist. The declared list is part of the triage system
-prompt's single cached block, so an edit changes that prefix once; whether the
-triage prompt is served from cache at all is the per-model question answered
-above.
+While it is on, triage also asks Jev which declared context the snapshot
+belongs to, in the same request, so placing the moment costs no extra call:
+a pick among the declared names, each with its description, and one more
+option for none of them (`MentorPrompts.triageContextQuestion`). The snapshot
+is placed in a context only when Jev gives it a probability of
+`MentorPrompts.contextThreshold` (0.6) or more; anything less, or none, counts
+as outside rather than a guess. A moment left outside never reaches the mentor
+tier and never becomes a suggestion; the triage call is logged with the
+`outOfContext` outcome and the reason. The standing understanding (below)
+stands behind the same boundary: a moment outside every context neither
+reaches the mentor tier that rewrites it nor buys a refresh of its own. The
+options are the declared names, so Jev cannot place a snapshot in a context
+that does not exist, and a reply naming any other is an error.
 
 Up to `ContextRules.maxContexts` (12) contexts may be declared, each with a
 unique name of at most 60 characters and a description of at most 280. The pane
@@ -418,7 +438,7 @@ against the hourly spend cap like every other call.
 system block after the cached prompt: every mentor call rewrites it, so the
 block changes on every call and a cache marker on it would never be read,
 while the prompt before it keeps its marker. Triage receives the same record
-as one compact paragraph in its user message, enough to notice an action that
+as one compact paragraph in its state, enough to notice an action that
 conflicts with the goal without paying for the whole thing. Three suggestion
 categories judge the current action against the inferred goal:
 `wont_achieve_goal`, `less_efficient`, and `unwanted_side_effect`. They are
@@ -458,15 +478,15 @@ this understanding began.
 Every response's usage fields (`input_tokens`, `output_tokens`,
 `cache_creation_input_tokens`, `cache_read_input_tokens`, or the Responses
 API's counts mapped onto them) are priced with the table in Settings > Models
-(dollars per million tokens for each provider's models, defaults checked
+(dollars per million tokens for each provider's models and for Jev, defaults checked
 against each provider's pricing page on the date shown there, editable) and
 added to one per-clock-hour total across every provider. As the total approaches `hourlySpendCap` ($1 by
 default) both minimum intervals and the refresh interval stretch by
 `1 / (1 - spent / cap)`, capped at 8x: 2x at half the cap, 4x at three
 quarters. At the cap no call is made until the next clock hour. The hour's total is seeded from the journal at launch, so
 relaunching does not reset it. Spend this hour shows in the menu, the debug
-panel status bar, and the Mentor card, with the provider it went to, and the
-menu's next row names the model that answered the latest call, the provider
-it went by, and the tier that asked (`Last answer: Claude Haiku 4.5 via
-Anthropic (First look), 3:23:06 PM`, in the person's own clock), from the call log. Replayed calls cost nothing and are never
+panel status bar, and the Mentor card, with the provider and TypeSafe it went
+to, and the menu's next row names the model that answered the latest call,
+the provider it went by, and the tier that asked (`Last answer: Jev 1.14 via
+TypeSafe (First look), 3:23:06 PM`, in the person's own clock), from the call log. Replayed calls cost nothing and are never
 counted (see [Iterating without the network](replay.md)).

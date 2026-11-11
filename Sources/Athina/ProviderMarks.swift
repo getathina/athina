@@ -51,6 +51,10 @@ enum ProviderMark {
         ].joined()
       case .openCode:
         "M16 6H8v12h8V6zm4 16H4V2h16v20z"
+      // Never offered in the picker (`ModelProvider.chatProviders`), so it
+      // has no mark.
+      case .typeSafe:
+        ""
       }
     return
       """

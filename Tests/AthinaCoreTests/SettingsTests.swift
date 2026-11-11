@@ -204,26 +204,21 @@ import Testing
     ]
     s.mentor.provider = .openAI
     s.mentor.openAIModels = TierModels(
-      triage: ModelCatalog.gpt6Sol.id,
-      mentor: ModelCatalog.gpt6Astra.id,
+      mentor: ModelCatalog.gpt6Sol.id,
       understanding: ModelCatalog.gpt6Luna.id,
-      triageEffort: .medium,
       mentorEffort: .high,
       understandingEffort: .medium
     )
     s.mentor.openCodeModels = TierModels(
-      triage: "gpt-6-luna",
       mentor: "claude-opus-5-5",
       understanding: "claude-sonnet-5",
-      triageEffort: .medium,
       mentorEffort: .xhigh,
       understandingEffort: .high
     )
     s.mentor.enabled = false
-    s.mentor.triageModel = ModelCatalog.sonnet5.id
     s.mentor.mentorModel = ModelCatalog.fable51.id
+    s.mentor.movedMentorToOpus55 = false
     s.mentor.understandingModel = ModelCatalog.haiku45.id
-    s.mentor.triageEffort = .high
     s.mentor.mentorEffort = .xhigh
     s.mentor.understandingEffort = .high
     s.mentor.triageMinInterval = 30

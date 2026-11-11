@@ -69,7 +69,8 @@ import Testing
     let data = try CallFixtureFiles.encode(fixture, redacting: Self.realisticKey)
     let decoded = try CallFixtureFiles.decoder.decode(CallFixture.self, from: data)
     #expect(decoded == fixture)
-    #expect(decoded.request.imageByteCount == fixture.request.imageByteCount)
+    #expect(decoded.request?.imageByteCount == fixture.request?.imageByteCount)
+    #expect(decoded.jevRequest == nil)
 
     let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     #expect(object["format"] as? Int == CallFixture.format)
@@ -84,6 +85,104 @@ import Testing
     let request = try #require(object["request"] as? [String: Any])
     #expect(request["max_tokens"] as? Int == 6000)
     #expect((request["output_config"] as? [String: Any])?["effort"] as? String == "low")
+  }
+
+  /// A TypeSafe call recorded as triage asked it: the state and questions,
+  /// Jev's answers, and its usage.
+  static func jevFixture(
+    result: Result<JevResponse, ClaudeClientError> = .success(
+      JevResponse(
+        model: "jev-1.14.0",
+        answers: [
+          "worth_a_look": .noul(0.12),
+          "sign": .choice(
+            JevChoice(
+              choice: "routine",
+              confidence: 0.8,
+              probabilities: ["routine": 0.9, "consuming": 0.1]
+            )
+          ),
+        ],
+        usage: Usage(inputTokens: 1300, outputTokens: 30)
+      )
+    )
+  ) -> CallFixture {
+    CallFixture(
+      identity: CallIdentity(kind: "triage", promptVersion: MentorPrompts.version),
+      recordedAt: Date(timeIntervalSince1970: 1_789_000_000),
+      exchange: .systemOne(
+        JevRequest(
+          model: "jev-1.14.0",
+          state: [
+            "app": "TextEdit",
+            "screen_text": .string("Export ANTHROPIC_API_KEY=\(realisticKey)"),
+          ],
+          questions: [
+            "worth_a_look": .noul(instructions: "Worth a look?", criteria: nil),
+            "sign": .choice(
+              instructions: "What does it show?",
+              criteria: ["routine": "Routine work.", "consuming": "Reading."]
+            ),
+          ]
+        ),
+        result
+      ),
+      latency: 0.14,
+      cost: 0.0000546
+    )
+  }
+
+  @Test func aTypeSafeCallRoundTripsMarkedAsOne() throws {
+    let fixture = Self.jevFixture()
+    let key = "ts-live-key-abcdefghijklmnop-0123"
+    let data = try CallFixtureFiles.encode(fixture, redacting: key)
+    let decoded = try CallFixtureFiles.decoder.decode(CallFixture.self, from: data)
+    // The Anthropic key on screen is redacted inside the state, as anywhere.
+    #expect(decoded.jevRequest?.state != fixture.jevRequest?.state)
+    #expect(decoded.isSystemOne)
+    #expect(decoded.request == nil && decoded.result == nil)
+    #expect(decoded.jevResult == fixture.jevResult)
+    #expect(decoded.usage == Usage(inputTokens: 1300, outputTokens: 30))
+    let text = String(decoding: data, as: UTF8.self)
+    #expect(!text.contains(Self.realisticKey))
+    let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    #expect(object["api"] as? String == "systemone")
+    #expect(object["model"] as? String == "jev-1.14.0")
+    let request = try #require(object["request"] as? [String: Any])
+    #expect(request["questions"] != nil && request["state"] != nil)
+
+    let failed = Self.jevFixture(
+      result: .failure(.api(status: 402, type: "billing_error", message: "Pay"))
+    )
+    let again = try CallFixtureFiles.decoder.decode(
+      CallFixture.self,
+      from: CallFixtureFiles.encode(failed, redacting: "")
+    )
+    #expect(again.jevResult == failed.jevResult)
+  }
+
+  @Test func aTypeSafeKeyIsRedactedFromItsOwnCall() throws {
+    let key = "ts-live-key-abcdefghijklmnop-0123"
+    var fixture = Self.jevFixture()
+    fixture.exchange = .systemOne(
+      JevRequest(model: "jev-1.14.0", state: .string("pasted \(key)"), questions: [:]),
+      .failure(.transport("t"))
+    )
+    let text = String(decoding: try CallFixtureFiles.encode(fixture, redacting: key), as: UTF8.self)
+    #expect(!text.contains(key))
+    #expect(text.contains(CallFixtureFiles.redactionMarker))
+  }
+
+  @Test func anUnknownAPIIsRejected() throws {
+    let data = try CallFixtureFiles.encode(Self.jevFixture(), redacting: "")
+    var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    object["api"] = "telepathy"
+    #expect(throws: DecodingError.self) {
+      try CallFixtureFiles.decoder.decode(
+        CallFixture.self,
+        from: JSONSerialization.data(withJSONObject: object)
+      )
+    }
   }
 
   @Test(arguments: [

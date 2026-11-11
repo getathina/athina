@@ -73,7 +73,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 /// priced per provider. Nothing here reaches the network.
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ProviderTests {
   private typealias Harness = MentorLoopTests.Harness
-  private static let no = #"{"worth_a_look": false, "reason": "Reading docs"}"#
+  /// A mentor reply with nothing to say and no understanding to rewrite.
+  private static let silence = #"{"reason": "Nothing to add", "suggestion": null}"#
   private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
   private let call = CallIdentity(kind: "mentor", promptVersion: MentorPrompts.version)
 
@@ -136,11 +137,11 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
   @Test func withdrawingDeclinesEveryProvider() {
     var settings = SensingSettings()
-    for provider in ModelProvider.allCases {
+    for provider in ModelProvider.chatProviders {
       settings.setConsent(Consent(answer: .allowed, at: t0), for: provider)
     }
     settings.withdrawConsent(at: t0 + 60)
-    for provider in ModelProvider.allCases {
+    for provider in ModelProvider.chatProviders {
       settings.mentor.provider = provider
       #expect(!settings.hasConsent)
       #expect(settings.consent(for: provider)?.answer == .declined)
@@ -150,12 +151,21 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
   /// The page names the company that receives what is sent, never the host
   /// it is sent to, which says nothing to the person deciding.
   @Test func eachDisclosureNamesItsRecipientAndNotItsHost() {
-    for provider in ModelProvider.allCases {
+    for provider in ModelProvider.chatProviders {
       let disclosure = ConsentDisclosure(for: provider)
       #expect(disclosure.destination.contains("only to \(provider.name)"))
       #expect(!disclosure.destination.contains(provider.host))
-      #expect(disclosure.sentHeading == "What is sent to \(provider.name)")
+      // Triage goes to TypeSafe whichever provider is chosen, so every page
+      // names it and says what it receives.
+      #expect(disclosure.sentHeading == "What is sent to \(provider.name) and TypeSafe")
+      #expect(disclosure.triage.contains("only to TypeSafe"))
+      #expect(!disclosure.triage.contains(ModelProvider.typeSafe.host))
+      #expect(disclosure.triage.contains("the contexts you declare"))
+      #expect(disclosure.triage.contains("Screenshots are never sent to TypeSafe"))
     }
+    // TypeSafe is never the chosen provider; asked about, it reads as the default.
+    #expect(ConsentDisclosure(for: .typeSafe) == ConsentDisclosure(for: .anthropic))
+    #expect(Consent.disclosureVersion == 2)
     #expect(ConsentDisclosure(for: .openAI).summary.contains("OpenAI"))
     #expect(ConsentDisclosure(for: .openCode).summary.contains("Anomaly"))
   }
@@ -171,37 +181,56 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
   @Test func eachProviderKeepsItsOwnModelsAndEfforts() {
     var settings = MentorSettings()
-    #expect(settings.triageModelInfo == ModelCatalog.haiku45)
+    #expect(settings.triageModelInfo == ModelCatalog.jev)
+    #expect(settings.mentorModelInfo == ModelCatalog.opus55)
+    #expect(settings.model(for: .test) == ModelCatalog.haiku45)
     settings.provider = .openAI
-    #expect(settings.triageModelInfo == ModelCatalog.gpt6Luna)
-    #expect(settings.mentorModelInfo == ModelCatalog.gpt6Sol)
-    #expect(settings.effort(for: .triage) == .low)
+    // Triage asks Jev whichever provider is chosen.
+    #expect(settings.triageModelInfo == ModelCatalog.jev)
+    #expect(settings.mentorModelInfo == ModelCatalog.gpt6Astra)
+    #expect(settings.model(for: .test) == ModelCatalog.gpt6Luna)
+    #expect(settings.effort(for: .triage) == nil)
     settings.tierModels.mentorEffort = .xhigh
     #expect(settings.openAIModels.mentorEffort == .xhigh)
     #expect(settings.mentorEffort == .medium)
     settings.provider = .openCode
-    #expect(settings.triageModelInfo.id == "claude-haiku-4-5")
-    #expect(settings.effort(for: .triage) == nil)
+    #expect(settings.triageModelInfo == ModelCatalog.jev)
+    #expect(settings.model(for: .test).id == "claude-haiku-4-5")
     #expect(settings.mentorModelInfo.api == .messages)
   }
 
   @Test func aModelTheProviderDoesNotOfferFallsBackToItsDefault() {
     var settings = MentorSettings()
     settings.openAIModels.mentor = "claude-opus-5"
-    settings.openCodeModels.triage = "gpt-4"
+    settings.openCodeModels.mentor = "gpt-4"
     let validated = settings.validated()
-    #expect(validated.openAIModels.mentor == ModelCatalog.gpt6Sol.id)
-    #expect(validated.openCodeModels.triage == "claude-haiku-4-5")
+    #expect(validated.openAIModels.mentor == ModelCatalog.gpt6Astra.id)
+    #expect(validated.openCodeModels.mentor == "claude-opus-5")
   }
 
+  @Test func typeSafeAnswersOnlyTriageAndIsNeverChosen() {
+    #expect(!ModelProvider.chatProviders.contains(.typeSafe))
+    #expect(ModelProvider.typeSafe.host == "api.typesafe.ai")
+    var settings = MentorSettings()
+    settings.provider = .typeSafe
+    #expect(settings.validated().provider == .anthropic)
+    #expect(ModelCatalog.choices(for: .triage, provider: .openAI) == [ModelCatalog.jev])
+    // Jev bills input only.
+    let usage = Usage(inputTokens: 1_000_000, outputTokens: 1_000_000)
+    #expect(
+      PriceTable.defaults.cost(of: usage, model: ModelCatalog.jev.id, provider: .typeSafe)
+        == 0.042
+    )
+  }
+
+  /// Triage has no default to check: it is always Jev, whichever provider.
   @Test func everyProvidersDefaultModelsAreOfferedForTheirTiers() {
-    for provider in ModelProvider.allCases {
+    for provider in ModelProvider.chatProviders {
       var settings = MentorSettings()
       settings.provider = provider
       let defaults = settings.tierModels
       for (tier, id) in [
-        (ModelTier.triage, defaults.triage),
-        (.mentor, defaults.mentor),
+        (ModelTier.mentor, defaults.mentor),
         (.understanding, defaults.understanding),
       ] {
         let offered = ModelCatalog.choices(for: tier, provider: provider).map(\.id)
@@ -216,6 +245,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(PriceTable.defaults.price(for: model.priceKey) != nil, "\(model.priceKey)")
         #expect(model.provider == provider)
       }
+    }
+    for provider in ModelProvider.chatProviders {
       let mentors = ModelCatalog.choices(for: .mentor, provider: provider)
       #expect(!mentors.isEmpty)
       #expect(!mentors.contains { $0.id == "gpt-6-luna" || !$0.supportsEffort })
@@ -303,10 +334,10 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     )
   }
 
-  @Test func aTriageSizedCallKeepsItsReplyBudgetBesideItsReasoning() throws {
+  @Test func aShortCallKeepsItsReplyBudgetBesideItsReasoning() throws {
     let request = MessagesRequest(
       model: "gpt-6-luna",
-      maxTokens: MentorLoop.triageMaxTokens,
+      maxTokens: 200,
       system: [SystemBlock(text: "Triage.")],
       messages: [Message(role: .user, content: [.text("The screen says hi.")])],
       outputConfig: OutputConfig(effort: .low)
@@ -322,7 +353,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     #expect(fields["reasoning"] == ["effort": "low"])
     #expect(
       fields["max_output_tokens"]
-        == .number(Double(MentorLoop.triageMaxTokens + MentorLoop.thinkingAllowance))
+        == .number(Double(200 + MentorLoop.thinkingAllowance))
     )
   }
 
@@ -501,19 +532,32 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     try h.keyStore.save("sk-openai", for: .openAI)
     await h.apiKeyChanged()
     #expect(await h.currentStatus().availability == .ready)
+    await h.client.enqueueTriage(
+      worthALook: true,
+      usage: Usage(inputTokens: 1_000_000, outputTokens: 50)
+    )
     await h.client.enqueue(
-      json: Self.no,
-      model: "gpt-6-luna",
+      json: Self.silence,
+      model: "gpt-6-astra",
       usage: Usage(inputTokens: 1_000_000, outputTokens: 0)
     )
-    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
+    // Triage asks TypeSafe with its own key, whichever provider is chosen.
+    let judged = try #require(await h.client.judged.first)
+    #expect(judged.route == CallRoute(.typeSafe, key: "ts-test-key"))
+    #expect(judged.request.model == ModelCatalog.jev.id)
     let sent = try #require(await h.client.sent.first)
     #expect(sent.route == CallRoute(.openAI, key: "sk-openai"))
-    #expect(sent.request.model == "gpt-6-luna")
-    let record = try #require(try await h.journal.recentModelCalls(limit: 1).first)
-    #expect(record.provider == .openAI)
-    // A million input tokens at GPT-6 Luna's $0.10.
-    #expect(abs(record.cost - 0.10) < 1e-9)
+    #expect(sent.request.model == "gpt-6-astra")
+    let calls = try await h.journal.recentModelCalls(limit: 2)
+    let mentor = try #require(calls.first { $0.tier == .mentor })
+    #expect(mentor.provider == .openAI)
+    // A million input tokens at GPT-6 Astra's $10.
+    #expect(abs(mentor.cost - 10) < 1e-9)
+    let triage = try #require(calls.first { $0.tier == .triage })
+    #expect(triage.provider == .typeSafe)
+    // A million input tokens at Jev's $0.042; its output is free.
+    #expect(abs(triage.cost - 0.042) < 1e-9)
   }
 
   @Test func switchingProviderReadsThatProvidersKey() async throws {
@@ -523,8 +567,10 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     settings.provider = .openCode
     await h.updateSettings(settings)
     await h.waitUntil { $0.availability == .ready }
-    await h.client.enqueue(json: Self.no)
-    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)
+    #expect(
+      await h.testConnection()
+        == .failure(.transport("scripted client has no response queued"))
+    )
     let sent = try #require(await h.client.sent.first)
     #expect(sent.route == CallRoute(.openCode, key: "zen-key"))
     #expect(sent.request.model == "claude-haiku-4-5")
@@ -570,7 +616,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     let clock = AdjustableClock(startingAt: Harness.start)
     let client = ScriptedClaudeClient(clock: clock)
     let store = SlowKeyStore(
-      keys: [.anthropic: "sk-ant-test", .openCode: "zen-key"],
+      keys: [.anthropic: "sk-ant-test", .openCode: "zen-key", .typeSafe: "ts-key"],
       slow: .openCode
     )
     let (stream, input) = AsyncStream<SensingEvent>.makeStream()
@@ -611,12 +657,14 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     store.release.signal()
     await waitUntil { $0.availability == .ready }
-    await client.enqueue(json: Self.no)
+    await client.enqueueTriage(worthALook: true)
+    await client.enqueue(json: Self.silence)
     clock.advance(by: .milliseconds(1))
     input.yield(.observation(Fixtures.observation(id: 2, at: clock.date)))
     await waitUntil(calls: 1) { $0.lastGate?.observationID == 2 && $0.inFlight == nil }
     let sent = await client.sent
     #expect(sent.map(\.route) == [CallRoute(.openCode, key: "zen-key")])
+    #expect(await client.judged.map(\.route) == [CallRoute(.typeSafe, key: "ts-key")])
     await loop.stop()
   }
 }

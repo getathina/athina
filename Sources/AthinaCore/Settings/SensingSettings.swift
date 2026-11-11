@@ -118,10 +118,10 @@ public struct SensingSettings: SettingsSection, Equatable, Sendable {
     }
   }
 
-  /// Records a withdrawal for every provider, so switching providers never
-  /// resumes under an Allow given before it.
+  /// Records a withdrawal for every provider a person can choose, so
+  /// switching providers never resumes under an Allow given before it.
   public mutating func withdrawConsent(at date: Date) {
-    for provider in ModelProvider.allCases {
+    for provider in ModelProvider.chatProviders {
       setConsent(Consent(answer: .declined, at: date), for: provider)
     }
   }
@@ -211,12 +211,15 @@ public struct SensingSettings: SettingsSection, Equatable, Sendable {
   ///
   /// The file then records the current version, so this happens once, and an app the person
   /// removes afterwards stays removed.
+  ///
+  /// Its mentor section is migrated too (`MentorSettings.migrated(_:)`).
   public static func migrated(_ file: JSONValue) -> JSONValue {
-    guard case .object(var fields) = file,
-      case .array(let saved)? = fields["excludedBundleIDs"],
+    guard case .object(var fields) = file else { return file }
+    if let mentor = fields["mentor"] { fields["mentor"] = MentorSettings.migrated(mentor) }
+    guard case .array(let saved)? = fields["excludedBundleIDs"],
       let version = savedDefaultsVersion(fields["excludedDefaultsVersion"]),
       version < ExcludedApps.defaultsVersion
-    else { return file }
+    else { return .object(fields) }
     let ids = saved.compactMap { value -> String? in
       guard case .string(let id) = value else { return nil }
       return id
