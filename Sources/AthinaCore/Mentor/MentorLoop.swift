@@ -94,6 +94,15 @@ public actor MentorLoop {
   /// When `generation` last changed: a screen captured by then leads to no
   /// call, however long it waited in the stream.
   private var workEndedAt: Date?
+  /// Counts each withdrawal, so what began before one is never shown, also
+  /// once allowed again.
+  private var withdrawals = 0
+  /// Ends at each Delete Everything, so what began before one leaves no
+  /// content behind it.
+  private let clears = WorkGeneration()
+  /// When Delete Everything was last chosen or finished: a suggestion made by
+  /// then is deleted.
+  private var clearedAt: Date?
   /// When consent was last withdrawn, until the journal is cleared.
   private var withdrawnAt: Date?
   /// The screens still waiting in the stream at a withdrawal, which no later
@@ -244,7 +253,7 @@ public actor MentorLoop {
     talkingBack = active
     guard !active, let held = heldSuggestion else { return }
     heldSuggestion = nil
-    await publish(held, now: now ?? clock.date)
+    await publish(held, begun: beginWork(), now: now ?? clock.date)
   }
 
   /// A held suggestion is not shown while the user is pausing Athina.
@@ -312,14 +321,14 @@ public actor MentorLoop {
   /// screen so far, which no later Allow resumes, drops the question waiting
   /// for a call in flight, and expires a suggestion held for a talked-to
   /// toast; a call already on the network cannot be taken back, but its
-  /// suggestion is not shown while consent is withdrawn
-  /// (`MentorScheduler.publishGate`).
+  /// suggestion is never shown (`MentorScheduler.publishGate`).
   public func setConsented(_ granted: Bool) async {
     guard granted != consented else { return }
     consented = granted
     MentorLoop.log.notice("consent \(granted ? "allowed" : "withdrawn", privacy: .public)")
     if !granted {
       endScreenWork()
+      withdrawals += 1
       withdrawnAt = workEndedAt
       dropPendingQuestion()
       await expireHeldSuggestion()
@@ -347,9 +356,24 @@ public actor MentorLoop {
   }
 
   /// Call before Delete Everything deletes anything: nothing begun on the
-  /// screen so far is sent.
-  public func journalWillClear() {
+  /// screen so far is sent, or leaves more behind than what it cost.
+  ///
+  /// The held suggestion and the waiting question are dropped, and no
+  /// question about a suggestion made so far is sent from here on.
+  public func journalWillClear() async {
+    endWorkOnWhatIsDeleted()
+    await publishStatus()
+  }
+
+  /// Ends the work on what Delete Everything deletes, and drops what waits
+  /// to be shown or sent of it.
+  private func endWorkOnWhatIsDeleted() {
     endScreenWork()
+    clears.end()
+    clearedAt = workEndedAt
+    dropPendingQuestion()
+    heldSuggestion = nil
+    liftSuggestionFloorIfDecided()
   }
 
   /// Ends the work begun on the screen so far, the screens still waiting in
@@ -387,6 +411,7 @@ public actor MentorLoop {
     at now: Date? = nil
   ) async -> Suggestion? {
     let now = now ?? clock.date
+    let isKept = clears.begin()
     let updated: Suggestion?
     do {
       updated = try await journal.updateFeedback(
@@ -406,9 +431,10 @@ public actor MentorLoop {
         bundleID: updated.bundleID,
         appName: updated.appName,
         detail: "\(feedback.label): \(updated.title)"
-      )
+      ),
+      while: isKept
     )
-    await broadcaster.send(.feedback(updated))
+    _ = await broadcaster.send(.feedback(updated), while: isKept)
     return updated
   }
 
@@ -480,7 +506,7 @@ public actor MentorLoop {
       status.lastRefreshHold = nil
       await publishStatus()
     case .observation(let observation):
-      let begun = generationOfCapture(observation)
+      let begun = workOfCapture(observation)
       if let withdrawnAt, observation.timestamp <= withdrawnAt {
         withheldScreens.insert(observation.id)
       }
@@ -497,16 +523,33 @@ public actor MentorLoop {
     }
   }
 
-  /// The generation `observation` was captured in: an earlier one than now
-  /// when it was captured by the time work last ended.
-  private func generationOfCapture(_ observation: ActivityObservation) -> Int {
-    guard let workEndedAt, observation.timestamp <= workEndedAt else { return generation }
-    return generation - 1
+  /// What a piece of work began in.
+  private struct Work: Sendable {
+    /// The `generation` then.
+    var generation: Int
+    /// The `withdrawals` then.
+    var withdrawals: Int
+    /// Whether what it works on is still kept, which Delete Everything ends:
+    /// readable from any actor.
+    var isKept: @Sendable () -> Bool
   }
 
-  /// What the gates are asked with now, for work begun in generation `begun`,
-  /// or nil for what is no such work.
-  private func conditions(now: Date, begun: Int? = nil) -> MentorScheduler.Conditions {
+  /// Work beginning now.
+  private func beginWork() -> Work {
+    Work(generation: generation, withdrawals: withdrawals, isKept: clears.begin())
+  }
+
+  /// The work `observation` begins: of an earlier generation than now when it
+  /// was captured by the time work last ended.
+  private func workOfCapture(_ observation: ActivityObservation) -> Work {
+    var work = beginWork()
+    if let workEndedAt, observation.timestamp <= workEndedAt { work.generation -= 1 }
+    return work
+  }
+
+  /// What the gates are asked with now, for the work `begun`, or nil for what
+  /// is no such work.
+  private func conditions(now: Date, begun: Work? = nil) -> MentorScheduler.Conditions {
     spend.prune(now: now)
     return MentorScheduler.Conditions(
       mode: mode,
@@ -515,7 +558,9 @@ public actor MentorLoop {
       callInFlight: !inFlight.isEmpty,
       talkingBack: talkingBack,
       paused: paused,
-      interrupted: begun.map { $0 != generation } ?? false,
+      interrupted: begun.map { $0.generation != generation } ?? false,
+      withdrawnSince: begun.map { $0.withdrawals != withdrawals } ?? false,
+      clearedSince: begun.map { !$0.isKept() } ?? false,
       spendFraction: spend.fraction(now: now),
       cadenceMultiplier: spend.cadenceMultiplier(now: now),
       nextHourStart: SpendMeter.nextHourStart(after: now)
@@ -523,7 +568,7 @@ public actor MentorLoop {
   }
 
   /// The whole loop for one observation: triage gate, triage call, mentor gate, mentor call.
-  private func consider(_ observation: ActivityObservation, begun: Int) async {
+  private func consider(_ observation: ActivityObservation, begun: Work) async {
     var now = clock.date
     switch scheduler.triageGate(
       for: observation,
@@ -600,11 +645,11 @@ public actor MentorLoop {
   /// the call did not produce one.
   private func runTriage(
     _ observation: ActivityObservation,
-    begun: Int
+    begun: Work
   ) async -> (TriageVerdict, ContextPlacement)? {
     guard route != nil else { return nil }
     let now = clock.date
-    let events = (try? await journal.recentEvents(limit: MentorLoop.eventLookback)) ?? []
+    let events = await recentEvents()
     let contexts = settings.onlyMentorInsideContexts ? settings.contexts : []
     let text = PromptBuilder.triageMessage(
       observation: observation,
@@ -651,7 +696,9 @@ public actor MentorLoop {
         record.detail = "could not parse the triage reply"
       }
     }
-    status.lastTriage = await store(record)
+    let stored = await store(record, while: begun.isKept)
+    guard begun.isKept() else { return nil }
+    status.lastTriage = stored
     return triaged
   }
 
@@ -665,7 +712,7 @@ public actor MentorLoop {
   private func runMentor(
     _ observation: ActivityObservation,
     context: ContextPlacement,
-    begun: Int
+    begun: Work
   ) async {
     guard route != nil else { return }
     let now = clock.date
@@ -675,7 +722,7 @@ public actor MentorLoop {
       now: now,
       including: observation
     )
-    let events = (try? await journal.recentEvents(limit: MentorLoop.eventLookback)) ?? []
+    let events = await recentEvents()
     let suppressed = settings.suppressedCategories(bundleID: observation.focus.bundleID, now: now)
     let resetsAtRequest = resets
 
@@ -747,7 +794,8 @@ public actor MentorLoop {
             coveredThrough: window.readThrough,
             model: response.model,
             source: .mentorCall,
-            cost: 0
+            cost: 0,
+            begun: begun
           )
         }
         if let payload = verdict.suggestion {
@@ -815,7 +863,9 @@ public actor MentorLoop {
         record.detail = "could not parse the mentor reply"
       }
     }
-    status.lastMentor = await store(record)
+    let callRow = await store(record, while: begun.isKept)
+    guard begun.isKept() else { return }
+    status.lastMentor = callRow
 
     guard let suggestion = toShow else { return }
     journalingSuggestion = true
@@ -826,7 +876,9 @@ public actor MentorLoop {
     await publishStatus()
     var stored = suggestion
     do {
-      stored = try await journal.record(suggestion)
+      if let row = try await journal.write(while: begun.isKept, { try $0.record(suggestion) }) {
+        stored = row
+      }
     } catch {
       MentorLoop.log.error(
         "suggestion not journaled: \(String(describing: error), privacy: .public)"
@@ -839,30 +891,33 @@ public actor MentorLoop {
         bundleID: stored.bundleID,
         appName: stored.appName,
         detail: "\(stored.category.label): \(stored.title)"
-      )
+      ),
+      while: begun.isKept
     )
     journalingSuggestion = false
-    await publish(stored, now: clock.date)
+    await publish(stored, begun: begun, now: clock.date)
   }
 
   /// Shows a journaled suggestion, holds it while a talked-to toast is up,
-  /// or expires it when it was held too long.
-  private func publish(_ suggestion: Suggestion, now: Date) async {
+  /// expires it when it may not be shown, or drops it once it is deleted.
+  private func publish(_ suggestion: Suggestion, begun: Work, now: Date) async {
     switch scheduler.publishGate(
       madeAt: suggestion.timestamp,
-      conditions: conditions(now: now),
+      conditions: conditions(now: now, begun: begun),
       now: now
     ) {
     case .show:
-      await broadcaster.send(.suggestion(suggestion))
+      _ = await broadcaster.send(.suggestion(suggestion), while: begun.isKept)
     case .hold:
-      if let older = heldSuggestion {
-        await expireUnseen(older, now: now)
-      }
+      // Held before the await, so whatever ends holds ends this one too.
+      let older = heldSuggestion
       heldSuggestion = suggestion
       MentorLoop.log.notice("suggestion \(suggestion.id) held while the user talks back")
+      if let older { await expireUnseen(older, now: now) }
     case .expired, .withdrawn, .paused:
       await expireUnseen(suggestion, now: now)
+    case .cleared:
+      break
     }
     liftSuggestionFloorIfDecided()
     await publishStatus()
@@ -897,14 +952,17 @@ public actor MentorLoop {
   /// journaled with the reason and never sent. A question asked while a call is
   /// in flight waits for it to return and is then asked; only one waits at a
   /// time, and a newer question, or `withdrawFollowUp`, drops it, in which case
-  /// this returns nil and nothing is journaled. `now` defaults to the clock's.
+  /// this returns nil and nothing is journaled, as it does for a question about
+  /// what Delete Everything deleted. `now` defaults to the clock's.
   public func askFollowUp(
     about suggestion: Suggestion,
     question: String,
     at now: Date? = nil
   ) async -> FollowUp? {
     let now = now ?? clock.date
-    let begun = generation
+    var begun = beginWork()
+    // Told by when it was made, since a clear starts the ids over.
+    if let clearedAt, suggestion.timestamp <= clearedAt { begun.isKept = { false } }
     var followUp = FollowUp(
       suggestionID: suggestion.id,
       timestamp: now,
@@ -931,15 +989,18 @@ public actor MentorLoop {
       asking = clock.date
       gate = scheduler.followUpGate(conditions: conditions(now: asking, begun: begun))
     }
+    if gate == .drop { return nil }
     if case .hold(let hold) = gate {
       followUp.error = hold.label
-      return await finish(followUp, about: suggestion)
+      return await finish(followUp, about: suggestion, begun: begun)
     }
     guard route != nil else {
       followUp.error = MentorScheduler.Hold.noAPIKey.label
-      return await finish(followUp, about: suggestion)
+      return await finish(followUp, about: suggestion, begun: begun)
     }
-    let exchange = (try? await journal.followUps(suggestionID: suggestion.id)) ?? []
+    let exchange = MentorScheduler.exchangeToSend(
+      (try? await journal.followUps(suggestionID: suggestion.id)) ?? []
+    )
     var screenText: String?
     if let observationID = suggestion.observationID {
       screenText = try? await journal.observation(id: observationID)?.ocrText
@@ -997,15 +1058,22 @@ public actor MentorLoop {
         followUp.error = record.detail
       }
     }
-    await store(record)
-    return await finish(followUp, about: suggestion)
+    await store(record, while: begun.isKept)
+    return await finish(followUp, about: suggestion, begun: begun)
   }
 
-  /// Journals the exchange and its event, publishes it, and returns it with its id.
-  private func finish(_ followUp: FollowUp, about suggestion: Suggestion) async -> FollowUp {
+  /// Journals the exchange and its event, publishes it, and returns it with
+  /// its id, or returns nil, doing none of those, once it is deleted.
+  private func finish(
+    _ followUp: FollowUp,
+    about suggestion: Suggestion,
+    begun: Work
+  ) async -> FollowUp? {
     var stored = followUp
     do {
-      stored = try await journal.record(followUp)
+      if let row = try await journal.write(while: begun.isKept, { try $0.record(followUp) }) {
+        stored = row
+      }
     } catch {
       MentorLoop.log.error(
         "follow-up not journaled: \(String(describing: error), privacy: .public)"
@@ -1022,11 +1090,12 @@ public actor MentorLoop {
         bundleID: suggestion.bundleID,
         appName: suggestion.appName,
         detail: detail
-      )
+      ),
+      while: begun.isKept
     )
-    await broadcaster.send(.followUp(stored))
+    let published = await broadcaster.send(.followUp(stored), while: begun.isKept)
     await publishStatus()
-    return stored
+    return published ? stored : nil
   }
 
   // MARK: Understanding
@@ -1050,8 +1119,9 @@ public actor MentorLoop {
   /// budget and stores it as the next revision; the caller publishes the
   /// status that carries it.
   ///
-  /// False when the record was empty and nothing changed. `coveredThrough` is
-  /// the highest observation id the writing call read.
+  /// False when nothing changed: the record was empty, or Delete Everything
+  /// came after the work `begun`. `coveredThrough` is the highest observation
+  /// id the writing call read.
   @discardableResult
   private func adopt(
     _ content: Understanding,
@@ -1059,7 +1129,8 @@ public actor MentorLoop {
     coveredThrough: Int64?,
     model: String,
     source: UnderstandingSource,
-    cost: Double
+    cost: Double,
+    begun: Work
   ) async -> Bool {
     let bounded = content.bounded(toTokens: settings.understandingTokenBudget)
     guard !bounded.isEmpty else { return false }
@@ -1086,12 +1157,16 @@ public actor MentorLoop {
       )
     }
     do {
-      record = try await journal.record(record)
+      let revision = record
+      guard let row = try await journal.write(while: begun.isKept, { try $0.record(revision) })
+      else { return false }
+      record = row
     } catch {
       MentorLoop.log.error(
         "understanding not journaled: \(String(describing: error), privacy: .public)"
       )
     }
+    guard begun.isKept() else { return false }
     understanding = record
     await setPeriod(RefreshPeriod(startedAt: record.updatedAt))
     MentorLoop.log.notice(
@@ -1158,8 +1233,9 @@ public actor MentorLoop {
     await publishStatus()
   }
 
-  /// Ends the work begun before Delete Everything finished, and drops every
-  /// status record that describes a row it deleted.
+  /// Ends the work begun before Delete Everything finished, as
+  /// `journalWillClear()` does, and drops every status record that describes
+  /// a row it deleted.
   ///
   /// Each is dropped rather than left pointing at a row that is gone: the
   /// triage gate's observation, the last call of each tier, and the mentor
@@ -1167,7 +1243,7 @@ public actor MentorLoop {
   /// stays: the mode, the context verdict, the cadence floors in force, and
   /// the spend already incurred this hour, which still counts against the cap.
   public func journalCleared() async {
-    endScreenWork()
+    endWorkOnWhatIsDeleted()
     // The withheld rows are gone, and the ids start over.
     withdrawnAt = nil
     withheldScreens = []
@@ -1212,7 +1288,7 @@ public actor MentorLoop {
   /// stretch of active use with no mentor call in it.
   private func refreshUnderstandingIfDue(
     after observation: ActivityObservation,
-    begun: Int
+    begun: Work
   ) async {
     let now = clock.date
     await countActiveUse(now: now)
@@ -1241,11 +1317,11 @@ public actor MentorLoop {
   /// Text only: the record as it stands, recent suggestions and events, and
   /// the screens since it was last written: every one journaled after the
   /// ones its last write read, or those since `since` before it has read any.
-  private func runRefresh(since: Date, now: Date, begun: Int) async {
+  private func runRefresh(since: Date, now: Date, begun: Work) async {
     guard route != nil else { return }
     let cursor = understanding?.coveredThroughObservationID
     let window = await screens(since: cursor == nil ? since : nil, after: cursor, now: now)
-    let events = (try? await journal.recentEvents(limit: MentorLoop.eventLookback)) ?? []
+    let events = await recentEvents()
     let suggestions =
       (try? await journal.recentSuggestions(limit: MentorLoop.suggestionLookback)) ?? []
     let resetsAtRequest = resets
@@ -1293,7 +1369,8 @@ public actor MentorLoop {
           coveredThrough: window.readThrough,
           model: response.model,
           source: .periodic,
-          cost: record.cost
+          cost: record.cost,
+          begun: begun
         ) {
           record.outcome = .refreshed
           record.detail = verdict.reason.withPlainDashes
@@ -1306,7 +1383,14 @@ public actor MentorLoop {
         record.detail = "could not parse the refresh reply"
       }
     }
-    status.lastRefresh = await store(record)
+    let stored = await store(record, while: begun.isKept)
+    if begun.isKept() { status.lastRefresh = stored }
+  }
+
+  /// The recent events a request may carry (`MentorScheduler.eventsToSend`).
+  private func recentEvents() async -> [JournalEvent] {
+    let events = (try? await journal.recentEvents(limit: MentorLoop.eventLookback)) ?? []
+    return MentorScheduler.eventsToSend(events)
   }
 
   /// The screens a call reads: those at or after `since`, and every one
@@ -1371,15 +1455,14 @@ public actor MentorLoop {
   /// sets the outcome. `MentorScheduler.callGate` is asked again right before
   /// the send, whichever path the call came by and whatever its gate saw
   /// before an await: nothing is sent without consent, and nothing that
-  /// carries the screen while paused or when it was begun, in generation
-  /// `begun`, before the last pause, withdrawal or Delete Everything. Nothing
-  /// is sent with a key other than the one read for the provider the request
-  /// was built for.
+  /// carries the screen while paused or when the work `begun` began before
+  /// the last pause, withdrawal or Delete Everything. Nothing is sent with a
+  /// key other than the one read for the provider the request was built for.
   private func perform(
     tier: ModelTier,
     request: MessagesRequest,
     timeout: TimeInterval,
-    begun: Int?
+    begun: Work?
   ) async -> CallResult {
     let provider = settings.provider
     inFlight.insert(tier)
@@ -1438,23 +1521,30 @@ public actor MentorLoop {
 
   /// Journals the call, adds it to the hour's spend unless it was replayed,
   /// and publishes it.
+  ///
+  /// Once `isKept` no longer holds, as after Delete Everything, all that is
+  /// journaled or published of it is what it cost.
   @discardableResult
-  private func store(_ record: ModelCallRecord) async -> ModelCallRecord {
+  private func store(
+    _ record: ModelCallRecord,
+    while isKept: @Sendable () -> Bool = { true }
+  ) async -> ModelCallRecord {
     var stored = record
     do {
-      stored = try await journal.record(record)
+      stored = try await journal.record(record, while: isKept)
     } catch {
       MentorLoop.log.error(
         "model call not journaled: \(String(describing: error), privacy: .public)"
       )
     }
+    if !isKept() { stored = stored.withoutContent }
     if !record.replayed {
       spend.record(cost: record.cost, at: record.timestamp)
     }
     MentorLoop.log.notice(
       """
       \(record.tier.rawValue, privacy: .public) \(record.model, privacy: .public) \
-      \(record.outcome.rawValue, privacy: .public)\
+      \(stored.outcome.rawValue, privacy: .public)\
       \(record.replayed ? " replayed" : "", privacy: .public) \
       in=\(record.usage.totalInputTokens) cached=\(record.usage.cacheReadInputTokens) \
       out=\(record.usage.outputTokens) cost=\(record.cost, format: .fixed(precision: 4)) \
@@ -1566,10 +1656,16 @@ public actor MentorLoop {
     await expireUnderstandingIfNeeded(now: now)
   }
 
-  private func journalEvent(_ event: JournalEvent) async {
+  private func journalEvent(
+    _ event: JournalEvent,
+    while stands: @Sendable () -> Bool = { true }
+  ) async {
     var stored = event
     do {
-      stored = try await journal.record(event)
+      guard let row = try await journal.write(while: stands, { try $0.record(event) }) else {
+        return
+      }
+      stored = row
     } catch {
       MentorLoop.log.error("event not journaled: \(String(describing: error), privacy: .public)")
     }

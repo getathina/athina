@@ -156,6 +156,8 @@ that covers a recognized line lands exactly on that line's `screenRect`. The
 callout is then drawn only when every check passes, and the first failure is
 the recorded reason:
 
+- Athina is watching: while it is paused, idle, not allowed or behind an
+  excluded app nothing is read to check a callout by (`CalloutAnchor.refusal`);
 - the region is inside the frame and at least a few pixels in each dimension;
 - the display the frame came from is still attached with the same bounds;
 - the screen under the spot was last confirmed unchanged no more than two
@@ -179,8 +181,8 @@ confirms the screen, and so does each capture the pipeline then drops as a
 near duplicate of it, because it drops one only when the picture, the window,
 and the focused text are all unchanged. Staleness counts from the latest
 confirmation, so a callout over a screen nobody touches stays up with its
-toast, through a follow-up question, while one that nothing has confirmed for
-two minutes comes down. The callout also goes
+toast, through a follow-up question, until Athina goes idle, while one that
+nothing has confirmed for two minutes comes down. The callout also goes
 away whenever the toast does, for any reason. Menu > Show Last Suggestion
 re-shows the callout only when its anchor still passes.
 
@@ -282,8 +284,8 @@ which is then journaled with the reason and never sent
 (`MentorScheduler.followUpGate`). A question released while another call is
 in flight is not refused: the toast says it is waiting, and it is asked as
 soon as that call returns. At most one question waits; pressing the key again
-withdraws it and the new question takes its place, and closing the toast or
-pausing withdraws it too, in neither case journaling anything. The key does
+withdraws it and the new question takes its place, and closing the toast,
+pausing or Delete Everything withdraws it too, in no case journaling anything. The key does
 nothing with no suggestion to talk back to except a brief note in the toast
 area, which stays long enough to read (`ToastPlacement.noteDuration`), holds
 while the pointer is over it, and, when it names a next step such as granting

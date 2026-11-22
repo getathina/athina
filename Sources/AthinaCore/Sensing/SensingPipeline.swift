@@ -25,9 +25,11 @@ public enum SensingSource: Sendable {
 /// no input, idle, permission, focus, or capture is read or journaled. Only
 /// retention runs, so what an earlier consent let in still ages out. Settings
 /// that withdraw consent stop all of that at once, a capture in flight included.
+/// Pause stops the same. Idle stops focus tracking and capture, and reads input
+/// only to notice the return; Resume and that return read the focus afresh.
 ///
 /// A withdrawal, Pause and Delete Everything each end every capture begun
-/// before it (`CaptureGeneration`): such a capture starts no screen capture or
+/// before it (`WorkGeneration`): such a capture starts no screen capture or
 /// text recognition from then on, and its frame is neither kept in the journal
 /// nor published, whatever follows.
 public actor SensingPipeline {
@@ -47,7 +49,12 @@ public actor SensingPipeline {
   private let signal: AsyncSignal
 
   private var scheduler: CaptureScheduler
-  private let captures = CaptureGeneration()
+  private let captures = WorkGeneration()
+  /// Ends at Pause and Resume, and at idle and the return from it, so a
+  /// change sent before one is not taken for the focus now.
+  private let following = WorkGeneration()
+  /// Whether `start()` has set the tracker up and `stop()` has not been called.
+  private var tracksFocus = false
   private var loopTask: Task<Void, Never>?
   private var userPaused = false
   private var isIdle = false
@@ -143,9 +150,11 @@ public actor SensingPipeline {
       await tracker.updateExcluded(settings.excludedBundleIDSet)
       await tracker.setOnChange { [weak self] change in
         guard let self else { return }
-        Task { await self.focusDidChange(change) }
+        let follows = self.following.begin()
+        Task { await self.focusDidChange(change, while: follows) }
       }
-      if settings.hasConsent { await tracker.start() }
+      tracksFocus = true
+      if followsFocus { await tracker.start() }
     }
     await journalEvent(JournalEvent(timestamp: clock.date, kind: .started))
     loopTask = Task { [weak self] in
@@ -158,6 +167,7 @@ public actor SensingPipeline {
   public func stop() async {
     loopTask?.cancel()
     loopTask = nil
+    tracksFocus = false
     await tracker.stop()
     await tracker.setOnChange(nil)
     await journalEvent(JournalEvent(timestamp: clock.date, kind: .stopped))
@@ -168,12 +178,15 @@ public actor SensingPipeline {
   /// Pauses or resumes sensing at the owner's request, journaling a `paused`
   /// or `resumed` event when that changes anything.
   ///
-  /// A pause ends a capture in flight, even one sensing resumes during.
+  /// A pause stops all sensing and ends a capture in flight, even one sensing
+  /// resumes during. Resume reads the focus afresh before it wakes the loop.
   public func setPaused(_ paused: Bool) async {
     guard paused != userPaused else { return }
     userPaused = paused
     if paused { captures.end() }
-    await journalEvent(JournalEvent(timestamp: clock.date, kind: paused ? .paused : .resumed))
+    let event = JournalEvent(timestamp: clock.date, kind: paused ? .paused : .resumed)
+    await updateFocusTracking()
+    await journalEvent(event)
     await signal.signal()
   }
 
@@ -188,7 +201,7 @@ public actor SensingPipeline {
     await tracker.updateExcluded(validated.excludedBundleIDSet)
     if consentChanged, loopTask != nil {
       if validated.hasConsent {
-        if source == .system { await tracker.start() }
+        if source == .system, followsFocus { await tracker.start() }
       } else {
         if source == .system { await tracker.stop() }
         lastFocus = nil
@@ -216,19 +229,18 @@ public actor SensingPipeline {
   /// the pipeline senses the real Mac.
   public func observe(_ scripted: ScriptedObservation) async -> ScriptedOutcome {
     guard source == .hermetic else { return .notScripted }
-    guard settings.hasConsent else {
-      return .notKept(
-        "sensing is \(SensingMode.waitingForConsent.rawValue), which captures nothing"
-      )
+    guard followsFocus else {
+      return .notKept("sensing is \(computeMode().rawValue), which captures nothing")
     }
     let now = clock.date
     let stands = captures.begin()
+    let follows = following.begin()
     let focus = scripted.focus(at: now, excluded: settings.isExcluded(bundleID: scripted.bundleID))
     let previous = lastFocus
     if previous?.bundleID != focus.bundleID {
-      await focusDidChange(FocusChange(kind: .application, context: focus))
+      await focusDidChange(FocusChange(kind: .application, context: focus), while: follows)
     } else if previous?.windowSignature != focus.windowSignature {
-      await focusDidChange(FocusChange(kind: .window, context: focus))
+      await focusDidChange(FocusChange(kind: .window, context: focus), while: follows)
     } else {
       lastFocus = focus
       await broadcaster.send(.focusChanged(focus))
@@ -305,9 +317,47 @@ public actor SensingPipeline {
 
   // MARK: Focus
 
-  private func focusDidChange(_ change: FocusChange) async {
-    // A change the tracker sent just before it was stopped.
-    guard settings.hasConsent else { return }
+  /// Whether consent and the person let anything be sensed.
+  private var isSensing: Bool { settings.hasConsent && !userPaused }
+
+  /// Whether focus may be followed: while sensing, and not idle.
+  private var followsFocus: Bool { isSensing && !isIdle }
+
+  /// Stops following the focus once it may not be followed, and reads it
+  /// afresh once it may again.
+  private func updateFocusTracking() async {
+    following.end()
+    guard tracksFocus else { return }
+    guard followsFocus else {
+      await tracker.stop()
+      return
+    }
+    let fresh = await readFocusAfresh()
+    guard followsFocus else { return }
+    // It is no switch to journal, but another window is still due a capture
+    // when the loop never saw sensing stop.
+    if fresh?.windowSignature != lastFocus?.windowSignature {
+      scheduler.noteFocusChange(at: clock.date)
+    }
+    lastFocus = fresh
+    if let fresh { await broadcaster.send(.focusChanged(fresh)) }
+  }
+
+  /// Starts following the focus and reads it as one step on the tracker's
+  /// actor, so every change sent before the reading is older than it.
+  @AXActor
+  private func readFocusAfresh() -> FocusContext? {
+    tracker.start()
+    defer { following.end() }
+    return tracker.readCurrent()
+  }
+
+  private func focusDidChange(
+    _ change: FocusChange,
+    while follows: @Sendable () -> Bool
+  ) async {
+    // A change the tracker sent just before it was stopped or read afresh.
+    guard followsFocus, follows() else { return }
     let previous = lastFocus
     lastFocus = change.context
     await broadcaster.send(.focusChanged(change.context))
@@ -322,7 +372,8 @@ public actor SensingPipeline {
             bundleID: change.context.bundleID,
             appName: change.context.appName,
             detail: previous.map { "from \($0.appName)" }
-          )
+          ),
+          while: follows
         )
       }
       if change.context.isExcluded, previous?.isExcluded != true {
@@ -332,7 +383,8 @@ public actor SensingPipeline {
             kind: .excluded,
             bundleID: change.context.bundleID,
             appName: change.context.appName
-          )
+          ),
+          while: follows
         )
       }
       scheduler.noteFocusChange(at: clock.date)
@@ -346,7 +398,8 @@ public actor SensingPipeline {
             bundleID: change.context.bundleID,
             appName: change.context.appName,
             detail: change.context.windowTitle
-          )
+          ),
+          while: follows
         )
         scheduler.noteFocusChange(at: clock.date)
         await signal.signal()
@@ -362,8 +415,8 @@ public actor SensingPipeline {
     while !Task.isCancelled {
       let now = clock.date
       await runRetentionIfDue(now: now)
-      guard settings.hasConsent else {
-        setMode(.waitingForConsent)
+      guard isSensing else {
+        setMode(computeMode())
         scheduler.setActive(false, at: now)
         publishCadence(now: now)
         await signal.wait(for: .seconds(settings.idlePollInterval))
@@ -474,9 +527,13 @@ public actor SensingPipeline {
   private func setIdle(_ nowIdle: Bool, detail: String?) async {
     guard nowIdle != isIdle else { return }
     isIdle = nowIdle
-    await journalEvent(
-      JournalEvent(timestamp: clock.date, kind: nowIdle ? .idleStart : .idleEnd, detail: detail)
+    let event = JournalEvent(
+      timestamp: clock.date,
+      kind: nowIdle ? .idleStart : .idleEnd,
+      detail: detail
     )
+    await updateFocusTracking()
+    if isSensing { await journalEvent(event) }
   }
 
   private func computeMode() -> SensingMode {
@@ -658,10 +715,16 @@ public actor SensingPipeline {
     return front.pid == focus.pid && !settings.isExcluded(bundleID: front.bundleID)
   }
 
-  private func journalEvent(_ event: JournalEvent) async {
+  private func journalEvent(
+    _ event: JournalEvent,
+    while stands: @Sendable () -> Bool = { true }
+  ) async {
     var stored = event
     do {
-      stored = try await journal.record(event)
+      guard let row = try await journal.write(while: stands, { try $0.record(event) }) else {
+        return
+      }
+      stored = row
     } catch {
       cadence.lastError = "journal: \(error)"
     }
@@ -669,20 +732,20 @@ public actor SensingPipeline {
   }
 }
 
-/// Tells a capture begun before Pause, a withdrawal or Delete Everything from
-/// one begun after it.
+/// Tells work begun before a stop, such as Pause, a withdrawal or Delete
+/// Everything, from work begun after it.
 ///
 /// It is read from any actor, so the journal and the broadcaster can ask at
 /// the moment they act rather than when they were called.
-private final class CaptureGeneration: Sendable {
+final class WorkGeneration: Sendable {
   private let generation = Atomic(0)
 
-  /// Ends every capture begun so far, for good.
+  /// Ends all work begun so far, for good.
   func end() {
     generation.wrappingAdd(1, ordering: .sequentiallyConsistent)
   }
 
-  /// Returns a check of whether a capture begun now still stands.
+  /// Returns a check of whether work begun now still stands.
   func begin() -> @Sendable () -> Bool {
     let begun = generation.load(ordering: .sequentiallyConsistent)
     return { self.generation.load(ordering: .sequentiallyConsistent) == begun }

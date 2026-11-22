@@ -339,6 +339,17 @@ public actor Journal {
     return try record(observation)
   }
 
+  /// Does `write` if `stands` holds when the journal comes to it.
+  ///
+  /// Returns what it returned, or nil when nothing was written.
+  func write<Written: Sendable>(
+    while stands: @Sendable () -> Bool,
+    _ write: @Sendable (isolated Journal) throws -> Written
+  ) throws -> Written? {
+    guard stands() else { return nil }
+    return try write(self)
+  }
+
   /// Deletes an observation that was never published, and its thumbnail.
   ///
   /// The timestamp is matched too, since a clear starts the ids over.
@@ -483,6 +494,15 @@ public actor Journal {
       return db.lastInsertedRowID
     }
     return stored
+  }
+
+  /// Stores a call record, or only what it cost when `stands` no longer holds
+  /// as the journal comes to it.
+  func record(
+    _ call: ModelCallRecord,
+    while stands: @Sendable () -> Bool
+  ) throws -> ModelCallRecord {
+    try record(stands() ? call : call.withoutContent)
   }
 
   /// Stores a revision of the understanding.

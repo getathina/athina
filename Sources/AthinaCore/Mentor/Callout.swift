@@ -59,6 +59,8 @@ public struct CalloutPlacement: Equatable, Sendable {
 ///
 /// Every reason is a way the highlight could have landed on the wrong thing.
 public enum CalloutRejection: Error, Equatable, Sendable {
+  /// Athina is not watching, so nothing may be read to check the spot by.
+  case notWatching
   /// The region is not inside the frame the model saw, or is too small to point at.
   case outsideFrame
   /// The screen was last confirmed unchanged longer than `CalloutAnchor.maxFrameAge` ago.
@@ -82,6 +84,7 @@ public enum CalloutRejection: Error, Equatable, Sendable {
   /// in the debug panel and the log for a callout not shown or taken down.
   public var label: String {
     switch self {
+    case .notWatching: "not watching"
     case .outsideFrame: "region outside the frame"
     case .stale(let age): "screen not confirmed for \(Int(age))s"
     case .noWindowFrame: "window frame unavailable"
@@ -129,6 +132,14 @@ public enum CalloutAnchor {
       self.displays = displays
       self.now = now
     }
+  }
+
+  /// Why no callout may be checked in `mode`, or nil when one may.
+  ///
+  /// It is asked before any live reading is taken, so that while paused, idle,
+  /// without an Allow or with an excluded app in front nothing is read for one.
+  public static func refusal(in mode: SensingMode) -> CalloutRejection? {
+    mode.isActive ? nil : .notWatching
   }
 
   /// Frame pixels to global display points, the same mapping OCR blocks use,
