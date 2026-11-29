@@ -1183,10 +1183,7 @@ public actor MentorLoop {
   public func resetUnderstanding(at now: Date? = nil) async {
     let now = now ?? clock.date
     let previous = understanding
-    understanding = nil
-    resets += 1
-    await setPeriod(nil)
-    status.lastRefreshHold = nil
+    await forgetUnderstanding()
     do {
       try await journal.clearUnderstanding()
     } catch {
@@ -1210,14 +1207,18 @@ public actor MentorLoop {
   ///
   /// Each is dropped rather than left pointing at a row that is gone: the
   /// triage gate's observation, the last call of each tier, and the mentor
-  /// gate's hold on a deleted triage verdict. What describes the present
-  /// stays: the mode, the context verdict, the cadence floors in force, and
-  /// the spend already incurred this hour, which still counts against the cap.
+  /// gate's hold on a deleted triage verdict. The understanding and its
+  /// refresh period are forgotten once their rows are deleted, so a deletion
+  /// that fails leaves them beside everything still kept. What describes the
+  /// present stays: the mode, the context verdict, the cadence floors in
+  /// force, and the spend already incurred this hour, which still counts
+  /// against the cap.
   public func journalCleared() async {
     endWorkOnWhatIsDeleted()
     // The withheld rows are gone, and the ids start over.
     withdrawnAt = nil
     withheldScreens = []
+    await forgetUnderstanding()
     status.lastGate = nil
     status.lastTriage = nil
     status.lastMentorHold = nil
@@ -1228,6 +1229,15 @@ public actor MentorLoop {
 
   /// Returns the understanding carried between calls, or nil until one forms.
   public func currentUnderstanding() -> UnderstandingRecord? { understanding }
+
+  /// Forgets the understanding and its refresh period, so that no reply to
+  /// a call begun before brings either back.
+  private func forgetUnderstanding() async {
+    understanding = nil
+    resets += 1
+    await setPeriod(nil)
+    status.lastRefreshHold = nil
+  }
 
   /// Replaces the refresh period and keeps it in the journal.
   private func setPeriod(_ newPeriod: RefreshPeriod?) async {

@@ -4,7 +4,9 @@
 Sources/AthinaCore            library, fully testable
   Settings/                   SensingSettings (every threshold and cadence), MentorSettings (the loop's
                               section of the same file), SettingsSection (either read through its synthesized Codable
-                              laid over its defaults), SettingsStore (JSON), ExcludedApps, HotKey,
+                              laid over its defaults), SettingsStore (JSON), SettingsSaver (a consent answer
+                              written at once, any other change once changes pause, and how each write went),
+                              ExcludedApps, HotKey,
                               LaunchFiles (a launch's data directory and starting settings: a replay's own
                               directory, --settings, the started line that names it, and the lock that keeps it one replay's)
   Model/ActivityObservation   FocusContext, FrameInfo, TextBlock, ActivityObservation, JournalEvent,
@@ -14,7 +16,8 @@ Sources/AthinaCore            library, fully testable
                               FrameKeepPolicy (near-duplicate drop rule)
   Imaging/                    PerceptualHash (256-bit dHash), FrameImaging (downscale, hash, JPEG)
   Journal/                    Journal actor over the system SQLite through GRDB, with its live lists,
-                              RetentionPolicy
+                              RetentionPolicy, JournalClearOutcome (what Delete Everything did, as Settings
+                              says it)
   Sensing/                    AXActor (run-loop thread for the AX API), FocusTracker (NSWorkspace + AXObserver),
                               ScreenCapturer (ScreenCaptureKit), TextRecognizer (Vision),
                               SensingPipeline (orchestration), EventBroadcaster (fan-out AsyncStream)

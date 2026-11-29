@@ -56,7 +56,7 @@ final class AppState {
         settings = validated
         return
       }
-      scheduleSettingsSave()
+      saver.save(settings)
       let pipeline = pipeline
       let mentor = mentor
       let settings = settings
@@ -150,6 +150,10 @@ final class AppState {
   private(set) var apiKeyError: String?
   /// The code's own text for `apiKeyError`, kept for its tooltip and the log.
   private(set) var apiKeyErrorDetail: String?
+  /// The code's own text for why the settings could not be saved, kept for
+  /// the tooltip of what Settings and the menu say about it; nil once a save
+  /// succeeds.
+  private(set) var settingsSaveFailure: String?
 
   // MARK: Callouts and voice state
 
@@ -219,7 +223,7 @@ final class AppState {
   /// picks one; nil while none is up.
   @ObservationIgnored private var scriptedFileChoice: ((URL) -> Void)?
 
-  private let store: SettingsStore
+  private let saver: SettingsSaver
   private let keyStore: any KeyStore
   private let isSample: Bool
   private let hotKeys = HotKeyCenter()
@@ -231,7 +235,6 @@ final class AppState {
   private var mentorTask: Task<Void, Never>?
   private var liveListTasks: [Task<Void, Never>] = []
   private var resourceTask: Task<Void, Never>?
-  private var saveTask: Task<Void, Never>?
   private var toastTask: Task<Void, Never>?
   private var toastCountdown = ToastCountdown()
   /// Whether the pointer is over the toast, kept through an exchange so a
@@ -294,7 +297,7 @@ final class AppState {
     }
     launchFiles = files
     journalURL = Journal.defaultURL(in: files.dataDirectory)
-    store = files.store
+    saver = SettingsSaver(store: files.store, clock: clock, startingFrom: launchSettings)
     settingsURL = files.store.url
     // Neither a replay nor a snapshot render needs a key, so neither reads
     // the keychain, and its per-build access prompt never blocks them.
@@ -338,11 +341,6 @@ final class AppState {
     speechAvailability: SpeechListener.Availability = .available(locale: "English (US)"),
     speechInput: any SpeechInput = Microphone()
   ) {
-    store = SettingsStore(
-      url: FileManager.default.temporaryDirectory.appendingPathComponent(
-        "athina-sample-settings.json"
-      )
-    )
     self.clientMode = clientMode
     self.clockMode = clockMode
     replayLatency = ReplayLatencyMode()
@@ -351,6 +349,15 @@ final class AppState {
     // the same however long it takes and whenever it runs.
     (clock, clockControl) = clockMode.makeClock(
       base: AdjustableClock(startingAt: Snapshots.referenceDate)
+    )
+    saver = SettingsSaver(
+      store: SettingsStore(
+        url: FileManager.default.temporaryDirectory.appendingPathComponent(
+          "athina-sample-settings.json"
+        )
+      ),
+      clock: clock,
+      startingFrom: settings
     )
     toast = ToastController(clock: clock, watchesOtherApps: false, showsPanel: false)
     listener = SpeechListener(clock: clock, input: speechInput)
@@ -391,6 +398,7 @@ final class AppState {
     reloadKeyHint()
     hotKeys.onPress = { [weak self] slot in self?.hotKeyPressed(slot) }
     hotKeys.onRelease = { [weak self] slot in self?.hotKeyReleased(slot) }
+    saver.onWrite = { [weak self] error in self?.settingsWritten(error) }
     registerPauseHotKey()
     registerPushToTalkHotKey()
 
@@ -588,7 +596,6 @@ final class AppState {
 
   func stop() async {
     resourceTask?.cancel()
-    saveTask?.cancel()
     cancelTalkBack()
     if let active = activeSuggestion {
       await respond(to: active.id, with: .expired)?.value
@@ -598,7 +605,7 @@ final class AppState {
     if let screenObserver {
       NotificationCenter.default.removeObserver(screenObserver)
     }
-    try? store.save(settings)
+    saver.saveNow(settings)
     await mentor?.stop()
     mentorTask?.cancel()
     await pipeline?.stop()
@@ -894,25 +901,37 @@ final class AppState {
     }
   }
 
-  func clearJournal() async {
-    do {
-      takeDownDeleted()
-      await mentor?.journalWillClear()
-      await mentor?.resetUnderstanding()
-      // The live lists empty themselves as the journal does.
-      try await pipeline?.clearJournal()
-      await mentor?.journalCleared()
-      // Again, for what came up while the deletion was under way.
-      takeDownDeleted()
-      latestObservation = nil
-      latestImage = nil
-      latestFrameCleared = true
-      lastCallout = nil
-      lastTranscript = nil
-      await refreshJournalStats()
-    } catch {
-      journalError = "Could not clear the journal: \(error)"
+  /// Delete Everything, returning what it did for Settings > Privacy to say.
+  ///
+  /// With no journal open nothing can be deleted, so that is said too. The
+  /// understanding is forgotten only once the journal is cleared, so a
+  /// deletion that fails leaves it beside everything still kept.
+  @discardableResult
+  func clearJournal() async -> JournalClearOutcome {
+    takeDownDeleted()
+    await mentor?.journalWillClear()
+    guard let pipeline else {
+      let outcome = JournalClearOutcome.notOpen(journalError ?? "the journal is not open")
+      AppState.log.error("journal not cleared: \(outcome.detail ?? "", privacy: .public)")
+      return outcome
     }
+    do {
+      // The live lists empty themselves as the journal does.
+      try await pipeline.clearJournal()
+    } catch {
+      AppState.log.error("journal not cleared: \(String(describing: error), privacy: .public)")
+      return .failed(String(describing: error))
+    }
+    await mentor?.journalCleared()
+    // Again, for what came up while the deletion was under way.
+    takeDownDeleted()
+    latestObservation = nil
+    latestImage = nil
+    latestFrameCleared = true
+    lastCallout = nil
+    lastTranscript = nil
+    await refreshJournalStats()
+    return .cleared
   }
 
   /// Forgets what Athina has worked out so far.
@@ -1554,8 +1573,10 @@ final class AppState {
   var menuModel: MenuModel {
     MenuModel(
       MenuModel.State(
-        statusLines: [statusLine, clientModeLine, clockLine, launchRefusalsLine, controlLine]
-          .compactMap { $0 },
+        statusLines: [
+          statusLine, settingsSaveLine, clientModeLine, clockLine, launchRefusalsLine, controlLine,
+        ]
+        .compactMap { $0 },
         mentor: menuStatusAction.map { .action($0) } ?? .line(mentorLine),
         answerLine: MenuModel.answerLine(calls: callLog, now: clock.date),
         mentorContextLine: mentorContextLine,
@@ -1940,6 +1961,11 @@ final class AppState {
     }
   }
 
+  /// One line for the menu while the settings cannot be saved, or nil.
+  var settingsSaveLine: String? {
+    settingsSaveFailure == nil ? nil : "Settings not saved: Athina reopens with the earlier ones"
+  }
+
   /// A short word beside the menu bar icon while calls are not plain live
   /// ones, so a replay is never mistaken for the real thing, with how fast
   /// its clock runs when that is not real time.
@@ -2223,15 +2249,17 @@ final class AppState {
     if case .on = controlMode { controlEvents.append(event) }
   }
 
-  private func scheduleSettingsSave() {
-    saveTask?.cancel()
-    let store = store
-    let settings = settings
-    saveTask = Task {
-      try? await Task.sleep(until: .now + .milliseconds(300), clock: .continuous)
-      guard !Task.isCancelled else { return }
-      try? store.save(settings)
+  /// Keeps how the latest settings save went: one that failed is said in
+  /// Settings and in the menu until a later one succeeds.
+  private func settingsWritten(_ error: (any Error)?) {
+    guard let error else {
+      if settingsSaveFailure != nil { AppState.log.notice("settings saved again") }
+      settingsSaveFailure = nil
+      return
     }
+    AppState.log.error("settings not saved: \(String(describing: error), privacy: .public)")
+    if settingsSaveFailure == nil { Announce.post(SettingsSaveFailureSection.sentence) }
+    settingsSaveFailure = String(describing: error)
   }
 }
 

@@ -1731,6 +1731,23 @@ struct MentorLoopTests {
     #expect(events.contains { $0.kind == .understanding && ($0.detail ?? "").contains("reset") })
   }
 
+  /// Delete Everything forgets the understanding only once the journal is
+  /// cleared, so a deletion that fails leaves it beside everything still kept.
+  @Test func theUnderstandingIsForgottenOnceTheJournalIsCleared() async throws {
+    let h = try await Harness(understanding: Self.existing(age: 60))
+    #expect(await h.currentUnderstanding() != nil)
+
+    await h.journalWillClear()
+    #expect(await h.currentUnderstanding() != nil)
+
+    try await h.journal.clear(at: h.clock.date)
+    await h.journalCleared()
+    #expect(await h.currentUnderstanding() == nil)
+    #expect(await h.currentStatus().understanding == nil)
+    #expect(try await h.journal.refreshPeriod() == nil)
+    #expect(try await h.journal.recentEvents(limit: 5).map(\.kind) == [.journalCleared])
+  }
+
   /// Clearing the journal leaves no status record of a deleted row.
   ///
   /// Delete Everything deletes every observation and model call, so the status no

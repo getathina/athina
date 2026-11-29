@@ -140,6 +140,30 @@ struct SettingsView: View {
   }
 }
 
+/// The line at the top of every Settings pane while the settings cannot be
+/// saved, which ends once a later save succeeds.
+struct SettingsSaveFailureSection: View {
+  /// What the line says, and VoiceOver as it appears.
+  static let sentence =
+    """
+    Settings could not be saved on this Mac, so Athina opens with the earlier ones next time. \
+    Check that the disk has free space, then change a setting to try again.
+    """
+
+  @Environment(AppState.self)
+  private var state
+
+  var body: some View {
+    if let failure = state.settingsSaveFailure {
+      Section {
+        // The code's own text stays a tooltip away, as a failed key save's does.
+        StatusLabel(Self.sentence, kind: .error)
+          .help(failure)
+      }
+    }
+  }
+}
+
 extension Text {
   /// Text with a link to another Settings pane in it (`SettingsPane.link`),
   /// from Markdown.
@@ -371,6 +395,8 @@ struct JournalSection: View {
   private var state
 
   @State private var confirmClear = false
+  /// What the latest Delete Everything did, said under its button.
+  @State private var clearOutcome: JournalClearOutcome?
 
   /// The size cap's row counts in megabytes of 1024 x 1024 bytes.
   private static let bytesPerMegabyte: Int64 = 1024 * 1024
@@ -440,6 +466,15 @@ struct JournalSection: View {
           }
           .accessibilityIdentifier("journal.clear")
         }
+        if let clearOutcome {
+          // The code's own text stays a tooltip away, as a failed key save's does.
+          StatusLabel(
+            clearOutcome.sentence,
+            kind: clearOutcome.deletedEverything ? .success : .error
+          )
+          .help(clearOutcome.detail ?? "")
+          .accessibilityIdentifier("journal.clearOutcome")
+        }
       },
       header: {
         Text("Kept on this Mac")
@@ -453,7 +488,11 @@ struct JournalSection: View {
       titleVisibility: .visible,
       actions: {
         Button("Delete Everything") {
-          Task { await state.clearJournal() }
+          Task {
+            let outcome = await state.clearJournal()
+            clearOutcome = outcome
+            Announce.post(outcome.sentence)
+          }
         }
         Button("Cancel", role: .cancel) {}
       },
@@ -489,6 +528,7 @@ struct PrivacySettings: View {
   var body: some View {
     @Bindable var state = state
     Form {
+      SettingsSaveFailureSection()
       Section(
         content: {
           LabeledContent(

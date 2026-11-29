@@ -18,6 +18,7 @@ struct AdvancedSettings: View {
 
   var body: some View {
     Form {
+      SettingsSaveFailureSection()
       TroubleshootingSection()
       CaptureSections()
     }

@@ -32,6 +32,18 @@ struct StopGuaranteeAppTests {
     #expect(talk.state.lastTranscript == nil)
   }
 
+  /// With no journal open, Delete Everything deletes nothing, and says so
+  /// rather than showing what a deletion would.
+  @Test func deleteEverythingWithNoJournalOpenSaysNothingWasDeleted() async throws {
+    let talk = try TalkBack()
+
+    let outcome = await talk.state.clearJournal()
+
+    #expect(outcome == .notOpen("the journal is not open"))
+    #expect(!outcome.deletedEverything)
+    #expect(!talk.state.latestFrameCleared)
+  }
+
   @Test(arguments: Stop.allCases)
   func aSuggestionThatArrivesAfterTheStopIsNotShown(stop: Stop) async throws {
     let talk = try TalkBack()
