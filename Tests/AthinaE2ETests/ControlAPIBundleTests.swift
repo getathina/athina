@@ -1,5 +1,6 @@
 import AthinaControlProtocol
 import Foundation
+import TestSupport
 import Testing
 
 /// Which bundle may skip the API tier (`ensure_app` in
@@ -10,7 +11,7 @@ import Testing
 /// control API it is rebuilt with it, never skipped. Each test runs on a
 /// checkout of its own, with a stand-in scripts/bundle.sh that lands a bundle
 /// carrying the control API and the real release check.
-@Suite struct ControlAPIBundleTests {
+@Suite(.temporaryDirectory) struct ControlAPIBundleTests {
   private static let repository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()  // AthinaE2ETests
     .deletingLastPathComponent()  // Tests
@@ -20,8 +21,7 @@ import Testing
     "scripts/check-no-control-api.sh"
   )
 
-  private let root = FileManager.default.temporaryDirectory
-    .appendingPathComponent("athina-control-bundle-\(UUID().uuidString)", isDirectory: true)
+  private let root = TemporaryDirectory.url
 
   private var app: URL { root.appendingPathComponent("build/Athina.app", isDirectory: true) }
   private var binary: URL { app.appendingPathComponent("Contents/MacOS/Athina") }

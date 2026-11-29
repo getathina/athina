@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AthinaCore
@@ -631,12 +632,8 @@ import Testing
 
   /// A journal written before this phase has no region, callout, or
   /// follow-up columns; opening it adds them without touching the rows.
-  @Test func anOlderJournalGainsTheNewColumnsOnOpen() async throws {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
-      "athina-tests-\(UUID().uuidString)"
-    )
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let url = dir.appendingPathComponent("journal.sqlite")
+  @Test(.temporaryDirectory) func anOlderJournalGainsTheNewColumnsOnOpen() async throws {
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
     try runSQL(
       at: url,
       """

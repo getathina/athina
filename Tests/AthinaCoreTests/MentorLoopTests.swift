@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AthinaCore
@@ -802,11 +803,8 @@ struct MentorLoopTests {
 
   /// The history a relaunched app loads must carry the expiry recorded for a
   /// toast that was still up at quit, not a nil that reads as still showing.
-  @Test func expiryRecordedAtQuitIsInHistoryAfterRelaunch() async throws {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
-      "athina-tests-\(UUID().uuidString)"
-    )
-    let url = dir.appendingPathComponent("journal.sqlite")
+  @Test(.temporaryDirectory) func expiryRecordedAtQuitIsInHistoryAfterRelaunch() async throws {
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
     let now = Date(timeIntervalSince1970: 1_700_000_000)
     let id: Int64
     do {
@@ -2425,10 +2423,9 @@ struct MentorLoopTests {
   /// A journal written by the previous build has a `suggestions` table with
   /// no `judged_goal` column, and `CREATE TABLE IF NOT EXISTS` leaves it
   /// alone, so opening it must add the column rather than fail every read.
-  @Test func opensAJournalWrittenBeforeTheJudgedGoalColumnExisted() async throws {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-migration-\(UUID().uuidString).sqlite")
-    defer { try? FileManager.default.removeItem(at: url) }
+  @Test(.temporaryDirectory)
+  func opensAJournalWrittenBeforeTheJudgedGoalColumnExisted() async throws {
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
 
     // The phase-two schema, without judged_goal and without understanding.
     try runSQL(
@@ -2485,10 +2482,9 @@ struct MentorLoopTests {
   ///
   /// Opening such a journal drops it, so its revisions still read and new ones
   /// store.
-  @Test func opensAJournalWhoseUnderstandingTableStillHasASchemaVersion() async throws {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-migration-\(UUID().uuidString).sqlite")
-    defer { try? FileManager.default.removeItem(at: url) }
+  @Test(.temporaryDirectory)
+  func opensAJournalWhoseUnderstandingTableStillHasASchemaVersion() async throws {
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
 
     try runSQL(
       at: url,

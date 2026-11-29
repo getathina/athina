@@ -6,8 +6,8 @@ the macOS 26 SDK this package targets: `test` runs `make test`: `swift test`, th
 without the `ControlAPI` trait, for which it takes the debug `Athina` the
 tests' build already made rather than compiling the package again; `lint`
 runs `make lint`, which fails on any Swift style finding (see [Code
-style](code-style.md)) and on a relative link or anchor in the Markdown that
-does not resolve, then checks the rules GitHub enforces on main against the
+style](code-style.md)), on a relative link or anchor in the Markdown that
+does not resolve and on any shellcheck finding in a shell script, then checks the rules GitHub enforces on main against the
 committed ruleset (see below); `test-e2e` builds the development bundle with the bundle script,
 checks that it carries the control API, runs every API-tier scenario of the
 end-to-end harness and compares their checkpoints with approved baselines (see

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 /// Which scenarios `run` runs (`scenarios_to_run` in
@@ -8,15 +9,14 @@ import Testing
 /// A real-screen scenario is a script, and an API-tier one a Swift Testing
 /// test named as the scenario (Tests/E2EAPITests). Each test reads directories
 /// of its own, holding stand-ins of both, through the stock `/bin/bash`.
-@Suite struct ScenarioSelectionTests {
+@Suite(.temporaryDirectory) struct ScenarioSelectionTests {
   private static let repository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()  // AthinaE2ETests
     .deletingLastPathComponent()  // Tests
     .deletingLastPathComponent()  // the repository
   private static let library = repository.appendingPathComponent("scripts/e2e/lib/harness.sh").path
 
-  private let directory = FileManager.default.temporaryDirectory
-    .appendingPathComponent("athina-scenario-selection-\(UUID().uuidString)", isDirectory: true)
+  private let directory = TemporaryDirectory.url
   private var scripts: URL { directory.appendingPathComponent("scripts", isDirectory: true) }
   private var tests: URL { directory.appendingPathComponent("tests", isDirectory: true) }
 

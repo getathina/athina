@@ -1,11 +1,12 @@
 import CoreGraphics
 import Foundation
 import GRDB
+import TestSupport
 import Testing
 
 @testable import AthinaCore
 
-@Suite struct JournalTests {
+@Suite(.temporaryDirectory) struct JournalTests {
   private func makeObservation(
     at time: Date,
     app: String = "Xcode",
@@ -46,10 +47,7 @@ import Testing
   }
 
   private func temporaryJournal() throws -> Journal {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
-      "athina-tests-\(UUID().uuidString)"
-    )
-    return try Journal(url: dir.appendingPathComponent("journal.sqlite"))
+    try Journal(url: TemporaryDirectory.url.appendingPathComponent("journal.sqlite"))
   }
 
   @Test func readOnlyRowsAnswerAQueryAndRefuseAWrite() async throws {
@@ -201,10 +199,7 @@ import Testing
   }
 
   @Test func journalPersistsAcrossReopen() async throws {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
-      "athina-tests-\(UUID().uuidString)"
-    )
-    let url = dir.appendingPathComponent("journal.sqlite")
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
     do {
       let journal = try Journal(url: url)
       try await journal.record(makeObservation(at: Date()))

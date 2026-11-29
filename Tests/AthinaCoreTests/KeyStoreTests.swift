@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AthinaCore
@@ -67,10 +68,8 @@ import Testing
     #expect(decoded.floorInterval == SensingSettings().floorInterval)
   }
 
-  @Test func settingsFileRoundTripsMentorSection() throws {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-tests-\(UUID().uuidString)")
-      .appendingPathComponent("settings.json")
+  @Test(.temporaryDirectory) func settingsFileRoundTripsMentorSection() throws {
+    let url = TemporaryDirectory.url.appendingPathComponent("settings.json")
     let store = SettingsStore(url: url)
     var settings = SensingSettings()
     settings.mentor.mentorModel = "claude-fable-5-1"

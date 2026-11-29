@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import SnapshotDiff
@@ -83,16 +84,8 @@ import Testing
   }
 }
 
-@Suite struct SnapshotComparisonTests {
-  private let root: URL
-
-  init() throws {
-    root = FileManager.default.temporaryDirectory.appendingPathComponent(
-      "snapshot-diff-\(UUID().uuidString)",
-      isDirectory: true
-    )
-    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-  }
+@Suite(.temporaryDirectory) struct SnapshotComparisonTests {
+  private let root = TemporaryDirectory.url
 
   private func directory(_ name: String, _ images: [String: Bitmap]) throws -> URL {
     let url = root.appendingPathComponent(name, isDirectory: true)

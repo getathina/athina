@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import TestSupport
 import Testing
 
 @testable import AthinaCore
@@ -8,10 +9,11 @@ import Testing
 /// rather than review: `clear(at:)` and `applyRetention` reach every table,
 /// and a journal an older build created ends up with the same tables, columns
 /// and indexes a new one has.
-@Suite struct JournalSchemaTests {
+@Suite(.temporaryDirectory) struct JournalSchemaTests {
+  /// A journal path of its own, in a folder of its own, for each call.
   private func temporaryURL() -> URL {
-    FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-tests-\(UUID().uuidString)")
+    TemporaryDirectory.url
+      .appendingPathComponent(UUID().uuidString)
       .appendingPathComponent("journal.sqlite")
   }
 
@@ -382,7 +384,6 @@ import Testing
       at: url.deletingLastPathComponent(),
       withIntermediateDirectories: true
     )
-    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     try await DatabaseQueue(path: url.path).write { db in
       try db.execute(sql: Self.oldestTables)
       for (time, blocks) in [(1.0, 0), (2.0, 2), (3.0, 5)] {

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import TestSupport
 import Testing
 
 /// The harness's machine-wide screen lock and each checkout's own lock
@@ -7,15 +8,14 @@ import Testing
 /// `/usr/bin/lockf` the way a run takes them, under the harness's own
 /// `set -euo pipefail`, on lock files of each test's own so tests never wait
 /// on a real run or on each other.
-@Suite struct ScreenLockTests {
+@Suite(.temporaryDirectory) struct ScreenLockTests {
   private static let library = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()  // AthinaE2ETests
     .deletingLastPathComponent()  // Tests
     .deletingLastPathComponent()  // the repository
     .appendingPathComponent("scripts/e2e/lib/lock.sh").path
 
-  private let directory = FileManager.default.temporaryDirectory
-    .appendingPathComponent("athina-screen-lock-\(UUID().uuidString)", isDirectory: true)
+  private let directory = TemporaryDirectory.url
 
   private var lock: String { directory.appendingPathComponent("screen.lock").path }
   private var holderFile: String { lock + ".holder" }
