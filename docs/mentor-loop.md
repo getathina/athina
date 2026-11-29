@@ -127,7 +127,7 @@ different company (see [Consent](privacy.md#consent)). A provider with no
 key holds every call as a missing key does.
 
 Triage goes to TypeSafe whichever provider is chosen, with the TypeSafe key
-saved in Settings > Models' Triage section (`ModelProvider.typeSafe`, never
+saved in Settings > Models' First look section (`ModelProvider.typeSafe`, never
 offered in the provider picker). `LiveModelClient.judge` hands it to
 `JevClient`, which posts it to `https://api.typesafe.ai/v1/systemone` with the
 key only as a bearer token, refuses a redirect so the key goes nowhere else,
