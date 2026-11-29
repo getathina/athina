@@ -28,6 +28,9 @@ public struct SpendMeter: Equatable, Sendable {
   /// The calls recorded, oldest first, until `prune(now:)` drops earlier
   /// hours.
   public private(set) var entries: [Entry] = []
+  /// The end of an hour whose spend before a failed read is unknown, or nil
+  /// when every call counted is known (`noteUnknownSpend(before:)`).
+  public private(set) var unknownSpendUntil: Date?
 
   /// Creates a meter with nothing spent.
   public init(cap: Double) {
@@ -51,6 +54,13 @@ public struct SpendMeter: Equatable, Sendable {
     entries.append(Entry(at: at, cost: max(0, cost)))
   }
 
+  /// Records that what the clock hour containing `now` spent before it is
+  /// unknown, as when this hour's calls cannot be read at launch: the cap
+  /// counts as reached until the next hour starts.
+  public mutating func noteUnknownSpend(before now: Date) {
+    unknownSpendUntil = SpendMeter.nextHourStart(after: now)
+  }
+
   /// Drops entries from earlier hours.
   public mutating func prune(now: Date) {
     let start = SpendMeter.hourStart(of: now)
@@ -70,10 +80,13 @@ public struct SpendMeter: Equatable, Sendable {
     return entries.filter { $0.at >= start }.count
   }
 
-  /// Spent over cap, 0 when there is no cap.
+  /// Spent over cap, 0 when there is no cap, and at least 1 while the hour's
+  /// earlier spend is unknown.
   public func fraction(now: Date) -> Double {
     guard cap > 0 else { return 0 }
-    return spent(now: now) / cap
+    let fraction = spent(now: now) / cap
+    guard let unknownSpendUntil, now < unknownSpendUntil else { return fraction }
+    return max(1, fraction)
   }
 
   /// Returns whether the hour's spend has reached the cap; never with no

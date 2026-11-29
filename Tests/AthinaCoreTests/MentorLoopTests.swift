@@ -585,6 +585,42 @@ struct MentorLoopTests {
     #expect(status.spendThisHour < 0.05)
   }
 
+  /// A launch that cannot read this hour's calls does not know what they
+  /// cost, so the cap holds every call until the hour turns rather than
+  /// counting from zero.
+  @Test func anHourWhoseSpendCannotBeReadAtLaunchHoldsCallsUntilItEnds() async throws {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("athina-unreadable-\(UUID().uuidString).sqlite")
+    defer {
+      for suffix in ["", "-wal", "-shm"] {
+        try? FileManager.default.removeItem(atPath: url.path + suffix)
+      }
+    }
+    let journal = try Journal(url: url)
+    try runSQL(at: url, "DROP TABLE model_calls")
+    let nextHour = SpendMeter.nextHourStart(after: Harness.start)
+    // Ten minutes before the hour turns, short of a refresh interval of use.
+    let clock = AdjustableClock(startingAt: nextHour.addingTimeInterval(-600))
+    let h = await Harness(
+      journal: journal,
+      client: ScriptedClaudeClient(clock: clock),
+      clock: clock
+    )
+    #expect(await h.currentStatus().availability == .capReached(until: nextHour))
+    await h.client.enqueue(json: Self.no)
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
+    #expect(await h.client.sent.isEmpty)
+    #expect(await h.currentStatus().lastGate?.hold == .spendCapReached(until: nextHour))
+
+    h.clock.advance(toDate: nextHour)
+    await h.observe(
+      Fixtures.observation(id: 2, at: h.clock.date, window: "b", text: "b"),
+      expectCalls: 1
+    )
+    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.currentStatus().availability == .ready)
+  }
+
   @Test(arguments: [
     (
       Result<MessagesResponse, ClaudeClientError>.failure(

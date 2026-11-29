@@ -841,7 +841,10 @@ public actor MentorLoop {
     guard let suggestion = toShow else { return }
     journalingSuggestion = true
     if holdsSuggestionsAfter == nil {
-      let newest = (try? await journal.recentSuggestions(limit: 1).first?.id) ?? 0
+      let newest =
+        await readJournal("the newest suggestion") {
+          try await $0.recentSuggestions(limit: 1)
+        }?.first?.id ?? 0
       if holdsSuggestionsAfter == nil { holdsSuggestionsAfter = newest }
     }
     await publishStatus()
@@ -970,11 +973,16 @@ public actor MentorLoop {
       return await finish(followUp, about: suggestion, begun: begun)
     }
     let exchange = MentorScheduler.exchangeToSend(
-      (try? await journal.followUps(suggestionID: suggestion.id)) ?? []
+      await readJournal("the follow-up exchange") {
+        try await $0.followUps(suggestionID: suggestion.id)
+      } ?? []
     )
     var screenText: String?
     if let observationID = suggestion.observationID {
-      screenText = try? await journal.observation(id: observationID)?.ocrText
+      screenText =
+        await readJournal("the suggestion's screen") {
+          try await $0.observation(id: observationID)?.ocrText
+        } ?? nil
     }
     let text = PromptBuilder.followUpMessage(
       suggestion: suggestion,
@@ -1285,7 +1293,9 @@ public actor MentorLoop {
     let window = await screens(since: cursor == nil ? since : nil, after: cursor, now: now)
     let events = await recentEvents()
     let suggestions =
-      (try? await journal.recentSuggestions(limit: MentorLoop.suggestionLookback)) ?? []
+      await readJournal("recent suggestions") {
+        try await $0.recentSuggestions(limit: MentorLoop.suggestionLookback)
+      } ?? []
     let resetsAtRequest = resets
     let text = PromptBuilder.understandingMessage(
       current: understanding,
@@ -1343,7 +1353,10 @@ public actor MentorLoop {
 
   /// The recent events a request may carry (`MentorScheduler.eventsToSend`).
   private func recentEvents() async -> [JournalEvent] {
-    let events = (try? await journal.recentEvents(limit: MentorLoop.eventLookback)) ?? []
+    let events =
+      await readJournal("recent events") {
+        try await $0.recentEvents(limit: MentorLoop.eventLookback)
+      } ?? []
     return MentorScheduler.eventsToSend(events)
   }
 
@@ -1366,18 +1379,20 @@ public actor MentorLoop {
     // largest in the table, so they follow the order rows were journaled
     // whatever their capture timestamps.
     var history =
-      (try? await journal.recentWindowObservations(
-        since: since,
-        after: cursor,
-        limit: MentorLoop.windowLookback
-      )) ?? []
+      await readJournal("the window's screens") {
+        try await $0.recentWindowObservations(
+          since: since,
+          after: cursor,
+          limit: MentorLoop.windowLookback
+        )
+      } ?? []
     let readThrough = history.map(\.id).max().map { max($0, cursor ?? 0) } ?? cursor
     func uncovered(_ row: WindowObservation) -> Bool { cursor.map { row.id > $0 } ?? true }
     var unread = 0
     if history.count >= MentorLoop.windowLookback,
-      let total = try? await journal.observationCount(
-        since: cursor == nil ? since : nil,
-        after: cursor
+      let total = await readJournal(
+        "the count of screens",
+        { try await $0.observationCount(since: cursor == nil ? since : nil, after: cursor) }
       )
     {
       unread = max(0, total - history.filter(uncovered).count)
@@ -1581,14 +1596,27 @@ public actor MentorLoop {
   }
 
   /// Restores this hour's spend and the last call of each tier after a relaunch.
+  ///
+  /// When this hour's calls cannot be read, what they cost is unknown, so the
+  /// cap holds every call until the next hour rather than counting from zero.
   private func seedFromJournal() async {
     let now = clock.date
-    if let calls = try? await journal.modelCalls(since: SpendMeter.hourStart(of: now)) {
+    let hourStart = SpendMeter.hourStart(of: now)
+    if let calls = await readJournal(
+      "this hour's calls",
+      { try await $0.modelCalls(since: hourStart) }
+    ) {
       for call in calls {
         spend.record(cost: call.cost, at: call.timestamp)
       }
+    } else {
+      spend.noteUnknownSpend(before: now)
+      MentorLoop.log.notice("calls held until the next hour: this hour's spend is unknown")
     }
-    if let recent = try? await journal.recentModelCalls(limit: 50) {
+    if let recent = await readJournal(
+      "the last calls",
+      { try await $0.recentModelCalls(limit: 50) }
+    ) {
       status.lastTriage = recent.first { $0.tier == .triage }
       status.lastMentor = recent.first { $0.tier == .mentor }
       status.lastRefresh = recent.first { $0.tier == .understanding }
@@ -1600,13 +1628,33 @@ public actor MentorLoop {
     // newest observation is the activity this run has not seen yet. The
     // count toward the next refresh survives with it; one kept from before
     // the record's last write, or none, starts over at that write.
-    understanding = try? await journal.latestUnderstanding()
-    lastActivityAt = (try? await journal.recentObservations(limit: 1))?.first?.timestamp
-    period = try? await journal.refreshPeriod()
+    understanding =
+      await readJournal("the understanding") { try await $0.latestUnderstanding() } ?? nil
+    lastActivityAt =
+      await readJournal("the latest screen") { try await $0.recentObservations(limit: 1) }?
+      .first?.timestamp
+    period = await readJournal("the refresh period") { try await $0.refreshPeriod() } ?? nil
     if let record = understanding, (period?.startedAt ?? .distantPast) < record.updatedAt {
       await setPeriod(RefreshPeriod(startedAt: record.updatedAt))
     }
     await expireUnderstandingIfNeeded(now: now)
+  }
+
+  /// What `read` returns from the journal, or nil when it fails: the failure
+  /// is logged under `what`, the read's name, rather than passed off as
+  /// nothing.
+  private func readJournal<Value: Sendable>(
+    _ what: String,
+    _ read: (Journal) async throws -> Value
+  ) async -> Value? {
+    do {
+      return try await read(journal)
+    } catch {
+      MentorLoop.log.error(
+        "\(what, privacy: .public) not read: \(String(describing: error), privacy: .public)"
+      )
+      return nil
+    }
   }
 
   private func journalEvent(
