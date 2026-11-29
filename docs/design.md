@@ -161,7 +161,8 @@ particular to this app:
   chose, and Cancel is always there. A common removal that can be put back,
   a context, a Never for This rule or an excluded app, acts at once instead,
   as the HIG asks, and a row under its list offers Undo for a while, as
-  Edit > Undo does while Settings is in front. Restore Defaults puts back
+  Edit > Undo does while Settings is in front; while VoiceOver or Switch
+  Control is on, the row stays until it is used. Restore Defaults puts back
   the default excluded apps that are missing and keeps every app the person
   added.
 - **Setup is one window, a page at a time.** A first launch walks through
