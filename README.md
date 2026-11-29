@@ -1,293 +1,144 @@
 <p align="center">
-  <img src="Resources/Mark/ReadmeIcon.png" width="96" alt="Athina's app icon: two eyes drawn as one line, with gold irises, on a grey-green field">
-</p>
-<h1 align="center">Athina</h1>
-<p align="center"><strong>A live mentor for your Mac.</strong> It watches how you work and shows you a better way when there is one.</p>
-<p align="center">
-  <a href="https://github.com/getathina/athina/actions/workflows/ci.yml?query=branch%3Amain"
-    ><img
-      alt="CI status of main"
-      src="https://img.shields.io/github/actions/workflow/status/getathina/athina/ci.yml?branch=main&style=flat-square&label=CI"
-  /></a>
-  <a href="https://github.com/getathina/athina/releases/latest"
-    ><img
-      alt="Latest release"
-      src="https://img.shields.io/github/v/release/getathina/athina?style=flat-square"
-  /></a>
-  <a href="https://github.com/getathina/athina/releases"
-    ><img
-      alt="Downloads from GitHub Releases"
-      src="https://img.shields.io/github/downloads/getathina/athina/total?style=flat-square"
-  /></a>
-  <a href="./LICENSE"
-    ><img
-      alt="License: Apache 2.0"
-      src="https://img.shields.io/github/license/getathina/athina?style=flat-square"
-  /></a>
-  <a href="#requirements"
-    ><img
-      alt="Platform: macOS 26 or later"
-      src="https://img.shields.io/badge/platform-macOS%2026%2B-blue?style=flat-square"
-  /></a>
+  <img src="Resources/Mark/ReadmeIcon.png" alt="Athina's app icon" width="128" height="128">
 </p>
 
-## Overview
+# Athina
 
-Athina sits in your menu bar and notices what you are working on: the app in
-front, its window, and the text on your screen, read on your Mac. When it sees
-a faster way to do what you are doing, a risk you may have missed, or a step
-that will not get you where you are going, it tells you in a small note under
-the menu bar and can outline the spot on screen it means.
+A live mentor for your Mac: it watches how you work and speaks up only when it sees a better way, a risk, or a dead end.
 
-It asks a model with your own API key for Anthropic, OpenAI or OpenCode, so
-you pay for what it asks, under an hourly limit you set, and nothing else
-leaves your Mac (see [Privacy](#privacy)). Athina is early, and feedback is
-wanted: [issues](https://github.com/getathina/athina/issues) are welcome.
+[![CI](https://img.shields.io/github/actions/workflow/status/getathina/athina/ci.yml?branch=main&label=CI)](https://github.com/getathina/athina/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/getathina/athina)](https://github.com/getathina/athina/releases/latest)
+[![License](https://img.shields.io/github/license/getathina/athina)](./LICENSE)
 
-### How it works
+Athina lives in the menu bar while you work in any app: a terminal, an editor, a document, a spreadsheet, email. It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.
 
-```text
- ON YOUR MAC                          ┆  AT YOUR MODEL PROVIDER, ON YOUR KEY
-                                      ┆
-   what you are doing: the app in     ┆
-   front, its window, the screen text ┆
-                   │                  ┆
-                   ▼                  ┆
- ┌──────────────────────────────────┐ ┆
- │ sensing                          │ ┆
- │ nothing before Allow, while      │ ┆
- │ paused, or on an excluded app    │ ┆
- └─────────────────┬────────────────┘ ┆
-                   ▼                  ┆
- ┌──────────────────────────────────┐ ┆
- │ journal                          │ ┆
- │ what was read, kept on this Mac  │ ┆
- └─────────────────┬────────────────┘ ┆
-                   │ you switch apps  ┆
-                   │ or stop typing   ┆
-                   ▼                  ┆
- ┌──────────────────────────────────┐ ┆  ┌────────────────────────────────┐
- │ triage                           │ ┆  │ the cheap model                │
- │ at most once every 20 s, and     ├─┼──▶ is the latest screen's         │
- │ only when the screen changed     ◀─┼──┤ text worth a look?             │
- └─────────────────┬────────────────┘ ┆  └────────────────────────────────┘
-   no: back to     │ yes              ┆
-   watching        ▼                  ┆
- ┌──────────────────────────────────┐ ┆  ┌────────────────────────────────┐
- │ mentor                           │ ┆  │ the strong model               │
- │ 2 min since the last mentor      ├─┼──▶ reads the recent screens'      │
- │ call, and under the hourly       │ ┆  │ text, a thumbnail and what     │
- │ spend cap                        ◀─┼──┤ you seem to be after           │
- └─────────────────┬────────────────┘ ┆  └────────────────────────────────┘
-   most often      │ a suggestion     ┆
-   nothing         ▼                  ┆
- ┌──────────────────────────────────┐ ┆
- │ a note under the menu bar, and   │ ┆
- │ a callout on the spot it means,  │ ┆
- │ when it means one                │ ┆
- └─────────────────┬────────────────┘ ┆
-                   ▼                  ┆
-   your answer, kept in the journal:  ┆
-   Tell Me More, Not Now (that        ┆
-   category of note waits an hour)    ┆
-   or Never for This (that category   ┆
-   stops for this app)                ┆
-```
+There are no privacy or billing surprises. Nothing is watched or sent until you choose Allow, what it sees is kept on your Mac, and model calls use your own API key with a spending limit of $1 an hour by default.
 
-- **Two models share the work.** A quick, inexpensive one takes a look
-  whenever what you are doing changes, and a stronger one looks closer only
-  when the first finds something worth it. By default they are Claude Haiku
-  4.5 and Claude Opus 5, on Anthropic and on OpenCode, and GPT-6 Luna and
-  GPT-6 Sol on OpenAI.
-- **An understanding.** Athina keeps a short note of what you appear to be
-  working toward, rewritten as you work, so it can tell you when an approach
-  will not get you where you are going. It is forgotten after 4 hours without
-  activity and at the start of a new day.
-- **One hourly limit.** Everything Athina asks counts against it, $1 by
-  default: it asks less often as the hour's spend nears the limit, and stops
-  at it until the next hour ([spend control](./docs/mentor-loop.md#spend-control)).
+Releases are not yet notarized by Apple, so the first open takes one extra step.
 
-### Privacy
+## Contents
 
-- Nothing is captured or sent until you choose Allow in the Setup window,
-  which opens first, and Settings > Privacy withdraws that at once.
-- Everything Athina keeps, which is what it has seen and your settings, stays
-  on this Mac, and so does the sound of your voice. Athina sends only to the
-  company you choose in Settings > Models, Anthropic, OpenAI or OpenCode, and
-  to no one else.
-- What it sends is the text on your screen, read on your Mac, with the names
-  of the app and window in front and the text of the field you are working
-  in; a summary of your recent activity and your answers to its suggestions;
-  and its understanding of what you appear to be working toward. A closer look
-  also takes the latest screenshot, unless you turn that off in
-  Settings > Models; a question you ask about a suggestion is sent as words,
-  never as audio; and while Athina mentors only inside your mentorship
-  contexts, their names and descriptions go too. Keystrokes are never sent, and
-  file paths are not read, but titles and screen text can show file names.
-- Apps you exclude (Keychain Access, Passwords and common password managers
-  to begin with) and password fields are never read.
-- Pause stops Athina watching. What it keeps expires, screenshots after 6
-  hours and text after 7 days by default, and Settings > Privacy deletes it
-  all at any time.
-
-The [privacy model](./docs/privacy.md) has the full account of what is sent,
-to whom, and what is kept.
-
-## Table of contents
-
-- [Overview](#overview): [How it works](#how-it-works), [Privacy](#privacy)
-- [Installation](#installation): [Requirements](#requirements),
-  [Download a release](#download-a-release), [Build from source](#build-from-source)
-- [Quickstart](#quickstart): [API keys](#api-keys), [Permissions](#permissions)
+- [Installation](#installation)
+- [Quickstart](#quickstart)
+- [Using Athina](#using-athina)
 - [Configuration](#configuration)
-- [Contributing](#contributing): [Develop](#develop)
+- [Permissions](#permissions)
+- [Privacy](#privacy)
+- [Models and cost](#models-and-cost)
+- [Contributing](#contributing)
 - [License](#license)
 
 ## Installation
 
-### Requirements
+Requires macOS 26 or later, on Apple silicon or Intel, and an API key from Anthropic, OpenAI or OpenCode.
 
-- macOS 26 or later (developed and measured on macOS 27, Apple Silicon)
-- An API key for Anthropic, OpenAI or OpenCode ([API keys](#api-keys))
+1. Download `Athina-<version>.dmg` from the [latest release](https://github.com/getathina/athina/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
+2. Open the disk image and drag Athina onto Applications.
+3. Open Athina. macOS says it cannot check it: choose **Done**.
+4. Go to System Settings > Privacy & Security, choose **Open Anyway** next to Athina, and confirm.
 
-### Download a release
+Repeat steps 3 and 4 after each update, and choose **Always Allow** when macOS asks whether Athina may read its saved key. Permissions carry over. See [Unsigned releases](./docs/releasing.md#unsigned-releases).
 
-1. Download `Athina-<version>.dmg` or `Athina-<version>.zip` from the
-   repository's [GitHub Releases](https://github.com/getathina/athina/releases).
-2. Open the `.dmg` and drag Athina onto Applications, or unzip the `.zip` into
-   Applications.
-3. Open Athina. Releases are not notarized yet, so macOS refuses the first
-   launch: choose **Done**.
-4. In System Settings > Privacy & Security, choose **Open Anyway** next to
-   Athina, and confirm.
+## Quickstart
 
-To update:
+On first launch the Setup window walks you through four pages:
 
-- Download a new version and drag it over the old one: there are no automatic
-  updates yet.
-- Expect each update to ask again, and macOS to ask once whether the new copy
-  may use your saved key ([Unsigned releases](./docs/releasing.md#unsigned-releases)).
-- Your settings, your saved key and what Athina has kept carry over, and a
-  copy built from source shares them too
-  ([A released copy and your data, grants, and key](./docs/releasing.md#a-released-copy-and-your-data-grants-and-key)).
+1. **Athina and Your Privacy**: read what is sent and to whom, then choose **Allow**.
+2. **Permissions**: choose **Open System Settings…** for Screen Recording and Accessibility and turn each on.
+3. **Connect a model**: pick a provider, paste your key into **API key**, choose **Save**, then **Test Connection**.
+4. **All Set**: the eyes in the menu bar open. Athina is watching.
 
-### Build from source
+Go back to work. When Athina has something worth saying, a note appears under the menu bar.
 
-Install Xcode 26 or later with its command line tools, then build and launch
-Athina on your own key:
+To try Athina without a key or any spending, run it from source on recorded answers (needs Xcode 26 or later):
 
 ```bash
 git clone https://github.com/getathina/athina.git
 cd athina
-make run-live SPEND=1
-```
-
-`make run-live` spends API credits on your key, up to the hourly limit it
-prints first, and refuses to start without `SPEND=1`.
-
-**Try it without a key.** Run `make run` instead to see Athina at work with no
-API key and nothing to pay: it watches your real screen, and its suggestions
-come from model answers recorded earlier. It takes your Allow in the Setup
-window and the two required [permissions](#permissions).
-
-```bash
 make run
 ```
 
-[CONTRIBUTING.md](./CONTRIBUTING.md) lists what development needs beyond this.
+## Using Athina
 
-## Quickstart
-
-1. **Open Athina and choose Allow.** A first launch opens the Setup window,
-   which asks before anything else whether Athina may watch the screen and
-   send what it reads to the chosen provider, Anthropic by default. Nothing is
-   captured or sent until you choose Allow ([Consent](./docs/privacy.md#consent)).
-2. **Grant the two permissions.** Setup walks on through Screen Recording and
-   Accessibility, asking for neither until you press its button
-   ([how it asks](./docs/privacy.md#permissions)).
-3. **Add your API key.** Setup comes to the model and its key next. Open
-   Settings > Models (the menu's **Add API Key…** item goes there), choose
-   Anthropic, OpenAI or OpenCode at the top, paste the key, press **Save**,
-   then **Test Connection**: it asks one tiny question and tells you which
-   model answered, or what went wrong.
-4. **Keep working.** Setup ends with what to expect. When Athina sees a better
-   way, a note appears under the menu bar: answer it with **Tell Me More**,
-   **Not Now** (that category of note waits an hour) or **Never for This**
-   (that category stops for this app).
-
-### API keys
-
-- Use a key for the provider chosen at the top of Settings > Models:
-  Anthropic, the default; OpenAI; or OpenCode, which serves both companies'
-  models ([Providers](./docs/mentor-loop.md#providers)).
-- Choosing a provider you have not allowed yet asks for your Allow first,
-  since what is sent then goes to another company.
-- Each provider's key is kept safely on this Mac and sent only to that
-  provider. Athina shows only its last four characters, and never reads or
-  changes another tool's setup, such as Claude Code's, Codex's or OpenCode's.
-- Without a key for the chosen provider Athina sends nothing, and its menu
-  says so. Remove asks first, then deletes the saved key.
-
-### Permissions
-
-Athina needs Screen Recording and Accessibility. The other two permissions
-are optional and serve only talking back.
-
-| Permission | Lets Athina | Without it |
-| --- | --- | --- |
-| Screen Recording | Take a screenshot of the display you are working on when what you are doing changes, and read its text on this Mac | Athina still reads the app and window in front and the field you are working in, but no screen text and no screenshots |
-| Accessibility | Read the title of the window in front and the text of the field you are working in, and outline the spot a suggestion is about | Athina still reads the screen's text and knows which app is in front, but outlines nothing on screen |
-| Microphone (optional) | Hear you while you hold the talk-back shortcut | Talking back is off, and pressing the shortcut says so |
-| Speech Recognition (optional) | Turn what you say into text on this Mac; the audio never leaves it | Talking back is off, and pressing the shortcut says so |
+- **Answer a note**: **Tell Me More** shows the full reasoning, **Not Now** quiets that kind of note in this app for an hour, and **Never for This** stops it in this app for good.
+- **Missed one**: choose **Show Last Suggestion** in the menu. **Suggestions** lists every past note and your answers.
+- **Pause**: choose **Pause Watching** in the menu or press ⌃⌥⌘P. The eyes shut until you resume.
+- **Talk back**: record a **Talk-back shortcut** in Settings > General, then hold it, speak, and let go to send.
+- **Read the eyes**: open means watching, closed in a curve means you stepped away, shut means paused or not allowed.
 
 ## Configuration
 
-Change these in Settings, which the menu bar item opens:
+Open **Settings…** from the menu bar (⌘,). The settings people change most:
 
-| Setting | Where | What it does for you |
+| Setting | Pane | Default | What it does |
+| --- | --- | --- | --- |
+| Offer suggestions | General | On | Turns notes, and every model call, on or off |
+| Talk-back shortcut | General | None | The key you hold to answer or ask by voice |
+| Only mentor inside these contexts | Mentoring | Off | Limits notes to the kinds of work you name |
+| Not Now pauses a category for | Mentoring | 1 hour | How long Not Now keeps that kind of note quiet |
+| Show callouts on screen | Mentoring | On | Outlines the spot a note is about |
+| Pause shortcut | Privacy | ⌃⌥⌘P | Pauses and resumes watching from any app |
+| Excluded apps | Privacy | Keychain Access, Passwords, common password managers | Apps Athina never captures or reads |
+| Keep screenshots for / Keep text and events for | Privacy | 6 hours / 7 days | How long your Mac keeps what Athina saw |
+| Provider | Models | Anthropic | Who answers: Anthropic, OpenAI or OpenCode |
+| Spend at most | Models | $1 an hour | The most model calls may cost per clock hour |
+| Send the latest screenshot | Models | On | Whether the strong model also sees the latest screenshot |
+
+Every setting is described in [the mentor loop](./docs/mentor-loop.md) and [the privacy model](./docs/privacy.md).
+
+## Permissions
+
+You grant these in System Settings. Athina explains each one first and asks for none until you press its button.
+
+| Permission | What it lets Athina do | Without it |
 | --- | --- | --- |
-| Model provider | Settings > Models | Chooses Anthropic, OpenAI or OpenCode, and the key Athina uses for it |
-| Models | Settings > Models | Changes either model, and how much it thinks before answering |
-| Spend at most | Settings > Models | Sets the hourly limit, $1 by default ([spend control](./docs/mentor-loop.md#spend-control)) |
-| Send the latest screenshot | Settings > Models | Turn it off to keep the screenshot out of a closer look |
-| Understanding | Settings > Models | Shows what Athina thinks you are working toward, and resets it whenever you like ([Standing understanding](./docs/mentor-loop.md#standing-understanding)) |
-| Mentorship contexts | Settings > Mentoring | Names what you want mentoring in, and can keep Athina to those contexts ([Mentorship contexts](./docs/mentor-loop.md#mentorship-contexts)) |
-| Show callouts on screen | Settings > Mentoring | Turns the outline on the spot a suggestion means on or off ([Callouts](./docs/mentor-loop.md#callouts)) |
-| Talk-back shortcut | Settings > General | Hold it and speak to ask about a suggestion ([Talking back](./docs/mentor-loop.md#talking-back)) |
-| Pause shortcut | Settings > Privacy | Pauses and resumes watching from any app, as the menu's **Pause Watching** does |
-| Excluded apps | Settings > Privacy | Lists the apps Athina never reads |
-| Kept on this Mac | Settings > Privacy | Sets how long screenshots and text are kept, and **Delete Everything** deletes it all |
-| Consent | Settings > Privacy | **Withdraw Consent** takes back your Allow at once |
+| Screen Recording | Take a screenshot of the display you are working on and read its text on your Mac: after you switch apps or windows, after you stop typing, and every few seconds while you are active. A screenshot is kept only when the screen changed. | Athina works from window titles and the focused field only |
+| Accessibility | Read the front window's title and the text of the field you are working in, find where a callout goes, and notice that a key was pressed, never which one, to take a note down | Athina works from screenshots only, with no callouts |
+| Microphone (optional) | Hear you while you hold the talk-back shortcut, and only then | No talking back |
+| Speech Recognition (optional) | Turn what you say into text on your Mac | No talking back |
 
-The [mentor loop](./docs/mentor-loop.md) and the
-[privacy model](./docs/privacy.md) cover the rest.
+With neither Screen Recording nor Accessibility, Athina watches nothing. Noticing when you step away needs no permission, and Input Monitoring is never requested. See [Permissions](./docs/privacy.md#permissions).
+
+## Privacy
+
+- **Nothing before Allow.** Nothing is watched or sent until you choose Allow. Withdraw Consent in Settings > Privacy stops both at once.
+- **What leaves your Mac.** The app name, window title, the text of the field you are in, the text on screen, a summary of recent activity, Athina's own running summary of your work, any question you ask, and by default the latest screenshot. Window titles and screen text often show file names, so those can be sent too.
+- **What never leaves.** Keystrokes, password fields, earlier screenshots, your audio, your key, and the journal itself. Athina does not read file paths.
+- **Who receives it.** Only the provider you chose: Anthropic, OpenAI, or OpenCode, which passes each call on to Anthropic or OpenAI, whichever makes the model you picked.
+- **Excluded apps.** While one is in front, Athina captures and reads nothing and notes only the app's name, which can be sent. Its windows are left out of every screenshot, in front or not.
+- **Pause and idle.** Pausing, or a minute away, stops all watching: no screenshots and no app or window noted. A call already on its way may finish, but its note is not shown while paused.
+- **Your data.** It stays on your Mac, in `~/Library/Application Support/athina`. Choose **Delete Everything…** in Settings > Privacy to erase it at any time.
+
+The full model is in [the privacy model](./docs/privacy.md). Report a security issue as [SECURITY.md](./SECURITY.md) describes.
+
+## Models and cost
+
+Athina uses your own key, so calls are billed to your account with that provider. A cheap model looks at most every 20 seconds, and only when the screen changed. A strong model takes a closer look at most every 2 minutes, and only when the cheap one finds something worth it.
+
+| Provider | Quick look | Note and understanding |
+| --- | --- | --- |
+| Anthropic (default) | Claude Haiku 4.5 | Claude Opus 5 |
+| OpenAI | GPT-6 Luna | GPT-6 Sol |
+| OpenCode | Claude Haiku 4.5 | Claude Opus 5 |
+
+Calls slow down as spending nears the hourly limit and stop at it until the next hour. This hour's spend shows in the menu. Change each step's model and the limit in Settings > Models; see [Providers](./docs/mentor-loop.md#providers) and [Spend control](./docs/mentor-loop.md#spend-control).
 
 ## Contributing
 
-Report bugs and ideas as [issues](https://github.com/getathina/athina/issues).
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before a change: it covers setup,
-the daily loop, the rules and how a change reaches `main`. Run plain `make` to
-list every command, and `make check` before you push.
+Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the development loop, the rules and how a change reaches `main`, and open an [issue](https://github.com/getathina/athina/issues) for bugs and ideas.
 
 ### Develop
 
-Athina is built with the Swift Package Manager, and `docs/` holds the
-reference:
+Building needs Xcode 26 or later. Run `make doctor` first; it names anything else this Mac is missing.
 
-| Doc | Covers |
-| --- | --- |
-| [architecture.md](./docs/architecture.md) | how the code is laid out and how its parts fit together |
-| [mentor-loop.md](./docs/mentor-loop.md) | when Athina asks a model and what it shows: suggestions, outlines on screen, keyboard shortcuts, talking back, mentorship contexts, the understanding, spend control |
-| [privacy.md](./docs/privacy.md) | what leaves the Mac, what is kept, and for how long |
-| [debug-panel.md](./docs/debug-panel.md) | the window for troubleshooting Athina |
-| [design.md](./docs/design.md) | the design conventions, the app icon and the menu bar mark |
-| [code-style.md](./docs/code-style.md) | the Swift style and how it is checked |
-| [testing.md](./docs/testing.md) | what each kind of test covers and where it runs |
-| [replay.md](./docs/replay.md) | running Athina on recorded model answers, with no key and nothing to pay |
-| [e2e.md](./docs/e2e.md) | the end-to-end checks that drive the real app |
-| [ci.md](./docs/ci.md) | the checks every change passes before it merges |
-| [releasing.md](./docs/releasing.md) | how a release is made, and why macOS asks before opening one |
+```bash
+make doctor
+make run
+make check
+```
+
+`make` lists every command. No check spends money: tests and `make run` replay recorded answers. Reference docs: [architecture](./docs/architecture.md), [mentor loop](./docs/mentor-loop.md), [privacy](./docs/privacy.md), [design](./docs/design.md), [code style](./docs/code-style.md), [testing](./docs/testing.md), [replay](./docs/replay.md), [end-to-end](./docs/e2e.md), [debug panel](./docs/debug-panel.md), [CI](./docs/ci.md) and [releasing](./docs/releasing.md).
 
 ## License
 
-Athina is open source under the [Apache License 2.0](./LICENSE).
+Athina is licensed under the [Apache License 2.0](./LICENSE).
