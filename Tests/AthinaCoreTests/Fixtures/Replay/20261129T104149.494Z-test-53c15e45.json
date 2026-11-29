@@ -1,0 +1,41 @@
+{
+  "api" : "systemone",
+  "cost" : 1.1550000000000001e-05,
+  "format" : 1,
+  "kind" : "test",
+  "latency" : 0.26101487500000004,
+  "model" : "jev-1.14.0",
+  "promptVersion" : 11,
+  "recordedAt" : "2026-11-29T10:41:49Z",
+  "request" : {
+    "model" : "jev-1.14.0",
+    "questions" : {
+      "greeting" : {
+        "instructions" : "Is this text a greeting?",
+        "type" : "noul"
+      }
+    },
+    "state" : "Hello there."
+  },
+  "response" : {
+    "answers" : {
+      "greeting" : {
+        "noul" : 0.99,
+        "type" : "noul"
+      }
+    },
+    "model" : "jev-1.14.0",
+    "usage" : {
+      "cache_creation_input_tokens" : 0,
+      "cache_read_input_tokens" : 0,
+      "input_tokens" : 275,
+      "output_tokens" : 22
+    }
+  },
+  "usage" : {
+    "cache_creation_input_tokens" : 0,
+    "cache_read_input_tokens" : 0,
+    "input_tokens" : 275,
+    "output_tokens" : 22
+  }
+}

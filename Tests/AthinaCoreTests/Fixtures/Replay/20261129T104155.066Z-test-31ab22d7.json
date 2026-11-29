@@ -2,10 +2,10 @@
   "cost" : 3.4e-05,
   "format" : 1,
   "kind" : "test",
-  "latency" : 1.10584575,
+  "latency" : 0.704700458,
   "model" : "claude-haiku-4-5-20251001",
-  "promptVersion" : 10,
-  "recordedAt" : "2026-09-15T07:35:45Z",
+  "promptVersion" : 11,
+  "recordedAt" : "2026-11-29T10:41:55Z",
   "request" : {
     "max_tokens" : 16,
     "messages" : [
@@ -31,7 +31,7 @@
         "type" : "text"
       }
     ],
-    "id" : "msg_011Cf4qhHpNNvnrfCEtVd6F8",
+    "id" : "msg_011ChX5ZHbBATU17StDXpsWH",
     "model" : "claude-haiku-4-5-20251001",
     "stop_reason" : "end_turn",
     "usage" : {
