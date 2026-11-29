@@ -226,6 +226,47 @@ public struct ActivityObservation: Codable, Equatable, Sendable, Identifiable {
   }
 }
 
+/// The part of an observation the rolling window reads: no frame and no
+/// block positions, only the recognized text as one string.
+public struct WindowObservation: Equatable, Sendable {
+  /// The journal id.
+  public var id: Int64
+  /// When the frame was captured.
+  public var timestamp: Date
+  /// The frontmost app, window, and focused element.
+  public var focus: FocusContext
+  /// The recognized text, as `ActivityObservation.ocrText` gives it.
+  public var ocrText: String
+  /// Why the capture was made.
+  public var reason: CaptureReason
+
+  /// Creates a window observation from its parts.
+  public init(
+    id: Int64,
+    timestamp: Date,
+    focus: FocusContext,
+    ocrText: String,
+    reason: CaptureReason
+  ) {
+    self.id = id
+    self.timestamp = timestamp
+    self.focus = focus
+    self.ocrText = ocrText
+    self.reason = reason
+  }
+
+  /// The window's view of a whole observation.
+  public init(_ observation: ActivityObservation) {
+    self.init(
+      id: observation.id,
+      timestamp: observation.timestamp,
+      focus: observation.focus,
+      ocrText: observation.ocrText,
+      reason: observation.reason
+    )
+  }
+}
+
 /// What the pipeline is doing right now.
 public enum SensingMode: String, Codable, Sendable, CaseIterable {
   /// Accessibility and screen capture both running.

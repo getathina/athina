@@ -1328,13 +1328,13 @@ public actor MentorLoop {
     // largest in the table, so they follow the order rows were journaled
     // whatever their capture timestamps.
     var history =
-      (try? await journal.recentObservations(
+      (try? await journal.recentWindowObservations(
         since: since,
         after: cursor,
         limit: MentorLoop.windowLookback
       )) ?? []
     let readThrough = history.map(\.id).max().map { max($0, cursor ?? 0) } ?? cursor
-    func uncovered(_ row: ActivityObservation) -> Bool { cursor.map { row.id > $0 } ?? true }
+    func uncovered(_ row: WindowObservation) -> Bool { cursor.map { row.id > $0 } ?? true }
     var unread = 0
     if history.count >= MentorLoop.windowLookback,
       let total = try? await journal.observationCount(
@@ -1346,7 +1346,7 @@ public actor MentorLoop {
     }
     history.removeAll { withheldScreens.contains($0.id) }
     if let observation, !history.contains(where: { $0.id == observation.id }) {
-      history.append(observation)
+      history.append(WindowObservation(observation))
     }
     let window = RollingWindow.fill(
       observations: history,

@@ -796,6 +796,29 @@ public actor Journal {
     }
   }
 
+  /// `recentObservations(since:after:limit:)` as the rolling window reads it:
+  /// the focus and the stored joined text, without the block positions or the
+  /// frame.
+  public func recentWindowObservations(
+    since: Date?,
+    after cursor: Int64? = nil,
+    limit: Int
+  ) throws -> [WindowObservation] {
+    try db.read { db in
+      try Journal.rows(
+        db,
+        """
+        SELECT id, timestamp, focus_json, ocr_text, reason,
+            CASE WHEN instr(text_blocks_json, '\\u0000') > 0 THEN text_blocks_json END
+        FROM observations WHERE timestamp >= ? OR id > ?
+        ORDER BY timestamp DESC, id DESC LIMIT ?
+        """,
+        [since?.timeIntervalSince1970, cursor, limit],
+        Journal.makeWindowObservation
+      )
+    }
+  }
+
   /// Newest first, without thumbnail bytes.
   public func recentObservations(limit: Int) throws -> [ActivityObservation] {
     try db.read { db in try Journal.recentObservations(limit: limit, db) }
@@ -1237,6 +1260,28 @@ public actor Journal {
       cumulativeCost: row[8],
       content: try decoder.decode(Understanding.self, from: Data((row[9] as String).utf8)),
       coveredThroughObservationID: row[10]
+    )
+  }
+
+  /// Reads a window row's text from `ocr_text` rather than its blocks.
+  ///
+  /// The one insert writes `ocr_text` beside the blocks, as their text joined
+  /// by newlines. SQLite's text ends at a NUL character, which the blocks' JSON
+  /// keeps escaped, so a row whose text holds one is read from its blocks.
+  private static func makeWindowObservation(from row: Row) throws -> WindowObservation {
+    let ocrText: String
+    if let blocksJSON = row[5] as String? {
+      let blocks = try decoder.decode([TextBlock].self, from: Data(blocksJSON.utf8))
+      ocrText = blocks.map(\.text).joined(separator: "\n")
+    } else {
+      ocrText = row[3]
+    }
+    return WindowObservation(
+      id: row[0],
+      timestamp: Date(timeIntervalSince1970: row[1]),
+      focus: try decoder.decode(FocusContext.self, from: Data((row[2] as String).utf8)),
+      ocrText: ocrText,
+      reason: CaptureReason(rawValue: row[4]) ?? .floor
     )
   }
 
