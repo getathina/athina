@@ -214,6 +214,21 @@ lock_note() {
 	} >"$tmp" && mv -f "$tmp" "$holder"
 }
 
+# The pid of the shell's latest background job, or nothing before its first.
+# macOS's bash 3.2 treats an unset `$!` as unbound under `set -u`, even as
+# `${!-}`, so it is read with that off, in a subshell of its own.
+lock_last_job() { (set +u && printf '%s' "$!"); }
+
+# End a run stopped while `lock_acquire` waits, with `status`, taking down
+# the lockf it started if it got that far: the latest background job moves
+# off `before`, the one before it, only once that lockf is forked.
+lock_stop_waiting() {
+	local before="$1" status="$2" job
+	job="$(lock_last_job)"
+	[ "$job" = "$before" ] || kill "$job" 2>/dev/null
+	exit "$status"
+}
+
 # Take the lock, waiting for it as long as it takes, or up to `timeout` seconds
 # when one is given. Returns 75 (EX_TEMPFAIL, as lockf does) when it gave up.
 lock_acquire() {
@@ -239,22 +254,26 @@ lock_acquire() {
 	fi
 	eval "exec $fd>>\"\$file\""
 	if ! /usr/bin/lockf -t 0 "$fd" 2>/dev/null; then
-		lock_say "waiting for the $label $file, $(lock_holder_line "$lock" "$(lock_openers "$lock")")"
-		local status=0 waiter started=$SECONDS
+		local waiting status=0 waiter started=$SECONDS before
+		before="$(lock_last_job)"
+		# Who holds it is read before this run's own lockf queues for it.
+		waiting="waiting for the $label $file, $(lock_holder_line "$lock" "$(lock_openers "$lock")")"
 		# In the background with a trap, so a run stopped while it waits takes
-		# its lockf down with it rather than leave one queued for the lock. It
-		# waits on a copy of the lock's descriptor and, like every helper,
-		# closes both locks' own (`8>&- 9>&-`).
+		# its lockf down with it rather than leave one queued for the lock. The
+		# trap is armed before the lockf starts, so no stop falls between the
+		# two. It waits on a copy of the lock's descriptor and, like every
+		# helper, closes both locks' own (`8>&- 9>&-`).
+		# shellcheck disable=SC2064 # `before` is fixed now, the latest job read then
+		trap "lock_stop_waiting '$before' 130" INT
+		# shellcheck disable=SC2064
+		trap "lock_stop_waiting '$before' 143" TERM HUP
 		if [ -n "$timeout" ]; then
 			/usr/bin/lockf -t "$timeout" 7 7>&"$fd" 8>&- 9>&- 2>/dev/null &
 		else
 			/usr/bin/lockf 7 7>&"$fd" 8>&- 9>&- 2>/dev/null &
 		fi
 		waiter=$!
-		# shellcheck disable=SC2064 # the pid is known now, and must be then
-		trap "kill $waiter 2>/dev/null; exit 130" INT
-		# shellcheck disable=SC2064
-		trap "kill $waiter 2>/dev/null; exit 143" TERM HUP
+		lock_say "$waiting"
 		wait "$waiter" || status=$?
 		trap - INT TERM HUP
 		if [ "$status" != 0 ]; then

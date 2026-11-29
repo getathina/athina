@@ -261,12 +261,21 @@ import Testing
       "lock_acquire SCREEN_LOCK 'run all'",
       checkout: "/checkouts/two"
     )
-    try waitFor("the waiter to queue") {
+    try waitFor("the waiter to say it is waiting") {
       (try? String(contentsOf: output, encoding: .utf8))?.contains("waiting for the screen lock")
         ?? false
     }
-    let queued = try run("pgrep -P \(waiter.processIdentifier) -x lockf")
-    let lockf = try #require(Int32(queued.output.trimmingCharacters(in: .whitespacesAndNewlines)))
+    // The waiter says so just before it starts its lockf, so the test waits
+    // for that child to exist rather than look for it once.
+    var queuedLockf: Int32?
+    try waitFor("the waiter's lockf to queue") {
+      let queued = try? run("pgrep -P \(waiter.processIdentifier) -x lockf")
+      queuedLockf = queued.flatMap {
+        Int32($0.output.trimmingCharacters(in: .whitespacesAndNewlines))
+      }
+      return queuedLockf != nil
+    }
+    let lockf = try #require(queuedLockf)
     kill(waiter.processIdentifier, SIGTERM)
     waiter.waitUntilExit()
     try waitFor("its lockf to go") { kill(lockf, 0) != 0 }
