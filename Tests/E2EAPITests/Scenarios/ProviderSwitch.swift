@@ -103,10 +103,20 @@
         let rows = try await control.journal("calls")
         let since = rows.dropFirst(Int(calls ?? "0") ?? 0)
         run.check("calls were made after Allow", true, !since.isEmpty)
+        // Triage always asks TypeSafe's Jev, whichever provider is chosen; every other call
+        // goes by the provider just allowed.
+        let triage = since.filter { $0["tier"] == "triage" }
+        let others = since.filter { $0["tier"] != "triage" }
+        run.check("a provider call was made after Allow", true, !others.isEmpty)
         run.check(
-          "every call after Allow went by OpenAI",
+          "every call after Allow but triage went by OpenAI",
           true,
-          since.allSatisfy { $0["provider"] == "openai" }
+          others.allSatisfy { $0["provider"] == "openai" }
+        )
+        run.check(
+          "every triage after Allow went by TypeSafe",
+          true,
+          triage.allSatisfy { $0["provider"] == "typesafe" }
         )
         try await run.picture("Models", "models-openai")
 
