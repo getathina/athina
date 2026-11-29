@@ -47,8 +47,8 @@
         }
         // The card rows that describe a deleted row, with what each says once none is left.
         let records = [
-          ("Triage gate", "Triage gate, no observation yet"),
-          ("Last triage", "Last triage, none yet"),
+          ("First look gate", "First look gate, no observation yet"),
+          ("Last first look", "Last first look, none yet"),
           ("Mentor gate", "Mentor gate, not reached yet"),
           ("Last mentor", "Last mentor, none yet"),
           ("Callout", "Callout, none yet"),
