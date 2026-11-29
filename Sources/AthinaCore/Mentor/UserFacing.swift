@@ -92,6 +92,17 @@ public enum UserFacing {
     }
   }
 
+  /// What the person reads, and VoiceOver hears, for a question that got no
+  /// answer: its journaled error as `followUpError(_:provider:)` words it.
+  ///
+  /// - Parameters:
+  ///   - entry: The question that got no answer.
+  ///   - provider: Whose API it went to, which the sentence names.
+  /// - Returns: The sentence the toast and the Suggestions window show.
+  public static func followUpFailure(_ entry: FollowUp, provider: ModelProvider) -> String {
+    followUpError(entry.error ?? "unknown error", provider: provider)
+  }
+
   /// The line that confirms Not Now or Never for This, saying what it did and
   /// until when, so its consequence is never only in a tooltip.
   ///

@@ -158,53 +158,25 @@ import Testing
 ///
 /// An accidental tap, or a recording cut short, is not an exchange.
 @Suite struct TalkBackPressTests {
-  @Test func anAccidentalTapEndsTheHoldAndGivesBackTheCountdown() {
-    #expect(
-      TalkBackPress.outcome(match: nil, toastTalkedTo: false, countdownRemaining: 20)
-        == .notAnExchange(countdown: 20)
-    )
-    // A toast brought back by hand had no countdown, and gets none.
-    #expect(
-      TalkBackPress.outcome(match: nil, toastTalkedTo: false, countdownRemaining: nil)
-        == .notAnExchange(countdown: nil)
-    )
+  /// The countdown it gives back is the toast's (`ToastFeatureTests`).
+  @Test func anAccidentalTapIsNotAnExchange() {
+    #expect(!TalkBackPress.isExchange(match: nil, toastTalkedTo: false))
   }
 
   @Test func aMatchedAnswerOrAnAskedQuestionMakesTheToastTalkedTo() {
+    #expect(TalkBackPress.isExchange(match: .answer(.tellMeMore), toastTalkedTo: false))
+    #expect(TalkBackPress.isExchange(match: .question("which line"), toastTalkedTo: false))
     #expect(
-      TalkBackPress.outcome(
-        match: .answer(.tellMeMore),
-        toastTalkedTo: false,
-        countdownRemaining: 20
-      ) == .talkedTo
-    )
-    #expect(
-      TalkBackPress.outcome(
-        match: .question("which line"),
-        toastTalkedTo: false,
-        countdownRemaining: 20
-      ) == .talkedTo
-    )
-    #expect(
-      TalkBackPress.outcome(
+      TalkBackPress.isExchange(
         match: TranscriptMatcher.match("Why is that better?"),
-        toastTalkedTo: false,
-        countdownRemaining: nil
-      ) == .talkedTo
+        toastTalkedTo: false
+      )
     )
   }
 
   @Test func aTalkedToToastStaysTalkedToThroughAnEmptyPress() {
-    #expect(
-      TalkBackPress.outcome(match: nil, toastTalkedTo: true, countdownRemaining: nil) == .talkedTo
-    )
-    #expect(
-      TalkBackPress.outcome(
-        match: TranscriptMatcher.match("um"),
-        toastTalkedTo: true,
-        countdownRemaining: nil
-      ) == .talkedTo
-    )
+    #expect(TalkBackPress.isExchange(match: nil, toastTalkedTo: true))
+    #expect(TalkBackPress.isExchange(match: TranscriptMatcher.match("um"), toastTalkedTo: true))
   }
 }
 

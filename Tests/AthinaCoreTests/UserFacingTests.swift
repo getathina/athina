@@ -146,6 +146,23 @@ import Testing
     #expect(UserFacing.followUpError("something new", provider: .anthropic) == "something new")
   }
 
+  @Test func aQuestionWithNoAnswerReadsBackItsErrorOrSaysItIsUnknown() {
+    var failed = FollowUp(
+      suggestionID: 1,
+      timestamp: Date(timeIntervalSince1970: 0),
+      question: "which line",
+      error: "the API declined this request",
+      model: "model",
+      promptVersion: 1
+    )
+    #expect(
+      UserFacing.followUpFailure(failed, provider: .anthropic)
+        == "Anthropic declined to answer this question."
+    )
+    failed.error = nil
+    #expect(UserFacing.followUpFailure(failed, provider: .anthropic) == "unknown error")
+  }
+
   @Test func notNowAndNeverSayWhatTheyDid() {
     #expect(
       UserFacing.confirmation(of: .notNow, category: .shortcut, appName: "Xcode", until: "3:23 PM")

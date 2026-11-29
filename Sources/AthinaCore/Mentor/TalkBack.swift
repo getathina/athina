@@ -181,25 +181,14 @@ public enum TranscriptMatcher {
 /// not yet talked to is not an exchange: the hold ends and the toast gets
 /// back whatever countdown the press interrupted.
 public enum TalkBackPress {
-  /// What the press leaves the toast doing.
-  public enum Outcome: Equatable, Sendable {
-    /// The toast is talked to: it stays up until closed and new suggestions wait.
-    case talkedTo
-    /// The hold on new suggestions ends, and the toast's countdown, if it
-    /// had one, resumes with this much left.
-    case notAnExchange(countdown: TimeInterval?)
-  }
-
-  /// `match` is nil when nothing usable was heard or the recording was cut
-  /// short; `countdownRemaining` is what was left of the toast's countdown
-  /// when the key went down, nil when it had none.
-  public static func outcome(
-    match: TranscriptMatcher.Match?,
-    toastTalkedTo: Bool,
-    countdownRemaining: TimeInterval?
-  ) -> Outcome {
-    if match != nil || toastTalkedTo { return .talkedTo }
-    return .notAnExchange(countdown: countdownRemaining)
+  /// Whether the press leaves the toast talked to.
+  ///
+  /// A talked-to toast stays up until closed and new suggestions wait. A press
+  /// that is not an exchange ends the hold on new suggestions, and the toast
+  /// gets back its countdown. `match` is nil when nothing usable was heard or
+  /// the recording was cut short.
+  public static func isExchange(match: TranscriptMatcher.Match?, toastTalkedTo: Bool) -> Bool {
+    match != nil || toastTalkedTo
   }
 }
 
