@@ -333,7 +333,10 @@ struct SuggestionDetail: View {
             detailRow("Window", title)
           }
           detailRow("Category", suggestion.category.label)
-          detailRow("Confidence", String(format: "%.0f%%", suggestion.confidence * 100))
+          detailRow(
+            "Confidence",
+            suggestion.confidence.formatted(.percent.precision(.fractionLength(0)))
+          )
           detailRow("Model", ModelCatalog.displayName(for: suggestion.model))
           if let feedback = suggestion.feedback {
             detailRow(

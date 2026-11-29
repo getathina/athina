@@ -1371,6 +1371,10 @@ struct DurationRow: View {
   private enum Unit: String, CaseIterable, Identifiable {
     case minutes, hours, days
     var id: String { rawValue }
+    /// The unit's word for `amount`: "1 hour", "2 hours".
+    func label(for amount: Double) -> String {
+      amount == 1 ? String(rawValue.dropLast()) : rawValue
+    }
     var seconds: Double {
       switch self {
       case .minutes: 60
@@ -1452,7 +1456,7 @@ struct DurationRow: View {
           .labelsHidden()
           Picker("\(title) unit", selection: $unit) {
             ForEach(units) { unit in
-              Text(unit.rawValue).tag(unit)
+              Text(unit.label(for: amount)).tag(unit)
             }
           }
           .labelsHidden()
