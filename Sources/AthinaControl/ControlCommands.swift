@@ -47,6 +47,7 @@ final class ControlCommands {
     "advance",
     "open-link",
     "choose",
+    "choose-file",
   ]
 
   /// Answers a request; a parameter of the wrong type is answered with an
@@ -75,6 +76,7 @@ final class ControlCommands {
       case "advance": return try advance(request)
       case "open-link": return try await openLink(request)
       case "choose": return try await choose(request)
+      case "choose-file": return try await chooseFile(request)
       default:
         return .error(
           """
@@ -277,8 +279,10 @@ final class ControlCommands {
       return .error("type needs text=<what to type>")
     }
     let flags = try modifierFlags(request)
-    // Keys go where a person's would: to the sheet up over the window.
+    // Keys go where a person's would: to the sheet up over the window, or to
+    // the popover shown from it.
     while let sheet = window.attachedSheet { window = sheet }
+    if let popover = AppAccessibility.popover(shownFrom: window) { window = popover }
     let codes: [Character: UInt16] = ["\r": 36, "\n": 36, "\t": 48, "\u{7f}": 51, "\u{1b}": 53]
     let now = ProcessInfo.processInfo.systemUptime
     for character in text {

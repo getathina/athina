@@ -245,6 +245,12 @@
       try await send("choose", target.arguments.merging(["item": .string(item)]) { _, new in new })
     }
 
+    /// Picks the file at `url` in the file chooser a hermetic run has up in place of the system's,
+    /// as a person's pick in it does, once one comes up.
+    func chooseFile(_ url: URL) async throws -> ControlReply {
+      try await send("choose-file", ["path": .string(url.path)])
+    }
+
     /// `text` as key presses to the first responder of the window titled `window`, each held
     /// with `modifiers`: `type("a", holding: [.command], in: "Models")` is Command-A.
     func type(

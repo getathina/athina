@@ -50,6 +50,12 @@ public protocol ControlHost: AnyObject {
   /// Opens a link in the app's own text through the handler a click on it
   /// runs; false when the app has no handler for it.
   func controlOpenLink(_ url: URL) -> Bool
+  /// Whether a hermetic run has a file chooser up in place of the system's,
+  /// waiting for what is picked in it.
+  var controlFileChooserIsUp: Bool { get }
+  /// Picks `url` in the file chooser a hermetic run has up, as a person's
+  /// pick in the system's does; false when none is up.
+  func controlChooseFile(_ url: URL) -> Bool
 }
 
 /// A picture of one of the app's windows.

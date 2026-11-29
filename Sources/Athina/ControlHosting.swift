@@ -103,6 +103,12 @@ enum ControlAvailability {
     func controlOpenLink(_ url: URL) -> Bool {
       SettingsPane.open(link: url)
     }
+
+    var controlFileChooserIsUp: Bool { scriptedFileChooserIsUp }
+
+    func controlChooseFile(_ url: URL) -> Bool {
+      chooseFile(url)
+    }
   }
 
   /// ScreenCaptureKit missed the window every time it was asked for it.

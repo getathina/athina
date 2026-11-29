@@ -6,8 +6,8 @@ import Foundation
 
 // The control API's commands over the app's state rather than its windows:
 // scripted sensing, the events the app has handled, its journal, its clock,
-// the links in its own text, and the items of its pop-up buttons (docs/e2e.md
-// "The control API").
+// the links in its own text, a hermetic run's file chooser, and the items of
+// its pop-up buttons (docs/e2e.md "The control API").
 extension ControlCommands {
   /// The names `wait-event` waits for (`ControlEventLog.Entry.name`).
   static let eventNames = [
@@ -180,6 +180,28 @@ extension ControlCommands {
       return .refused("unhandled", "the app has no handler for \(url.absoluteString)")
     }
     return .ok(["url": .string(url.absoluteString), "dispatched": .bool(await EventFlush.flush())])
+  }
+
+  // MARK: - The file chooser
+
+  /// Picks the file at `path=`, a whole path, in the file chooser a hermetic
+  /// run has up in place of the system's, as a person's pick in the system's
+  /// does.
+  ///
+  /// A hermetic run never shows the system's file chooser, which would show
+  /// the Mac's own folders (docs/e2e.md "Hermetic runs"), so this is how a
+  /// scenario picks in it. It waits for one to come up as the waits do, and
+  /// is refused as `missing` when none does.
+  func chooseFile(_ request: ControlRequest) async throws -> ControlReply {
+    guard let path = try request.string("path"), path.hasPrefix("/") else {
+      return .error("choose-file needs path=<the whole path of the file>")
+    }
+    guard try await poll(request, until: { host.controlFileChooserIsUp }),
+      host.controlChooseFile(URL(filePath: path))
+    else {
+      return .refused("missing", "no file chooser came up")
+    }
+    return .ok(["chosen": .string(path)])
   }
 
   // MARK: - Pop-up buttons
