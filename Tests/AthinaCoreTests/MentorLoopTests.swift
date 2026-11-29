@@ -1272,7 +1272,7 @@ struct MentorLoopTests {
     await h.stop()
     let relaunched = await h.relaunched()
     await h.client.setDelay(.zero)
-    let sentBefore = await h.client.sent.count
+    let sentBefore = await h.callCount()
     await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.silence, model: "claude-opus-5")
     await relaunched.observe(
