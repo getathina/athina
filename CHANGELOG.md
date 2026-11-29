@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/getathina/athina/compare/v0.2.1...v0.2.2) (2026-11-29)
+
+
+### Bug fixes
+
+* **talk-back:** tie each recording to the press that started it ([#158](https://github.com/getathina/athina/issues/158)) ([16f00a5](https://github.com/getathina/athina/commit/16f00a5875bf868494cb7e28b211f6693366878a))
+
 ## [0.2.1](https://github.com/getathina/athina/compare/v0.2.0...v0.2.1) (2026-11-22)
 
 
