@@ -569,10 +569,13 @@ struct PrivacySettings: View {
               )
             }
             Spacer()
+            let excluded = state.settings.excludedBundleIDs
+            let restored = ExcludedApps.restoringDefaults(to: excluded)
             Button("Restore Defaults") {
-              state.settings.excludedBundleIDs = ExcludedApps.defaults
+              state.settings.excludedBundleIDs = restored
             }
-            .disabled(state.settings.excludedBundleIDs == ExcludedApps.defaults)
+            .disabled(restored == excluded)
+            .accessibilityIdentifier("privacy.restoreDefaults")
           }
           if let choiceProblem {
             StatusLabel(choiceProblem, kind: .warning)
@@ -817,10 +820,14 @@ struct Removal<Item: Equatable>: Equatable {
 @MainActor
 @Observable
 final class RemovalUndo<Item: Equatable> {
-  /// How long the Undo row stays under the list after a removal.
+  /// How long the Undo row stays under the list after a removal, unless
+  /// VoiceOver or Switch Control is on, under which it stays until used.
   static var shownFor: Duration { .seconds(10) }
 
   private(set) var last: Removal<Item>?
+  /// Whether VoiceOver or Switch Control is on, asked each time the row's
+  /// time is up.
+  private let assistiveTechnologyIsRunning: @MainActor () -> Bool
   /// The undo manager's action for `last`, taken off its stack when the row
   /// undoes the removal instead.
   private var lastRegistration: Registration?
@@ -833,6 +840,14 @@ final class RemovalUndo<Item: Equatable> {
     init(undoManager: UndoManager?) {
       self.undoManager = undoManager
     }
+  }
+
+  init(
+    assistiveTechnologyIsRunning: @escaping @MainActor () -> Bool = {
+      AppState.assistiveTechnologyIsRunning
+    }
+  ) {
+    self.assistiveTechnologyIsRunning = assistiveTechnologyIsRunning
   }
 
   /// Removes the item at `index` of the list `list` reads and writes, and
@@ -857,10 +872,16 @@ final class RemovalUndo<Item: Equatable> {
     undoManager?.setActionName("Remove \(name)")
     expiry?.cancel()
     expiry = Task { [weak self] in
-      try? await clock.sleep(for: Self.shownFor)
-      guard !Task.isCancelled, let self, self.lastRegistration === registration else { return }
-      self.last = nil
-      self.lastRegistration = nil
+      while true {
+        try? await clock.sleep(for: Self.shownFor)
+        guard !Task.isCancelled, let self, self.lastRegistration === registration else { return }
+        // With VoiceOver or Switch Control on, the row waits to be used
+        // instead of going while it is still being reached.
+        guard !self.assistiveTechnologyIsRunning() else { continue }
+        self.last = nil
+        self.lastRegistration = nil
+        return
+      }
     }
   }
 

@@ -420,6 +420,25 @@ import Testing
     let ids = ExcludedApps.normalized([" com.a.b ", "", "com.A.B", "com.c.d"])
     #expect(ids == ["com.a.b", "com.c.d"])
   }
+
+  /// Restore Defaults puts back each default that is missing, after the
+  /// list, and keeps every app the person added where it was.
+  @Test func restoringDefaultsPutsBackMissingOnesAndKeepsThePersonsOwnApps() throws {
+    let first = try #require(ExcludedApps.defaults.first)
+    let last = try #require(ExcludedApps.defaults.last)
+    let own = ["com.example.Bank", "com.example.Mail"]
+    let ids = [own[0]] + ExcludedApps.defaults.filter { $0 != first && $0 != last } + [own[1]]
+    #expect(ExcludedApps.restoringDefaults(to: ids) == ids + [first, last])
+  }
+
+  /// A default the list already holds in another letter case is not added
+  /// twice, and a list missing no default comes back as it was.
+  @Test func restoringDefaultsLeavesAListMissingNoneAsItIs() throws {
+    let first = try #require(ExcludedApps.defaults.first)
+    let ids =
+      ExcludedApps.defaults.filter { $0 != first } + [first.uppercased(), "com.example.Bank"]
+    #expect(ExcludedApps.restoringDefaults(to: ids) == ids)
+  }
 }
 
 @Suite struct HotKeyTests {

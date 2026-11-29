@@ -64,11 +64,17 @@ struct SuggestionsSection: View {
 
 // MARK: - Never for This
 
-/// The categories turned off for an app with Never for This, each removable,
-/// with the tile and name of the kind of note each category is shown as.
+/// The categories turned off for an app with Never for This, each removable
+/// with Undo, with the tile and name of the kind of note each category is
+/// shown as.
 struct NeverRulesSection: View {
   @Environment(AppState.self)
   private var state
+
+  @Environment(\.undoManager)
+  private var undoManager
+
+  @State private var removals = RemovalUndo<NeverRule>()
 
   var body: some View {
     @Bindable var state = state
@@ -85,16 +91,30 @@ struct NeverRulesSection: View {
         } else {
           ForEach(state.settings.mentor.neverRules) { rule in
             let kind = NoteKind(rule.category)
+            let name = "\(rule.category.label) in \(rule.appName)"
             LabeledContent(
               content: {
-                RemoveButton(itemName: "\(rule.category.label) in \(rule.appName)") {
-                  state.settings.mentor.neverRules.removeAll { $0.id == rule.id }
+                RemoveButton(itemName: name) {
+                  guard
+                    let index = state.settings.mentor.neverRules.firstIndex(where: {
+                      $0.id == rule.id
+                    })
+                  else {
+                    return
+                  }
+                  removals.remove(
+                    at: index,
+                    named: name,
+                    from: $state.settings.mentor.neverRules,
+                    clock: state.clock,
+                    undoManager: undoManager
+                  )
                 }
               },
               label: {
                 Label(
                   title: {
-                    Text("\(rule.category.label) in \(rule.appName)")
+                    Text(name)
                     Text("\(kind.label) · turned off \(Formatting.dayAndTime(rule.createdAt))")
                   },
                   icon: {
@@ -105,6 +125,11 @@ struct NeverRulesSection: View {
             )
           }
         }
+        UndoRemovalRow(
+          undo: removals,
+          list: $state.settings.mentor.neverRules,
+          identifier: "mentoring.undoRemoveRule"
+        )
       },
       header: {
         Text("Turned off with Never for This")
