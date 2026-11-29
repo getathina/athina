@@ -122,7 +122,8 @@ public actor Journal {
             screen_y REAL NOT NULL,
             screen_w REAL NOT NULL,
             screen_h REAL NOT NULL,
-            reason TEXT NOT NULL
+            reason TEXT NOT NULL,
+            text_block_count INTEGER
         );
         CREATE INDEX IF NOT EXISTS observations_timestamp ON observations(timestamp);
         CREATE TABLE IF NOT EXISTS thumbnails (
@@ -231,6 +232,18 @@ public actor Journal {
     )
     try addColumn("judged_goal TEXT", named: "judged_goal", to: "suggestions", db)
     try dropColumn(named: "schema_version", from: "understanding", db)
+    try addColumn("text_block_count INTEGER", named: "text_block_count", to: "observations", db)
+    // The debug panel's timeline, read from this index alone. An older build
+    // leaves the count out of the rows it writes, so every launch counts the
+    // blocks of any row without one, found through the index.
+    try db.execute(
+      sql: """
+        CREATE INDEX IF NOT EXISTS observations_timeline
+            ON observations(timestamp, id, app_name, window_title, reason, text_block_count);
+        UPDATE observations SET text_block_count = json_array_length(text_blocks_json)
+        WHERE id IN (SELECT id FROM observations WHERE text_block_count IS NULL);
+        """
+    )
   }
 
   private static func columns(of table: String, _ db: Database) throws -> [String] {
@@ -277,8 +290,8 @@ public actor Journal {
         sql: """
           INSERT INTO observations (timestamp, bundle_id, app_name, window_title, ax_summary,
               focus_json, ocr_text, text_blocks_json, frame_hash, frame_width, frame_height,
-              display_id, screen_x, screen_y, screen_w, screen_h, reason)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              display_id, screen_x, screen_y, screen_w, screen_h, reason, text_block_count)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           """,
         arguments: [
           observation.timestamp.timeIntervalSince1970,
@@ -298,6 +311,7 @@ public actor Journal {
           Double(f.screenRect.width),
           Double(f.screenRect.height),
           observation.reason.rawValue,
+          observation.textBlocks.count,
         ]
       )
       let id = db.lastInsertedRowID
@@ -662,8 +676,8 @@ public actor Journal {
   /// `recentEntries(limit:)` reads them: now, and again after every change,
   /// for the debug panel's timeline.
   ///
-  /// Each fetch counts the text blocks of every observation it lists, which
-  /// reads all their text, so it is for a list that is on screen.
+  /// Each fetch reads only the `observations_timeline` index, never an
+  /// observation's text, though it still runs after every write.
   public nonisolated func liveEntries(limit: Int) -> some AsyncSequence<[JournalEntry], any Error> {
     live { db in try Journal.recentEntries(limit: limit, db) }
   }
@@ -831,16 +845,15 @@ public actor Journal {
     try db.read { db in try Journal.recentEntries(limit: limit, db) }
   }
 
+  /// The timeline's observations, newest first: each one's summary, read
+  /// from `observations_timeline` alone.
+  static let timelineObservationsSQL = """
+    SELECT id, timestamp, app_name, window_title, reason, text_block_count
+    FROM observations ORDER BY timestamp DESC, id DESC LIMIT ?
+    """
+
   private static func recentEntries(limit: Int, _ db: Database) throws -> [JournalEntry] {
-    // SQLite counts the blocks, so no observation's text is decoded here.
-    let observations = try rows(
-      db,
-      """
-      SELECT id, timestamp, app_name, window_title, reason, json_array_length(text_blocks_json)
-      FROM observations ORDER BY timestamp DESC, id DESC LIMIT ?
-      """,
-      [limit]
-    ) { row in
+    let observations = try rows(db, timelineObservationsSQL, [limit]) { row in
       JournalEntry.observation(
         ObservationSummary(
           id: row[0],

@@ -114,8 +114,9 @@ pinned exactly in `Package.swift`: a pool of connections, one writer that every
 write goes through and readers beside it. The lists the app shows from the
 journal are live queries (GRDB's `ValueObservation`): the History window's
 suggestions and their follow-ups and the debug panel's call log from launch,
-and its Timeline while the panel is open, since that one's query reads the text
-of every observation it lists to count its blocks. Each lists what is
+and its Timeline while the panel is open, which SQLite answers from the
+`observations_timeline` index alone, each observation's block count stored as
+it is written, so it reads no observation's text. Each lists what is
 journaled when it starts and fetches again from a reader after every write to
 its tables, so a row written just after launch is never missed and none is
 listed twice; no list is written to by hand. The rule a suggestion's feedback
