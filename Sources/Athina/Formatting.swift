@@ -100,6 +100,12 @@ enum Formatting {
     count.formatted(.number.grouping(.automatic))
   }
 
+  /// An amount of text a person can picture: "About 4,000 words" for 6,000 tokens.
+  static func words(forTokens count: Int) -> String {
+    let words = TokenEstimate.approximateWords(inTokens: count)
+    return "About \(words.formatted(.number.grouping(.automatic))) \(words == 1 ? "word" : "words")"
+  }
+
   static func seconds(_ interval: TimeInterval) -> String {
     interval < 10 ? String(format: "%.2fs", interval) : String(format: "%.1fs", interval)
   }

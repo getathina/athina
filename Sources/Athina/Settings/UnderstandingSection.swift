@@ -16,14 +16,14 @@ struct UnderstandingSection: View {
         if let record = state.mentorStatus.understanding, let goal = record.content.primaryGoal {
           LabeledContent(
             content: {
-              Text("Version \(record.revision)")
+              Text(record.revision == 1 ? "Written once" : "Written \(record.revision) times")
             },
             label: {
               Text("Current goal")
               Text(goal.goal)
               Text(
                 """
-                \(Formatting.tokens(record.content.estimatedTokens)) tokens, \
+                \(Formatting.words(forTokens: record.content.estimatedTokens)), \
                 \(Formatting.dollars(record.cumulativeCost)) spent refreshing it
                 """
               )
@@ -56,6 +56,7 @@ struct UnderstandingSection: View {
           unit: .tokens,
           help:
             """
+            \(Formatting.words(forTokens: state.settings.mentor.understandingTokenBudget)). \
             When the understanding grows past this, its oldest entries are dropped first and \
             its strongest goal is always kept.
             """
