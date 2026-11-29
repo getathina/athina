@@ -1412,7 +1412,7 @@ final class AppState {
   ) async -> Result<CalloutPlacement, CalloutRejection> {
     let live = CalloutAnchor.Live(
       frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-      focus: await tracker?.peekCurrent(),
+      focus: await tracker?.peekWindow(),
       displays: NSScreen.currentDisplays,
       now: clock.date
     )
