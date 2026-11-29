@@ -20,8 +20,9 @@ enum Formatting {
     ClockFormat.time(date)
   }
 
+  /// "2:31 PM", or "14:31", in the person's own clock and locale.
   static func hourAndMinute(_ date: Date) -> String {
-    ClockFormat.hourAndMinute(date)
+    date.formatted(date: .omitted, time: .shortened)
   }
 
   static func age(_ date: Date, now: Date) -> String {
@@ -68,8 +69,10 @@ enum Formatting {
     String(format: "%.0f, %.0f  %.0f × %.0f", rect.origin.x, rect.origin.y, rect.width, rect.height)
   }
 
+  /// "Sep 15, 2026 at 2:31 PM", in the person's own clock and locale, as
+  /// Settings > Privacy writes when consent was given.
   static func dayAndTime(_ date: Date) -> String {
-    ClockFormat.dayAndTime(date)
+    date.formatted(date: .abbreviated, time: .shortened)
   }
 
   /// Dollars with a tenth of a cent under a dollar, so calls that differ by less than a

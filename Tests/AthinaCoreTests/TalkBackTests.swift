@@ -219,6 +219,7 @@ import Testing
     components.second = 6
     let afternoon = Calendar.current.date(from: components)!
     #expect(ClockFormat.time(afternoon) == "15:23:06")
+    #expect(ClockFormat.hourAndMinute(afternoon) == "15:23")
     #expect(ClockFormat.dayAndTime(afternoon) == "Sep 14 at 15:23")
     #expect(
       PromptBuilder.triageMessage(

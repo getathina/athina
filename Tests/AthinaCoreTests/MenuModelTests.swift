@@ -213,7 +213,7 @@ import Testing
     // The log is newest first, but the line reads the times, not the order.
     #expect(
       MenuModel.answerLine(calls: [triage, mentor], now: now)
-        == "Last answer: Claude Opus 5.5 via Anthropic (Mentor), \(ClockFormat.time(mentor.timestamp))"
+        == "Last answer: Claude Opus 5.5 via Anthropic (Mentor), \(mentor.timestamp.formatted(date: .omitted, time: .standard))"
     )
   }
 
@@ -223,7 +223,7 @@ import Testing
     let failed = call(.mentor, "claude-opus-5-5", at: now.addingTimeInterval(-30), outcome: .error)
     #expect(
       MenuModel.answerLine(calls: [failed, triage], now: now)
-        == "Last answer: Claude Haiku 4.5 via Anthropic (Triage), \(ClockFormat.time(triage.timestamp))"
+        == "Last answer: Claude Haiku 4.5 via Anthropic (Triage), \(triage.timestamp.formatted(date: .omitted, time: .standard))"
     )
     #expect(MenuModel.answerLine(calls: [failed], now: now) == nil)
     #expect(MenuModel.answerLine(calls: [], now: now) == nil)
@@ -235,7 +235,7 @@ import Testing
     let old = call(.followUp, "claude-sonnet-5", at: yesterday, outcome: .answered)
     #expect(
       MenuModel.answerLine(calls: [old], now: now)
-        == "Last answer: Claude Sonnet 5 via Anthropic (Follow-up), \(ClockFormat.dayAndTime(yesterday))"
+        == "Last answer: Claude Sonnet 5 via Anthropic (Follow-up), \(yesterday.formatted(date: .abbreviated, time: .shortened))"
     )
   }
 
@@ -244,7 +244,7 @@ import Testing
     let retired = call(.triage, "claude-retired-1", at: now)
     #expect(
       MenuModel.answerLine(calls: [retired], now: now)
-        == "Last answer: claude-retired-1 via Anthropic (Triage), \(ClockFormat.time(now))"
+        == "Last answer: claude-retired-1 via Anthropic (Triage), \(now.formatted(date: .omitted, time: .standard))"
     )
   }
 
@@ -253,12 +253,12 @@ import Testing
     let openAI = call(.mentor, "gpt-6-sol", at: now, outcome: .suggested, provider: .openAI)
     #expect(
       MenuModel.answerLine(calls: [openAI], now: now)
-        == "Last answer: GPT-6 Sol via OpenAI (Mentor), \(ClockFormat.time(now))"
+        == "Last answer: GPT-6 Sol via OpenAI (Mentor), \(now.formatted(date: .omitted, time: .standard))"
     )
     let zen = call(.triage, "claude-haiku-4-5", at: now, provider: .openCode)
     #expect(
       MenuModel.answerLine(calls: [zen], now: now)
-        == "Last answer: Claude Haiku 4.5 via OpenCode (Triage), \(ClockFormat.time(now))"
+        == "Last answer: Claude Haiku 4.5 via OpenCode (Triage), \(now.formatted(date: .omitted, time: .standard))"
     )
   }
 
@@ -273,7 +273,7 @@ import Testing
     )
     #expect(
       MenuModel.answerLine(calls: [replayed], now: now)
-        == "Last answer: Claude Haiku 4.5 via replay (Triage), \(ClockFormat.time(now))"
+        == "Last answer: Claude Haiku 4.5 via replay (Triage), \(now.formatted(date: .omitted, time: .standard))"
     )
   }
 }

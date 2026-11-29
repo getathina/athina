@@ -468,5 +468,5 @@ relaunching does not reset it. Spend this hour shows in the menu, the debug
 panel status bar, and the Mentor card, with the provider it went to, and the
 menu's next row names the model that answered the latest call, the provider
 it went by, and the tier that asked (`Last answer: Claude Haiku 4.5 via
-Anthropic (Triage), 15:23:06`), from the call log. Replayed calls cost nothing and are never
+Anthropic (Triage), 3:23:06 PM`, in the person's own clock), from the call log. Replayed calls cost nothing and are never
 counted (see [Iterating without the network](replay.md)).

@@ -208,18 +208,20 @@ public struct MenuModel: Equatable, Sendable {
 
   /// One line naming the model that answered the latest call, the backend it
   /// went by and the tier that asked, such as "Last answer: Claude Haiku 4.5
-  /// via Anthropic (Triage), 15:23:06", or nil before any call has answered.
+  /// via Anthropic (Triage), 3:23:06 PM", or nil before any call has answered.
   ///
   /// A call that failed got no answer, so the line passes over it. A
   /// replayed call names the model its recording came from and says it was a
   /// replay. A call from an earlier day says which day, since the log
-  /// outlives a launch.
+  /// outlives a launch. Times are in the person's own clock and locale, as
+  /// the rest of the interface writes them.
   public static func answerLine(calls: [ModelCallRecord], now: Date) -> String? {
     let answered = calls.filter { $0.outcome != .error }
     guard let call = answered.max(by: { $0.timestamp < $1.timestamp }) else { return nil }
     let when =
       Calendar.current.isDate(call.timestamp, inSameDayAs: now)
-      ? ClockFormat.time(call.timestamp) : ClockFormat.dayAndTime(call.timestamp)
+      ? call.timestamp.formatted(date: .omitted, time: .standard)
+      : call.timestamp.formatted(date: .abbreviated, time: .shortened)
     let model = ModelCatalog.displayName(for: call.model)
     let via = call.replayed ? "replay" : call.provider.name
     return "Last answer: \(model) via \(via) (\(call.tier.label)), \(when)"
