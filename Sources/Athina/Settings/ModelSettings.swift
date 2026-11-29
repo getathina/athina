@@ -206,19 +206,19 @@ struct TriageKeySection: View {
   /// it is built.
   static let footer =
     """
-    Triage takes a quick look each time what you are doing changes, using Jev, a model by \
-    TypeSafe, and decides whether the mentor model should look closer. It is billed to your \
+    Athina takes a first look each time what you are doing changes, using Jev, a model by \
+    TypeSafe, to decide whether the mentor model should look closer. It is billed to your \
     TypeSafe account, with the key you add here. The key is kept safely on this Mac, shown to \
     no one, and sent only to TypeSafe, and nothing is sent until one is saved.
     """
 
   var body: some View {
     if state.clientMode.isOffline {
-      ReplayConnectionSection(provider: .typeSafe, header: "Triage") { EmptyView() }
+      ReplayConnectionSection(provider: .typeSafe, header: "First look") { EmptyView() }
     } else {
       APIKeySection(
         provider: .typeSafe,
-        header: "Triage",
+        header: "First look",
         keyLabel: "TypeSafe API key",
         footer: TriageKeySection.footer,
         identifier: "models.triage"
@@ -489,7 +489,7 @@ private struct ReplayConnectionSection<Leading: View>: View {
       },
       footer: {
         if provider == .typeSafe {
-          Text("Triage is answered from the same recorded calls.")
+          Text("The first look is answered from the same recorded calls.")
         } else {
           Text(
             """
