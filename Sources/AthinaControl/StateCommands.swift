@@ -245,7 +245,7 @@ extension ControlCommands {
     let app = AXUIElementCreateApplication(getpid())
     var shown: [String] = []
     for _ in 0..<50 {
-      try await Task.sleep(for: .milliseconds(100))
+      try await Task.sleep(until: .now + .milliseconds(100), clock: .continuous)
       let items = Self.elements(under: app, role: kAXMenuItemRole as String)
       guard !items.isEmpty else { continue }
       shown = items.compactMap { Self.string($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
