@@ -306,11 +306,12 @@ struct CaptureSections: View {
             value: $state.settings.hashDistanceThreshold,
             range: SensingSettings.hashDistanceThresholdRange,
             step: 1,
-            unit: .bits,
+            unit: .squares,
             help:
               """
-              A screenshot this close to the previous one, on a \(PerceptualHash.bitCount)-bit \
-              likeness, is dropped unless the window or the text you are working in changed.
+              A screenshot that differs from the last in no more of its \
+              \(PerceptualHash.bitCount) squares than this is dropped, unless the window or your \
+              text changed.
               """
           )
         },
@@ -1031,14 +1032,14 @@ enum ShortcutProblem {
 
 /// The unit a number row counts in, written out for the row and for VoiceOver.
 enum SettingsUnit {
-  case seconds, pixels, bits, tokens, megabytes
+  case seconds, pixels, squares, tokens, megabytes
 
   func label(for value: Double) -> String {
     let one = value == 1
     switch self {
     case .seconds: return one ? "second" : "seconds"
     case .pixels: return one ? "pixel" : "pixels"
-    case .bits: return one ? "bit" : "bits"
+    case .squares: return one ? "square" : "squares"
     case .tokens: return one ? "token" : "tokens"
     case .megabytes: return "MB"
     }

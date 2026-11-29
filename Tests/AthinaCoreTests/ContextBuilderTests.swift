@@ -271,6 +271,16 @@ import Testing
     #expect(TokenEstimate.tokens(in: "abcde") == 2)
   }
 
+  @Test func approximateWordsReadsTokensAsWordsAtTwoFigures() {
+    #expect(TokenEstimate.approximateWords(inTokens: 0) == 0)
+    #expect(TokenEstimate.approximateWords(inTokens: 3) == 2)
+    #expect(TokenEstimate.approximateWords(inTokens: 318) == 210)
+    #expect(TokenEstimate.approximateWords(inTokens: 1200) == 800)
+    #expect(TokenEstimate.approximateWords(inTokens: 6000) == 4000)
+    #expect(TokenEstimate.approximateWords(inTokens: 1490) == 990)
+    #expect(TokenEstimate.approximateWords(inTokens: 1495) == 1000)
+  }
+
   // MARK: Prompt assembly with and without an understanding
 
   private var understanding: Understanding {

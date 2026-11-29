@@ -54,6 +54,18 @@ public enum TokenEstimate {
   public static func tokens(in text: String) -> Int {
     (text.utf8.count + charactersPerToken - 1) / charactersPerToken
   }
+
+  /// The characters of text, its space included, counted as one word.
+  public static let charactersPerWord = 6
+
+  /// Returns about how many words `tokens` hold, at two significant figures
+  /// so it reads as the estimate it is: 6,000 tokens are about 4,000 words.
+  public static func approximateWords(inTokens tokens: Int) -> Int {
+    let words = (tokens * charactersPerToken + charactersPerWord / 2) / charactersPerWord
+    var scale = 1
+    while words / scale >= 100 { scale *= 10 }
+    return (words + scale / 2) / scale * scale
+  }
 }
 
 /// The mentor tier's rolling window: recent observations' text, bounded by a

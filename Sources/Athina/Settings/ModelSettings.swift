@@ -18,7 +18,7 @@ struct ModelSettings: View {
       Section(
         content: {
           TierRows(
-            tier: "Triage",
+            tier: "First look",
             choices: ModelCatalog.choices(for: .triage, provider: provider),
             provider: provider,
             model: $state.settings.mentor.tierModels.triage,
@@ -45,7 +45,7 @@ struct ModelSettings: View {
         footer: {
           Text(
             """
-            The triage model takes a quick look whenever what you are doing changes and \
+            The first-look model takes a quick look whenever what you are doing changes and \
             decides whether the mentor model should look closer. The understanding model \
             rewrites what Athina believes you are working toward, only when the mentor model \
             has not done so recently. Effort sets how much a model thinks before answering, \
@@ -58,15 +58,15 @@ struct ModelSettings: View {
       Section(
         content: {
           NumberRow(
-            "Triage at most every",
+            "First look at most every",
             value: $state.settings.mentor.triageMinInterval,
             range: MentorSettings.triageMinIntervalRange,
             step: 5,
             unit: .seconds,
             help:
               """
-              Triage runs when you switch windows or pause after typing, never more often \
-              than this.
+              Athina takes a first look when you switch windows or pause after typing, never \
+              more often than this.
               """
           )
           NumberRow(
@@ -75,17 +75,21 @@ struct ModelSettings: View {
             range: MentorSettings.mentorMinIntervalRange,
             step: 10,
             unit: .seconds,
-            help: "The mentor model runs only when triage finds something that may be worth saying."
+            help:
+              """
+              The mentor model runs only when the first look finds something that may be worth \
+              saying.
+              """
           )
           PercentRow(
-            "Skip triage when the screen matches",
+            "Skip the first look when the screen matches",
             value: $state.settings.mentor.triageSimilarityThreshold,
             range: MentorSettings.triageSimilarityThresholdRange,
             step: 0.05,
             help:
               """
-              Triage is skipped when this much of a window's text matches the last time it was \
-              looked at.
+              The first look is skipped when this much of a window's text matches the last time \
+              it was looked at.
               """
           )
         },
@@ -106,7 +110,12 @@ struct ModelSettings: View {
             value: $state.settings.mentor.mentorWindowTokenBudget,
             range: MentorSettings.mentorWindowTokenBudgetRange,
             step: 500,
-            unit: .tokens
+            unit: .tokens,
+            help:
+              """
+              \(Formatting.words(forTokens: state.settings.mentor.mentorWindowTokenBudget)) \
+              of screen text.
+              """
           )
           Toggle(isOn: $state.settings.mentor.sendThumbnail) {
             Text("Send the latest screenshot")
@@ -119,7 +128,7 @@ struct ModelSettings: View {
         footer: {
           Text(
             """
-            The triage model receives text only: the app and window, the field you are working \
+            The first-look model receives text only: the app and window, the field you are working \
             in, the text read from the latest screen, and a short summary of recent events. \
             Excluded apps and password fields are never captured, so they never reach either \
             model.
@@ -546,8 +555,9 @@ struct SpendSection: View {
         if !limitOnly {
           Text(
             """
-            Cost is estimated from the tokens each answer reports and these prices, in \
-            dollars per million tokens, across every provider. Update them when \
+            Spend is estimated from how much text each answer reports reading and writing, at \
+            these prices. Providers list them in dollars per million tokens, and a token is \
+            about \(TokenEstimate.charactersPerToken) characters of text. Update them when \
             \(state.settings.mentor.provider.name)'s pricing changes.
             """
           )
@@ -577,14 +587,17 @@ private struct SpendDetailRows: View {
             """
           Text(
             status.isCadenceSlowed
-              ? "\(spend), slowed \(Formatting.multiplier(status.cadenceMultiplier))"
+              ? """
+              \(spend), waiting \(Formatting.multiplier(status.cadenceMultiplier)) longer \
+              to stay under the limit
+              """
               : spend
           )
           .monospacedDigit()
         }
       }
       // Twenty prices a person rarely changes, folded away until wanted.
-      DisclosureGroup("Prices per million tokens") {
+      DisclosureGroup("Model prices") {
         PriceTableEditor(
           table: $state.settings.mentor.prices,
           models: ModelCatalog.models(for: state.settings.mentor.provider)
