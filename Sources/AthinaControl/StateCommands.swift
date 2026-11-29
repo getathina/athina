@@ -215,10 +215,11 @@ extension ControlCommands {
   /// menu runs its own tracking loop until an item is chosen. So the press
   /// that opens it is made from a run-loop block rather than from this
   /// command, leaving the main queue free inside that loop, and this command
-  /// goes on there to find the item among the app's open menus and press it,
-  /// which closes the menu. Refused as `missing` when the control is not a
-  /// pop-up button or its menu has no such item (the menu is then closed
-  /// again), and `disabled` when it is dimmed.
+  /// goes on there to wait for the button's own menu to open, find the item in
+  /// it and press it, which closes the menu. Refused as `missing` when the
+  /// control is not a pop-up button, its menu never opens, or its menu has no
+  /// such item (the menu is then closed again), and `disabled` when it is
+  /// dimmed.
   func choose(_ request: ControlRequest) async throws -> ControlReply {
     let node: AppAccessibility.Node
     switch try control(request) {
@@ -242,56 +243,102 @@ extension ControlCommands {
     RunLoop.main.perform(inModes: [.common]) {
       _ = AXUIElementPerformAction(button.element, kAXPressAction as CFString)
     }
-    let app = AXUIElementCreateApplication(getpid())
-    var shown: [String] = []
-    for _ in 0..<50 {
-      try await Task.sleep(until: .now + .milliseconds(100), clock: .continuous)
-      let items = Self.elements(under: app, role: kAXMenuItemRole as String)
-      guard !items.isEmpty else { continue }
-      shown = items.compactMap { Self.string($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
-      if let item = items.first(where: { Self.string($0, kAXTitleAttribute) == title }) {
-        AXUIElementPerformAction(item, kAXPressAction as CFString)
-        return .ok([
-          "target": node.summary,
-          "chosen": .string(title),
-          "dispatched": .bool(await EventFlush.flush()),
-        ])
-      }
-      break
+    let tree = LiveMenuTree()
+    let refusal: String
+    switch try await Self.waitForItem(titled: title, inMenuOf: button.element, in: tree) {
+    case .found(let item):
+      AXUIElementPerformAction(item, kAXPressAction as CFString)
+      return .ok([
+        "target": node.summary,
+        "chosen": .string(title),
+        "dispatched": .bool(await EventFlush.flush()),
+      ])
+    case .lacking(let shown):
+      refusal = "the menu has no item titled \(title); it has \(shown.joined(separator: ", "))"
+    case .neverOpened:
+      refusal = "the pop-up button's menu never opened"
     }
     // Close the menu again, so nothing is left open over the window.
-    for menu in Self.elements(under: app, role: kAXMenuRole as String) {
+    for menu in tree.menus(of: button.element) {
       AXUIElementPerformAction(menu, kAXCancelAction as CFString)
     }
-    return .refused(
-      "missing",
-      shown.isEmpty
-        ? "the pop-up button's menu never opened"
-        : "the menu has no item titled \(title); it has \(shown.joined(separator: ", "))",
-      ["target": node.summary]
-    )
+    return .refused("missing", refusal, ["target": node.summary])
   }
 
-  /// Every element under `root` with `role`, breadth first, a few levels deep.
-  private static func elements(under root: AXUIElement, role: String) -> [AXUIElement] {
-    var found: [AXUIElement] = []
-    var level = [root]
-    for _ in 0..<8 where !level.isEmpty {
-      var next: [AXUIElement] = []
-      for element in level {
-        var children: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children)
-        for child in (children as? [AXUIElement]) ?? [] {
-          if string(child, kAXRoleAttribute) == role { found.append(child) }
-          next.append(child)
-        }
+  /// What a pressed pop-up button's own menu offered `waitForItem(titled:inMenuOf:in:)`.
+  enum PopUpMenuLook<Element> {
+    /// The menu opened with the item titled, to press.
+    case found(Element)
+    /// The menu opened without it, offering these titles.
+    case lacking([String])
+    /// The menu had no items at any look.
+    case neverOpened
+  }
+
+  /// Waits for the menu of `button` to open and finds the item titled `title`.
+  ///
+  /// It looks every `interval`, up to `looks` times. Only the button's own
+  /// menu counts: the app's main menu bar has items under the app all along,
+  /// so an item anywhere under it says nothing about whether this menu has
+  /// opened yet. The wait ends at the first look that finds the menu with
+  /// items, which then either has the item or never will.
+  static func waitForItem<Tree: MenuTree>(
+    titled title: String,
+    inMenuOf button: Tree.Element,
+    in tree: Tree,
+    looks: Int = 50,
+    interval: Duration = .milliseconds(100)
+  ) async throws -> PopUpMenuLook<Tree.Element> {
+    for _ in 0..<looks {
+      try await Task.sleep(until: .now + interval, clock: .continuous)
+      let items = tree.menus(of: button).flatMap { tree.items(of: $0) }
+      guard !items.isEmpty else { continue }
+      if let item = items.first(where: { tree.title(of: $0) == title }) {
+        return .found(item)
       }
-      level = next
+      return .lacking(items.compactMap { tree.title(of: $0) }.filter { !$0.isEmpty })
     }
-    return found
+    return .neverOpened
+  }
+}
+
+/// The parts of the accessibility tree `choose` reads: a pop-up button's own
+/// menus and their items, so a test can stand in a tree of its own.
+protocol MenuTree {
+  associatedtype Element
+  /// The children of `element`.
+  func children(of element: Element) -> [Element]
+  /// The accessibility role of `element`, such as `AXMenu`.
+  func role(of element: Element) -> String?
+  /// The title of `element`.
+  func title(of element: Element) -> String?
+}
+
+extension MenuTree {
+  /// The menus open under a pop-up button, its children with the menu role.
+  func menus(of button: Element) -> [Element] {
+    children(of: button).filter { role(of: $0) == kAXMenuRole as String }
   }
 
-  private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+  /// The items of a menu, its children with the menu item role.
+  func items(of menu: Element) -> [Element] {
+    children(of: menu).filter { role(of: $0) == kAXMenuItemRole as String }
+  }
+}
+
+/// The app's own accessibility tree, read through the AX API.
+private struct LiveMenuTree: MenuTree {
+  func children(of element: AXUIElement) -> [AXUIElement] {
+    var value: CFTypeRef?
+    AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value)
+    return (value as? [AXUIElement]) ?? []
+  }
+
+  func role(of element: AXUIElement) -> String? { string(element, kAXRoleAttribute) }
+
+  func title(of element: AXUIElement) -> String? { string(element, kAXTitleAttribute) }
+
+  private func string(_ element: AXUIElement, _ attribute: String) -> String? {
     var value: CFTypeRef?
     AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
     return value as? String
