@@ -98,7 +98,7 @@ struct SensingRun {
 
   // A stream for each kind of wait, so one never consumes what another needs.
   private let modes: AsyncStream<SensingEvent>
-  private let cadences: AsyncStream<SensingEvent>
+  private let frames: AsyncStream<SensingEvent>
   private let journaled: AsyncStream<SensingEvent>
   private let focusChanges: AsyncStream<SensingEvent>
   private let everything: AsyncStream<SensingEvent>
@@ -133,7 +133,7 @@ struct SensingRun {
     input = world.input
     permissions = world.permissions
     modes = await loop.events()
-    cadences = await loop.events()
+    frames = await loop.events()
     journaled = await loop.events()
     focusChanges = await loop.events()
     everything = await loop.events()
@@ -196,10 +196,14 @@ struct SensingRun {
     return nil
   }
 
-  /// The next cadence not read yet that `matches` accepts.
-  func nextCadence(where matches: (CadenceStatus) -> Bool = { _ in true }) async -> CadenceStatus? {
-    for await event in cadences {
-      if case .cadence(let cadence) = event, matches(cadence) { return cadence }
+  /// The next observation published not read yet.
+  ///
+  /// A kept frame is waited for as it is published, never as a cadence counts
+  /// it: the loop tells its cadence at most every 0.2 seconds of the clock, so
+  /// the count can wait for a turn a still clock never brings.
+  func nextObservation() async -> ActivityObservation? {
+    for await event in frames {
+      if case .observation(let observation) = event { return observation }
     }
     return nil
   }

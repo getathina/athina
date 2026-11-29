@@ -78,6 +78,20 @@ extension EventBroadcaster {
   }
 }
 
+extension AXActor {
+  /// Keeps every call to the accessibility actor waiting until the returned
+  /// call is released.
+  ///
+  /// The actor runs on a thread of its own, so holding it takes none of the
+  /// threads every other test runs on.
+  static func holdStill() async -> BlockedCall {
+    let call = BlockedCall()
+    Task { @AXActor in call.block() }
+    await call.waitUntilReached()
+    return call
+  }
+}
+
 /// `FakeFocus`, with a read a test can hold.
 @AXActor
 final class HeldFocus: FocusTracking {
