@@ -585,6 +585,8 @@ enum Snapshots {
   /// late layout pass, an image that loads on its own) is never what gets
   /// kept; nil when neither ever happens.
   ///
+  /// A blank capture counts as none.
+  ///
   /// A `Bitmap` is in sRGB, so what is kept does not depend on the colour
   /// profile of the display it was captured on, and every viewer shows the file
   /// the same way.
@@ -600,8 +602,12 @@ enum Snapshots {
     for _ in 0..<8 {
       hosting.layoutSubtreeIfNeeded()
       window.displayIfNeeded()
-      if let image = try await capture.take(window, hosting) {
-        let bitmap = try Bitmap(image)
+      // A blank capture is of a window not yet drawn, never of a settled
+      // one, whose window paints a background: it is missed and taken again,
+      // so two blank captures in a row never pass for a settled picture.
+      if let bitmap = try await capture.take(window, hosting).map({ try Bitmap($0) }),
+        !bitmap.isBlank
+      {
         // Two captures of one window agree only as the same bytes: the end of
         // a slow fade, such as the title bar's to a new appearance, changes
         // less from one frame to the next than the tolerance allows, so

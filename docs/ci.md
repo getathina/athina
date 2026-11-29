@@ -437,7 +437,8 @@ where it was made:
   what a view shows, or an image fading in, is waited for as long as it takes
   and no longer (`DisplayFrames`). It is then
   captured, a frame apart, until two captures in a row are identical byte for
-  byte, since the end of a slow fade, such as the title bar's to a new
+  byte, a wholly transparent capture of a window not yet drawn counting as
+  none, since the end of a slow fade, such as the title bar's to a new
   appearance, changes too little per frame for a looser match to tell it is
   still moving, and each snapshot is rendered in fresh windows until two in a
   row agree,
