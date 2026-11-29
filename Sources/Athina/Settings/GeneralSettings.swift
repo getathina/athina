@@ -103,6 +103,7 @@ struct VoiceSection: View {
           \(state.settings.mentor.provider.name).
           """
         )
+        .foregroundStyle(.primary)
       }
     )
   }

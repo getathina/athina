@@ -101,6 +101,7 @@ private struct EmptyHistory: View {
           here with your answer to it.
           """
         )
+        .foregroundStyle(.primary)
       )
     case .noConsent:
       unavailable(
@@ -148,6 +149,7 @@ private struct EmptyHistory: View {
       },
       description: {
         Text(description)
+          .foregroundStyle(.primary)
       },
       actions: {
         Button(action) { state.perform(command) }

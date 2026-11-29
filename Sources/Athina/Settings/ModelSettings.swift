@@ -300,6 +300,7 @@ private struct APIKeySection<Leading: View>: View {
       },
       footer: {
         Text(footer)
+          .foregroundStyle(.primary)
       }
     )
     // A key typed for one provider is never saved as another's.

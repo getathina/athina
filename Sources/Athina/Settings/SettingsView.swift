@@ -498,6 +498,7 @@ struct PrivacySettings: View {
             stays until it expires or you delete it below.
             """
           )
+          .foregroundStyle(.primary)
         }
       )
       Section(
@@ -593,6 +594,7 @@ struct PrivacySettings: View {
             are never read either.
             """
           )
+          .foregroundStyle(.primary)
         }
       )
       JournalSection()

@@ -48,7 +48,6 @@ struct PermissionsPage: View {
               suggestion by voice. Everything else works without these.
               """
             )
-            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
           }
         }
