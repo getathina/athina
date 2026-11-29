@@ -253,4 +253,86 @@ import Testing
     #expect(try await columns(of: upgraded) == columns(of: fresh))
     #expect(try await indexes(of: upgraded) == indexes(of: fresh))
   }
+
+  /// An observation as the previous release writes it, with no block count,
+  /// at `time` and with `blocks` text blocks.
+  private func insertAsThePreviousRelease(time: Double, blocks: Int, _ db: Database) throws {
+    try db.execute(
+      sql: """
+        INSERT INTO observations (timestamp, bundle_id, app_name, window_title, ax_summary,
+            focus_json, ocr_text, text_blocks_json, frame_hash, frame_width, frame_height,
+            display_id, screen_x, screen_y, screen_w, screen_h, reason)
+        VALUES (?, 'com.apple.TextEdit', 'TextEdit', 'notes.txt', 'summary', '{}', 'text', ?,
+            'ab', 10, 10, 1, 0, 0, 10, 10, 'focusChange')
+        """,
+      arguments: [
+        time, "[" + Array(repeating: #"{"text":"x"}"#, count: blocks).joined(separator: ",") + "]",
+      ]
+    )
+  }
+
+  /// Every observation's columns but the block count, by id.
+  private func observationsButTheCount(at url: URL) throws -> [[DatabaseValue]] {
+    try DatabaseQueue(path: url.path).read { db in
+      let columns = try String.fetchAll(
+        db,
+        sql: "SELECT name FROM pragma_table_info('observations') WHERE name != 'text_block_count'"
+      )
+      return try Row.fetchAll(
+        db,
+        sql: "SELECT \(columns.joined(separator: ", ")) FROM observations ORDER BY id"
+      ).map { Array($0.databaseValues) }
+    }
+  }
+
+  private func blockCounts(at url: URL) throws -> [Int?] {
+    try DatabaseQueue(path: url.path).read { db in
+      try Int?.fetchAll(db, sql: "SELECT text_block_count FROM observations ORDER BY id")
+    }
+  }
+
+  /// A journal from before the block count gets every row counted.
+  ///
+  /// Each row is counted from its blocks once, nothing else in it changes,
+  /// and the timeline index is added. Rows an older build writes into it
+  /// later, without a count, are counted at the next launch, so going back to
+  /// that build and forward again loses nothing.
+  @Test func aJournalFromBeforeTheBlockCountGetsEveryRowCounted() async throws {
+    let url = temporaryURL()
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(),
+      withIntermediateDirectories: true
+    )
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    try await DatabaseQueue(path: url.path).write { db in
+      try db.execute(sql: Self.oldestTables)
+      for (time, blocks) in [(1.0, 0), (2.0, 2), (3.0, 5)] {
+        try insertAsThePreviousRelease(time: time, blocks: blocks, db)
+      }
+    }
+    let before = try observationsButTheCount(at: url)
+
+    let upgraded = try Journal(url: url)
+    #expect(try blockCounts(at: url) == [0, 2, 5])
+    #expect(try observationsButTheCount(at: url) == before)
+    #expect(
+      try await indexes(of: upgraded).contains(["observations_timeline", "observations", "reason"])
+    )
+    let timeline = try await upgraded.recentEntries(limit: 5).map { entry -> Int? in
+      guard case .observation(let summary) = entry else { return nil }
+      return summary.textBlockCount
+    }
+    #expect(timeline == [5, 2, 0])
+
+    _ = try Journal(url: url)
+    #expect(try blockCounts(at: url) == [0, 2, 5])
+    #expect(try observationsButTheCount(at: url) == before)
+
+    try await DatabaseQueue(path: url.path).write { db in
+      try insertAsThePreviousRelease(time: 4, blocks: 3, db)
+    }
+    #expect(try blockCounts(at: url) == [0, 2, 5, nil])
+    _ = try Journal(url: url)
+    #expect(try blockCounts(at: url) == [0, 2, 5, 3])
+  }
 }

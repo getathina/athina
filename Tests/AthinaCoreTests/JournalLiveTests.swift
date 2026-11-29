@@ -211,6 +211,45 @@ import Testing
     )
   }
 
+  /// Observations written while the timeline is followed join it at once,
+  /// each with its own block count, ties in time newest id first and ahead of
+  /// an event.
+  @Test func theFollowedTimelineCountsTheBlocksOfEachObservationWrittenSince() async throws {
+    let url = temporaryURL()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let journal = try Journal(url: url)
+    var entries = journal.liveEntries(limit: 10).makeAsyncIterator()
+    #expect(try await entries.next() == [])
+
+    let two = try await journal.record(Fixtures.observation(at: now, text: "a\nb"))
+    let none = try await journal.record(Fixtures.observation(at: now, text: ""))
+    let event = try await journal.record(JournalEvent(timestamp: now, kind: .started))
+    let three = try await journal.record(Fixtures.observation(at: now + 1, text: "a\nb\nc"))
+    let listed = try await firstList(from: &entries) { $0.count == 4 }
+    #expect(
+      listed == [
+        .observation(ObservationSummary(three)), .observation(ObservationSummary(none)),
+        .observation(ObservationSummary(two)), .event(event),
+      ]
+    )
+    let counts = listed?.compactMap { entry -> Int? in
+      guard case .observation(let summary) = entry else { return nil }
+      return summary.textBlockCount
+    }
+    #expect(counts == [3, 0, 2])
+  }
+
+  /// The timeline is fetched again after every write while it is followed,
+  /// so SQLite answers it from an index alone, already in its order: a
+  /// table record holds the observation's text, which reaching `reason` and
+  /// the blocks would read.
+  @Test func theTimelineIsReadFromItsCoveringIndexInOrder() async throws {
+    let journal = try Journal.inMemory()
+    let query = Journal.timelineObservationsSQL.replacingOccurrences(of: "?", with: "300")
+    let plan = try await journal.readOnlyRows("EXPLAIN QUERY PLAN \(query)").map { $0[3] }
+    #expect(plan == ["SCAN observations USING COVERING INDEX observations_timeline"])
+  }
+
   /// GRDB turns write-ahead logging on as it opens a journal file, and
   /// auto_vacuum only takes on a file with no table yet, so the order is
   /// checked on the file itself.
