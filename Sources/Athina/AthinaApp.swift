@@ -72,6 +72,7 @@ struct AthinaApp: App {
     Window("Set Up Athina", id: WindowID.setup) {
       SetupView()
         .environment(state)
+        .readsWindowRoom()
     }
     .windowResizability(.contentSize)
     .defaultLaunchBehavior(

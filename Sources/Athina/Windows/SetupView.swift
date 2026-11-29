@@ -9,19 +9,37 @@ import SwiftUI
 /// for each page; the menu's Allow Watching… and Permissions… open one page on
 /// its own, which closes once it is done with, as the consent and Permissions
 /// windows did. The window is titled by its page, as Settings is by its pane.
+///
+/// The window is as tall as its page, unless that would make it taller than
+/// its screen leaves room for (`WindowFit`): then the page scrolls and the
+/// footer, with the page's buttons, stays whole at the bottom of the screen.
 struct SetupView: View {
   @Environment(AppState.self) private var state
   @Environment(\.dismiss) private var dismiss
+  @State private var footerHeight: CGFloat = 0
 
   var body: some View {
     VStack(spacing: 0) {
-      page
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      Divider()
-      footer
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+      RoomFittedPage(reserved: footerHeight) {
+        page
+          .padding(20)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      VStack(spacing: 0) {
+        Divider()
+        footer
+          .padding(.horizontal, 20)
+          .padding(.vertical, 14)
+      }
+      .onGeometryChange(
+        for: CGFloat.self,
+        of: { proxy in
+          proxy.size.height
+        },
+        action: { height in
+          footerHeight = height
+        }
+      )
     }
     .frame(width: 600)
     .navigationTitle(state.setup.page.title)
