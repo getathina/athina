@@ -66,6 +66,10 @@ struct HistoryView: View {
       Group {
         if let selected {
           SuggestionDetail(suggestion: selected)
+        } else if state.suggestionHistory.isEmpty {
+          // The list's own empty state says why and what to do; a second
+          // headline here would compete with it.
+          Color.clear
         } else {
           ContentUnavailableView("No Suggestion Selected", systemImage: "text.alignleft")
         }
