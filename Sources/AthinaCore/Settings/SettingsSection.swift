@@ -13,11 +13,18 @@ public protocol SettingsSection: Codable {
   init()
   /// Clamps every value into a range the app can operate with.
   func validated() -> Self
+  /// `file`, a settings file this build or an older one wrote, with what an
+  /// older build saved brought up to this build's meaning before it is read.
+  static func migrated(_ file: JSONValue) -> JSONValue
 }
 
 extension SettingsSection {
-  /// Decodes `data`, a settings file this build or an older one wrote, and
-  /// validates it.
+  /// `file` unchanged, for a section that reads every older file as it was
+  /// written.
+  public static func migrated(_ file: JSONValue) -> JSONValue { file }
+
+  /// Decodes `data`, a settings file this build or an older one wrote, brings
+  /// it up to date (`migrated(_:)`), and validates it.
   ///
   /// The file is laid over the encoded defaults before the synthesized
   /// decoder reads it, so a key it lacks or holds null takes its default, in
@@ -31,7 +38,7 @@ extension SettingsSection {
       JSONValue.self,
       from: JSONEncoder().encode(defaults)
     )
-    let file = try JSONDecoder().decode(JSONValue.self, from: data)
+    let file = try Self.migrated(JSONDecoder().decode(JSONValue.self, from: data))
     let merged = SettingsMerge.laying(file, over: defaults, encoded: encodedDefaults)
     self = try JSONDecoder().decode(Self.self, from: JSONEncoder().encode(merged)).validated()
   }

@@ -190,6 +190,8 @@ import Testing
     s.journalSizeCapBytes = 200 * 1024 * 1024
     s.retentionInterval = 300
     s.excludedBundleIDs = ["com.example.Secret"]
+    // A list a later build brought up to its own defaults.
+    s.excludedDefaultsVersion = ExcludedApps.defaultsVersion + 1
     // A cleared shortcut still keeps its last combination.
     s.pauseShortcut = HotKey(keyCode: 1, modifiers: [.command, .shift])
     s.pauseShortcut = nil
@@ -316,7 +318,9 @@ import Testing
     let mentor = try mentorObject(full)
     let defaultMentor = try mentorObject(defaults)
     var cases: [(missing: String, older: [String: JSONValue], expected: [String: JSONValue])] = []
-    for key in full.keys {
+    // A list saved without a defaults version also gains the apps added to the defaults since,
+    // which ExcludedAppsTests checks.
+    for key in full.keys where key != "excludedDefaultsVersion" {
       var older = full
       older[key] = nil
       var expected = full
@@ -399,10 +403,109 @@ import Testing
 }
 
 @Suite struct ExcludedAppsTests {
-  @Test func defaultsIncludeKeychainAccessAndPasswordManagers() {
-    #expect(ExcludedApps.defaults.contains("com.apple.keychainaccess"))
-    #expect(ExcludedApps.defaults.contains("com.1password.1password"))
-    #expect(ExcludedApps.defaults.contains("com.bitwarden.desktop"))
+  /// The excluded apps every earlier build saved for a person who never changed them.
+  private static let earlierDefaults = [
+    "com.apple.keychainaccess",
+    "com.apple.Passwords",
+    "com.1password.1password",
+    "com.1password.1password-launcher",
+    "com.agilebits.onepassword7",
+    "com.agilebits.onepassword-osx",
+    "com.bitwarden.desktop",
+    "com.lastpass.LastPass",
+    "com.dashlane.DashlaneMacOS",
+    "com.dashlane.Dashlane",
+    "org.keepassxc.keepassxc",
+    "com.markmcguill.strongbox",
+    "in.sinew.Enpass-Desktop",
+    "com.nordpass.macos",
+    "com.protonmail.pass",
+    "com.roboform.mac",
+  ]
+
+  /// The apps excluded by default that no earlier build's defaults held.
+  private static var newDefaults: [String] {
+    ExcludedApps.defaults.filter { !earlierDefaults.contains($0) }
+  }
+
+  /// The settings read from a file holding `ids` as its excluded apps and nothing else, as an
+  /// earlier build wrote it.
+  private func settings(savedWith ids: [String]) throws -> SensingSettings {
+    try SensingSettings(json: JSONSerialization.data(withJSONObject: ["excludedBundleIDs": ids]))
+  }
+  /// Keychain Access, Passwords and each password manager are excluded under the bundle
+  /// identifier of every Mac app it ships, from its maker and from the App Store, and so is
+  /// Automic Vault, once each.
+  @Test func theDefaultsNameEveryMacAppOfEachPasswordManager() {
+    #expect(
+      ExcludedApps.defaults == [
+        "com.apple.keychainaccess",
+        "com.apple.Passwords",
+        "com.1password.1password",
+        "com.1password.1password-launcher",
+        "com.1password.safari",
+        "com.agilebits.onepassword7",
+        "com.agilebits.onepassword-osx",
+        "com.agilebits.onepassword4",
+        "com.bitwarden.desktop",
+        "com.lastpass.lastpassmacdesktop",
+        "com.lastpass.LastPass",
+        "com.lastpass.lastpassforsafari",
+        "com.dashlane.dashlanephonefinal",
+        "com.dashlane.Dashlane",
+        "org.keepassxc.keepassxc",
+        "com.markmcguill.strongbox",
+        "com.markmcguill.strongbox.pro",
+        "com.markmcguill.strongbox.mac",
+        "com.markmcguill.strongbox.graphene",
+        "in.sinew.Enpass-Desktop",
+        "com.nordsec.nordpass",
+        "com.nordpass.safari.app.password.manager",
+        "me.proton.pass.electron",
+        "me.proton.pass.catalyst",
+        "com.SiberSystems.RoboForm",
+        "com.sibersystems.RoboFormMac",
+        "com.automicvault",
+      ]
+    )
+    #expect(ExcludedApps.normalized(ExcludedApps.defaults) == ExcludedApps.defaults)
+  }
+
+  /// A list an earlier build saved, unchanged, keeps every entry in its order and gains each
+  /// app excluded by default since, after its own entries.
+  @Test func aListSavedByAnEarlierBuildGainsTheAppsExcludedSince() throws {
+    try #require(!Self.newDefaults.isEmpty)
+    let loaded = try settings(savedWith: Self.earlierDefaults).excludedBundleIDs
+    #expect(loaded == Self.earlierDefaults + Self.newDefaults)
+  }
+
+  /// A list the person edited keeps what they chose and gains only the apps excluded since.
+  ///
+  /// Their own apps, their order and their spelling stay, a default they removed stays removed,
+  /// and no app is added twice.
+  @Test func anEditedListKeepsThePersonsChoicesAndGainsOnlyTheAppsExcludedSince() throws {
+    let added = try #require(Self.newDefaults.first)
+    var edited = Self.earlierDefaults.filter { $0 != "com.apple.keychainaccess" }
+    edited.insert("com.apple.MobileSMS", at: 0)
+    edited.append(added.uppercased())
+
+    let loaded = try settings(savedWith: edited).excludedBundleIDs
+    #expect(Array(loaded.prefix(edited.count)) == edited)
+    #expect(!loaded.contains("com.apple.keychainaccess"))
+    #expect(Array(loaded.dropFirst(edited.count)) == Array(Self.newDefaults.dropFirst()))
+  }
+
+  /// Once a list has gained the apps excluded by default since it was saved, it is the person's
+  /// again: one of them they remove stays removed from one launch to the next.
+  @Test func anAppExcludedByDefaultSinceAndThenRemovedStaysRemoved() throws {
+    let added = try #require(Self.newDefaults.first)
+    var updated = try settings(savedWith: Self.earlierDefaults)
+    #expect(updated.excludedBundleIDs.contains(added))
+
+    updated.excludedBundleIDs.removeAll { $0 == added }
+    let reread = try SensingSettings(json: JSONEncoder().encode(updated))
+    #expect(!reread.excludedBundleIDs.contains(added))
+    #expect(reread == updated)
   }
 
   @Test func matchingIsCaseInsensitive() {
