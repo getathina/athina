@@ -5,8 +5,10 @@ description: >-
   file with a time derived from its content first, so an unchanged source looks
   unchanged to SwiftPM in a fresh checkout. Whether a build is up to date is
   still SwiftPM's own decision, from each source's time and size: a restored
-  cache only saves work, a changed source is always compiled again, and a miss
-  is a full build (docs/ci.md). Run it after
+  cache only saves work, a changed source is always compiled again, with every
+  target that imports its module since each lists what it imports in
+  Package.swift (make lint checks), and a miss is a full build (docs/ci.md).
+  Run it after
   select-xcode, which the key reads, and before anything builds.
 inputs:
   name:

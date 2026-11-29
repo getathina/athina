@@ -97,8 +97,10 @@ jobs:
   lint:
     # Google's Swift style (docs/code-style.md): swift-format from the Xcode
     # that .xcode-version pins checks every Swift file against the committed
-    # .swift-format and fails on any finding, then every relative link and
-    # anchor in the Markdown resolves (scripts/lint.sh). Then the drift check:
+    # .swift-format and fails on any finding, then every target lists each
+    # module it imports among its dependencies, which keeps incremental and
+    # cached builds whole, then every relative link and anchor in the Markdown
+    # resolves (scripts/lint.sh). Then the drift check:
     # the rules GitHub enforces on main against the committed ruleset. Never
     # skipped, so a docs-only pull request gets its links checked.
     runs-on: macos-26
@@ -106,8 +108,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/select-xcode
       - name: Lint
-        # The Swift style, then the Markdown links, checked after a style
-        # failure too so both are reported at once.
+        # The Swift style, the targets' imports, then the Markdown links,
+        # each checked after another's failure too so all are reported at once.
         timeout-minutes: 15
         run: make lint
       - name: The checks GitHub requires on main match .github/rulesets/main.json

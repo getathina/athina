@@ -204,8 +204,20 @@ checkout stamps every file with the time it was checked out, which would make
 every source look changed, so the action first sets each tracked file's time
 from its git blob id: the same content has the same time in every checkout,
 and different content a different one. SwiftPM still decides what is up to
-date, from each source's time and size, so a restored cache only saves work
-and never hides a change; a miss is a full build. The key names the job (which
+date, from each source's time and size, as in any incremental build, so a
+restored cache only saves work and never hides a change; a miss is a full
+build. That holds because every target lists each module it imports among its
+own dependencies in `Package.swift`: SwiftPM's native build system compiles a
+target again when one of its sources or one of its listed dependencies'
+modules changes, and never for a module the target reaches only through
+another, so a change to that module that leaves the target in between's
+interface as it was keeps the importing target's old objects. Incremental
+builds on a Mac miss it the same way, and the cache made CI's builds
+incremental, which is how it showed: `AthinaControlTests` imported
+`AthinaCore` through `AthinaControl` alone, and a new parameter on a public
+`AthinaCore` initializer left its object calling the old one, failing the
+link; a change to a type's layout could have linked and run wrong. `make
+lint` fails on such an import (see the import check below). The key names the job (which
 fixes the configurations and traits it builds), the Xcode and Swift versions,
 `Package.swift`, and the sources: a run of sources already cached restores
 that cache and saves none, and otherwise the newest cache of the same job,
@@ -370,6 +382,14 @@ relative link must name a file or folder in the checkout, and each `#anchor` a
 heading of the file it points into, as GitHub slugs it, or an `id` or `name`
 attribute there. A link with a scheme, such as `https:`, is not followed, so
 it needs no network and adds nothing that can flake. `make check` runs it too.
+
+The import check (`scripts/check-imports.swift`), also part of `make lint`,
+reads the package from `swift package dump-package` and every target's Swift
+files, and fails when a target imports a module of this package, or a package
+product, that is not among its own dependencies, whatever their conditions
+(see [A build cache](#continuous-integration)). SwiftPM's own
+`--explicit-target-dependency-import-check` accepts any module a target
+reaches through its dependencies, so it cannot catch this.
 
 ## UI snapshot baselines
 

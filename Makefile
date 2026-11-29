@@ -59,7 +59,7 @@ check: ## lint, test and snapshots: the one command to run before a push
 snapshots-approve: ## accept CI's new screenshots of HEAD, listing each before writing it
 	@scripts/snapshots.sh approve
 
-lint: ## the Swift style check and every Markdown link, offline, as CI runs them
+lint: ## the Swift style check, every target's imports and every Markdown link, offline, as CI runs them
 	@scripts/lint.sh
 
 format: ## fix the Swift style of every file in place
