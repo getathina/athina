@@ -78,6 +78,12 @@ public struct Bitmap: Equatable, Sendable {
   /// The width and height together, as a comparison checks them.
   public var size: PixelSize { PixelSize(width: width, height: height) }
 
+  /// Whether no pixel shows anything: every alpha byte is 0, as in a capture of a window the
+  /// window server had not yet drawn.
+  public var isBlank: Bool {
+    !stride(from: 3, to: pixels.count, by: 4).contains { pixels[$0] != 0 }
+  }
+
   /// The red, green, blue and alpha bytes of the pixel `x` from the left and `y`
   /// from the top.
   public subscript(x: Int, y: Int) -> (UInt8, UInt8, UInt8, UInt8) {

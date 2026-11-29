@@ -69,6 +69,20 @@ import Testing
   }
 }
 
+@Suite struct BitmapTests {
+  @Test func aPictureWithNoVisiblePixelIsBlank() {
+    #expect(Bitmap(width: 4, height: 3, fill: (0, 0, 0, 0)).isBlank)
+    #expect(Bitmap(width: 0, height: 0, pixels: []).isBlank)
+  }
+
+  @Test func onePixelThatShowsAnythingMakesItNotBlank() {
+    var picture = Bitmap(width: 4, height: 3, fill: (0, 0, 0, 0))
+    picture[3, 2] = (0, 0, 0, 1)
+    #expect(!picture.isBlank)
+    #expect(!Bitmap(width: 2, height: 2, fill: (0, 0, 0, 255)).isBlank)
+  }
+}
+
 @Suite struct SnapshotComparisonTests {
   private let root: URL
 

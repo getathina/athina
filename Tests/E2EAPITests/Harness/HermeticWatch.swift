@@ -1,6 +1,7 @@
 #if E2EAPI
   import AppKit
   import ApplicationServices
+  import AthinaE2E
   import CoreGraphics
   import Foundation
   import Synchronization
@@ -12,7 +13,8 @@
   /// reading the bar allows, about once every two seconds. Both counts must stay at 0. Each look is logged, to
   /// `hermetic-windows.log` and `hermetic-bar.log`, with the windows seen, if any, and every
   /// app's items seen in the bar beside Athina's, since a reader macOS does not trust for
-  /// Accessibility reads a bar with nothing in it.
+  /// Accessibility reads a bar with nothing in it. A look that could not be made is logged and
+  /// counted as failed rather than as 0.
   ///
   /// Each watcher runs on a thread of its own: a look blocks, for seconds when an app is slow to
   /// answer about its items, which the tasks the scenarios share must never wait on.
@@ -87,34 +89,41 @@
 
     /// The app's items in the menu bar, and every other app's, read through accessibility.
     private func lookAtBar() {
-      let ours = extras(of: pid)
-      var others = 0
-      for app in NSWorkspace.shared.runningApplications where app.processIdentifier != pid {
-        others += extras(of: app.processIdentifier)
-      }
+      let look = BarLook(
+        ours: extras(of: pid),
+        others: NSWorkspace.shared.runningApplications
+          .filter { $0.processIdentifier != pid }
+          .map { extras(of: $0.processIdentifier) }
+      )
       bar.withLock {
         $0.looks += 1
-        if ours > 0 { $0.found += 1 }
-        if ours + others > 0 { $0.sawAnyItem += 1 }
+        if look.failed {
+          $0.failed += 1
+        } else {
+          if look.ours > 0 { $0.found += 1 }
+          if look.all > 0 { $0.sawAnyItem += 1 }
+        }
       }
-      barLog.append("\(LogFile.stamp()) \(ours) \(ours + others)")
+      barLog.append("\(LogFile.stamp()) \(look.logged)")
     }
 
-    private func extras(of pid: pid_t) -> Int {
+    private func extras(of pid: pid_t) -> BarLook.Read {
       let app = AXUIElementCreateApplication(pid)
       // A hung app must not hold the watcher; the bar is read often.
       AXUIElementSetMessagingTimeout(app, 0.3)
       var bar: CFTypeRef?
-      guard AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar) == .success,
-        let bar, CFGetTypeID(bar) == AXUIElementGetTypeID()
-      else { return 0 }
+      let read = AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar)
+      guard read != .apiDisabled else { return .refused }
+      guard read == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else {
+        return .items(0)
+      }
       var count: CFIndex = 0
-      AXUIElementGetAttributeValueCount(
+      let counted = AXUIElementGetAttributeValueCount(
         bar as! AXUIElement,
         kAXChildrenAttribute as CFString,
         &count
       )
-      return count
+      return counted == .apiDisabled ? .refused : .items(count)
     }
   }
 #endif
