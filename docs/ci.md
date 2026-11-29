@@ -609,6 +609,21 @@ keeps its picture as plain evidence (`run.picture(<window>, <name>)`). An API-ti
 numbers in UTC and US English with scroll bars always shown, as `--snapshot`
 does, so a checkpoint reads the same on every machine that draws it alike.
 
+A switch of the app's appearance can leave a window drawn one of two ways
+until the next switch, and a capture settles on either: with a sheet or an
+alert up, the dimmed title and toolbar icons of the window behind it now and
+then keep the vibrant blending of an active window's title bar rather than the
+plain drawing an inactive app's window has, as a hermetic run's always does,
+and they do every time the app is switched away and back before AppKit has
+drawn the appearance in between. So when `snapshot` switches a window to
+another appearance, as it does for every dark picture on the runner, it takes
+the picture again after switching to the other appearance and back, each
+switch settled, which clears that drawing, until two takes in a row are the
+same picture by the gate's rule below, and keeps the first of the two. A
+window already drawn in the appearance asked for, as every light picture on
+the runner is, switches nothing and is taken once, as is one that moves on its
+own.
+
 **The gate.** `test-e2e` (`scripts/snapshots.sh checkpoints`) runs every
 API-tier scenario four at a time, twice, and fails when a scenario fails, when
 the two runs took different pictures (reported in its
