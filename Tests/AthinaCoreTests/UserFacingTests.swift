@@ -73,6 +73,31 @@ import Testing
     #expect(UserFacing.sentence(for: Self.errors[5], provider: .openAI).contains("busy"))
   }
 
+  /// A model the key cannot reach sends the person to Models settings only
+  /// where they can choose one: triage is always Jev, so TypeSafe's says to
+  /// check the key instead.
+  @Test func aMissingModelSaysWhatThePersonCanChange() {
+    let notFound = ClaudeClientError.api(
+      status: 404,
+      type: "not_found_error",
+      message: "model: jev-1.14.0"
+    )
+    #expect(
+      UserFacing.sentence(for: notFound, provider: .typeSafe)
+        == """
+        TypeSafe does not offer Jev 1.14 to this API key. Check the key in your TypeSafe \
+        account.
+        """
+    )
+    #expect(
+      UserFacing.sentence(for: notFound, provider: .anthropic)
+        == """
+        Anthropic does not offer the chosen model to this API key. Choose another in Models \
+        settings.
+        """
+    )
+  }
+
   /// A refused or oversized request says what to try next, not only that it
   /// failed.
   @Test(arguments: [

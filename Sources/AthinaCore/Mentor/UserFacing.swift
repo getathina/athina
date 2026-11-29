@@ -20,7 +20,7 @@ public enum UserFacing {
     let name = provider.name
     switch error {
     case .api(let status, let type, let message):
-      return apiSentence(status: status, type: type, message: message, provider: name)
+      return apiSentence(status: status, type: type, message: message, provider: provider)
     case .transport:
       return "Athina could not reach \(name). Check the internet connection and try again."
     case .badResponse:
@@ -205,8 +205,9 @@ public enum UserFacing {
     status: Int,
     type: String,
     message: String,
-    provider name: String
+    provider: ModelProvider
   ) -> String {
+    let name = provider.name
     switch (status, type) {
     case (401, _), (_, "authentication_error"):
       return
@@ -217,6 +218,12 @@ public enum UserFacing {
     case (403, _), (_, "permission_error"):
       return
         "This API key is not allowed to do that. Check its permissions in your \(name) account."
+    case (404, _) where provider == .typeSafe, (_, "not_found_error") where provider == .typeSafe:
+      return
+        """
+        TypeSafe does not offer \(ModelCatalog.jev.displayName) to this API key. Check the key in \
+        your TypeSafe account.
+        """
     case (404, _), (_, "not_found_error"):
       return
         """

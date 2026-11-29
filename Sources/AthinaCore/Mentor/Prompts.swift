@@ -166,7 +166,8 @@ public enum MentorPrompts {
   public static func triageContextQuestion(_ contexts: [MentorshipContext]) -> JevQuestion {
     var criteria: [String: String] = [:]
     for context in contexts {
-      criteria[context.name] = context.detail.isEmpty ? context.name : context.detail
+      let description = context.detail.isEmpty ? context.name : context.detail
+      criteria[context.name] = description.withPlainDashes
     }
     criteria[triageNoContextKey(contexts)] =
       "The snapshot belongs to none of the kinds of work above."

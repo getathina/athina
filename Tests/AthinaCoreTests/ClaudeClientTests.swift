@@ -159,12 +159,15 @@ import Testing
     settings.contexts = [
       MentorshipContext(
         name: "writing Swift",
-        detail: "Building Athina itself.\nSwift, SwiftUI,\n\nand the tests."
+        detail: "Building Athina itself.\nSwift, SwiftUI,\n\nand the tests \u{2014} all of them."
       ),
       MentorshipContext(name: "reading API documentation"),
     ]
     let contexts = settings.validated().contexts
-    #expect(contexts.first?.detail == "Building Athina itself. Swift, SwiftUI, and the tests.")
+    #expect(
+      contexts.first?.detail
+        == "Building Athina itself. Swift, SwiftUI, and the tests \u{2014} all of them."
+    )
 
     guard
       case .choice(let instructions, let criteria) = MentorPrompts.triageContextQuestion(contexts)
@@ -174,7 +177,7 @@ import Testing
     }
     #expect(
       criteria == [
-        "writing Swift": "Building Athina itself. Swift, SwiftUI, and the tests.",
+        "writing Swift": "Building Athina itself. Swift, SwiftUI, and the tests - all of them.",
         "reading API documentation": "reading API documentation",
         "none of these": "The snapshot belongs to none of the kinds of work above.",
       ]
@@ -182,7 +185,7 @@ import Testing
     #expect(instructions.contains("Judge the work, not the app"))
     for question in MentorPrompts.triageQuestions(contexts: contexts).values {
       let data = (try? JevClient.encoder.encode(question)) ?? Data()
-      #expect(!String(decoding: data, as: UTF8.self).contains("\\u2014"))
+      #expect(!String(decoding: data, as: UTF8.self).contains("\u{2014}"))
     }
   }
 
