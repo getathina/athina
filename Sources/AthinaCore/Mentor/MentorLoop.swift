@@ -800,29 +800,16 @@ public actor MentorLoop {
         }
         if let payload = verdict.suggestion {
           let title = payload.title.withPlainDashes
-          if payload.isBlank {
-            // Structured output guarantees the fields exist, not
-            // that they say anything; a toast with no words is noise.
-            record.outcome = .error
-            record.detail =
-              """
-              the mentor reply had a \(payload.category.rawValue) suggestion with an empty \
-              title or body
-              """
-          } else if payload.confidence < settings.minimumConfidence {
-            record.outcome = .belowConfidence
-            record.detail = "\(title) (confidence \(Int((payload.confidence * 100).rounded()))%)"
-          } else if let reason = settings.suppression(
-            for: payload.category,
+          switch scheduler.deliveryGate(
+            for: payload,
             bundleID: observation.focus.bundleID,
+            strongestGoal: strongestGoal,
             now: now
           ) {
-            record.outcome = .suppressed
-            record.detail = "\(title) (\(reason.label))"
-          } else if payload.category.judgesAgainstGoal, strongestGoal == nil {
-            record.outcome = .suppressed
-            record.detail = "\(title) (no goal to judge against)"
-          } else {
+          case .drop(let hold):
+            record.outcome = hold.outcome
+            record.detail = hold.detail(title: title)
+          case .deliver:
             record.outcome = .suggested
             record.detail = title
             let region = MentorLoop.region(

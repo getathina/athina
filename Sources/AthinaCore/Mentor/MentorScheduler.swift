@@ -8,10 +8,12 @@ import Foundation
 /// decides whether the understanding needs a refresh call of its own. The
 /// declared mentorship contexts are enforced in these three functions and
 /// nowhere else: an enforced but empty list holds triage, and an
-/// out-of-context placement holds the mentor tier and the refresh. Two smaller
-/// ones follow the calls: `publishGate` decides whether a finished suggestion
-/// may be shown now, and `followUpGate` whether a question the user asked may
-/// be sent. `callGate` is the last word before anything reaches the network.
+/// out-of-context placement holds the mentor tier and the refresh. Three smaller
+/// ones follow the calls: `deliveryGate` decides whether the suggestion a mentor
+/// reply carries is worth showing at all, `publishGate` whether a finished
+/// suggestion may be shown now, and `followUpGate` whether a question the user
+/// asked may be sent. `callGate` is the last word before anything reaches the
+/// network.
 ///
 /// Consent (`Consent`) outranks everything: until the person allows Athina to
 /// watch and send, every gate holds, whatever the mode, the key, or the
@@ -181,6 +183,48 @@ public struct MentorScheduler: Equatable, Sendable {
     case hold(MentorHold)
   }
 
+  /// Why the suggestion a mentor reply carries is dropped rather than
+  /// delivered.
+  public enum DeliveryHold: Equatable, Sendable {
+    /// Its title or body has no words: structured output guarantees the fields
+    /// exist, not that they say anything, and a toast with no words is noise.
+    case blank(SuggestionCategory)
+    /// The model's confidence is under `MentorSettings.minimumConfidence`.
+    case belowConfidence(Double)
+    /// Not Now or Never for This keeps its category quiet for the app.
+    case suppressed(SuppressionRules.Reason)
+    /// Its category judges the approach against a goal, and no goal stands to
+    /// judge it against.
+    case noGoalToJudgeAgainst
+
+    /// The outcome the mentor call is journaled with.
+    public var outcome: ModelCallOutcome {
+      switch self {
+      case .blank: .error
+      case .belowConfidence: .belowConfidence
+      case .suppressed, .noGoalToJudgeAgainst: .suppressed
+      }
+    }
+
+    /// The call log's detail for a dropped suggestion titled `title`.
+    public func detail(title: String) -> String {
+      switch self {
+      case .blank(let category):
+        "the mentor reply had a \(category.rawValue) suggestion with an empty title or body"
+      case .belowConfidence(let confidence):
+        "\(title) (confidence \(Int((confidence * 100).rounded()))%)"
+      case .suppressed(let reason): "\(title) (\(reason.label))"
+      case .noGoalToJudgeAgainst: "\(title) (no goal to judge against)"
+      }
+    }
+  }
+
+  /// The delivery gate's answer: deliver the suggestion, or drop it and why.
+  public enum DeliveryGate: Equatable, Sendable {
+    case deliver
+    case drop(DeliveryHold)
+  }
+
   /// Whether a suggestion the mentor tier has just made may be shown.
   public enum PublishGate: Equatable, Sendable {
     case show
@@ -338,6 +382,34 @@ public struct MentorScheduler: Equatable, Sendable {
   /// counts from.
   public mutating func noteMentorStarted(now: Date) {
     lastMentorAt = now
+  }
+
+  // MARK: Delivery gate
+
+  /// Whether the suggestion a mentor reply carries is worth delivering: it has
+  /// words, it is confident enough, its category is not kept quiet for the
+  /// app, and a goal category has a goal to judge against.
+  ///
+  /// A suggestion that fails several checks is dropped for the first, in that
+  /// order. `strongestGoal` is the goal the mentor call was shown, and `now` is
+  /// when its request was built, which a snooze is measured against.
+  public func deliveryGate(
+    for payload: MentorVerdict.Payload,
+    bundleID: String?,
+    strongestGoal: String?,
+    now: Date
+  ) -> DeliveryGate {
+    if payload.isBlank { return .drop(.blank(payload.category)) }
+    if payload.confidence < settings.minimumConfidence {
+      return .drop(.belowConfidence(payload.confidence))
+    }
+    if let reason = settings.suppression(for: payload.category, bundleID: bundleID, now: now) {
+      return .drop(.suppressed(reason))
+    }
+    if payload.category.judgesAgainstGoal, strongestGoal == nil {
+      return .drop(.noGoalToJudgeAgainst)
+    }
+    return .deliver
   }
 
   // MARK: Publish gate

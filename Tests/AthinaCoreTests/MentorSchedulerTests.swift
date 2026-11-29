@@ -444,6 +444,130 @@ enum Fixtures {
     )
   }
 
+  // MARK: Delivery gate
+
+  private func payload(
+    title: String = "Use --filter",
+    body: String = "Run one suite.",
+    category: SuggestionCategory = .shortcut,
+    confidence: Double = 0.9
+  ) -> MentorVerdict.Payload {
+    MentorVerdict.Payload(
+      title: title,
+      body: body,
+      explanation: "swift test --filter Name",
+      category: category,
+      confidence: confidence
+    )
+  }
+
+  /// The delivery gate's answer for `payload` about Xcode, under `settings`,
+  /// with `strongestGoal` standing.
+  private func deliveryGate(
+    _ payload: MentorVerdict.Payload,
+    settings: MentorSettings? = nil,
+    strongestGoal: String? = nil
+  ) -> MentorScheduler.DeliveryGate {
+    MentorScheduler(settings: settings ?? self.settings).deliveryGate(
+      for: payload,
+      bundleID: "com.apple.dt.Xcode",
+      strongestGoal: strongestGoal,
+      now: t0
+    )
+  }
+
+  @Test func aSuggestionWithWordsConfidenceAndNothingKeepingItQuietIsDelivered() {
+    #expect(deliveryGate(payload()) == .deliver)
+    #expect(deliveryGate(payload(category: .lessEfficient), strongestGoal: "ship it") == .deliver)
+  }
+
+  @Test func aSuggestionWithAnEmptyTitleOrBodyIsDroppedAsAnError() {
+    #expect(deliveryGate(payload(title: " ", category: .risk)) == .drop(.blank(.risk)))
+    #expect(deliveryGate(payload(body: "\n", category: .risk)) == .drop(.blank(.risk)))
+    let hold = MentorScheduler.DeliveryHold.blank(.risk)
+    #expect(hold.outcome == .error)
+    #expect(
+      hold.detail(title: " ")
+        == "the mentor reply had a risk suggestion with an empty title or body"
+    )
+  }
+
+  @Test func aSuggestionBelowTheConfidenceThresholdIsDropped() {
+    var strict = settings
+    strict.minimumConfidence = 0.7
+    #expect(
+      deliveryGate(payload(confidence: 0.5), settings: strict) == .drop(.belowConfidence(0.5))
+    )
+    #expect(deliveryGate(payload(confidence: 0.7), settings: strict) == .deliver)
+    let hold = MentorScheduler.DeliveryHold.belowConfidence(0.5)
+    #expect(hold.outcome == .belowConfidence)
+    #expect(hold.detail(title: "Use --filter") == "Use --filter (confidence 50%)")
+  }
+
+  @Test func aCategoryKeptQuietForTheAppIsDroppedAsSuppressed() {
+    let never = NeverRule(
+      bundleID: "com.apple.dt.Xcode",
+      appName: "Xcode",
+      category: .tool,
+      createdAt: t0
+    )
+    var quiet = settings
+    quiet.neverRules = [never]
+    quiet.snoozes = [
+      Snooze(bundleID: "com.apple.dt.Xcode", appName: "Xcode", category: .workflow, until: t0 + 60)
+    ]
+    #expect(
+      deliveryGate(payload(category: .tool), settings: quiet) == .drop(.suppressed(.never(never)))
+    )
+    #expect(
+      deliveryGate(payload(category: .workflow), settings: quiet)
+        == .drop(.suppressed(.snoozed(until: t0 + 60)))
+    )
+    #expect(deliveryGate(payload(category: .shortcut), settings: quiet) == .deliver)
+    let hold = MentorScheduler.DeliveryHold.suppressed(.never(never))
+    #expect(hold.outcome == .suppressed)
+    #expect(hold.detail(title: "Use --filter") == "Use --filter (never for this app)")
+  }
+
+  @Test func aGoalKindWithNoGoalToJudgeAgainstIsDroppedAsSuppressed() {
+    #expect(deliveryGate(payload(category: .wontAchieveGoal)) == .drop(.noGoalToJudgeAgainst))
+    #expect(
+      deliveryGate(payload(category: .wontAchieveGoal), strongestGoal: "ship it") == .deliver
+    )
+    let hold = MentorScheduler.DeliveryHold.noGoalToJudgeAgainst
+    #expect(hold.outcome == .suppressed)
+    #expect(hold.detail(title: "Use --filter") == "Use --filter (no goal to judge against)")
+  }
+
+  /// A reply that fails several checks is journaled with the first it fails:
+  /// words, then confidence, then the rules, then the goal.
+  @Test func aSuggestionIsDroppedForTheFirstCheckItFails() {
+    let never = NeverRule(
+      bundleID: "com.apple.dt.Xcode",
+      appName: "Xcode",
+      category: .wontAchieveGoal,
+      createdAt: t0
+    )
+    var strict = settings
+    strict.minimumConfidence = 0.7
+    strict.neverRules = [never]
+    #expect(
+      deliveryGate(
+        payload(title: "", category: .wontAchieveGoal, confidence: 0.1),
+        settings: strict
+      )
+        == .drop(.blank(.wontAchieveGoal))
+    )
+    #expect(
+      deliveryGate(payload(category: .wontAchieveGoal, confidence: 0.1), settings: strict)
+        == .drop(.belowConfidence(0.1))
+    )
+    #expect(
+      deliveryGate(payload(category: .wontAchieveGoal), settings: strict)
+        == .drop(.suppressed(.never(never)))
+    )
+  }
+
   @Test func spendCapStopsTriageUntilTheHourRollsOver() {
     let scheduler = MentorScheduler(settings: settings)
     let observation = Fixtures.observation(at: t0)
