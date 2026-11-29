@@ -96,7 +96,7 @@ struct VoiceSection: View {
       footer: {
         Text(
           """
-          Hold the shortcut and say \"tell me more,\" \"not now,\" or \"never for this\" to \
+          Hold the shortcut and say “tell me more,” “not now,” or “never for this” to \
           answer a suggestion, or ask a question about it and the answer appears in the \
           suggestion. Audio and transcripts stay on this Mac. Only your question, the \
           suggestion, and the text of the screen it was made from are sent, to \

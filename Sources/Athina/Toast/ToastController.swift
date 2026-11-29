@@ -1001,7 +1001,7 @@ struct ListeningRow: View {
           .font(.callout.weight(.medium))
         Text(
           partial.isEmpty
-            ? "Say \"tell me more,\" \"not now,\" or \"never for this,\" or ask a question."
+            ? "Say “tell me more,” “not now,” or “never for this,” or ask a question."
             : partial
         )
         .font(.callout)

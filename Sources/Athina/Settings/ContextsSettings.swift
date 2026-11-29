@@ -194,7 +194,7 @@ struct ContextEditor: View {
   }
 
   private var duplicateWarning: String {
-    "Another context is already called \"\(trimmedName)\". Choose a different name."
+    "Another context is already called “\(trimmedName)”. Choose a different name."
   }
 
   private var nameAtLimit: Bool { trimmedName.count >= MentorshipContext.maxNameLength }

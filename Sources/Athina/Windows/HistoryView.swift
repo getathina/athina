@@ -348,7 +348,7 @@ struct SuggestionDetail: View {
           if let region = suggestion.region {
             detailRow(
               "Callout",
-              "\(suggestion.calloutShown ? "Shown" : "Not shown"), outlining \"\(region.note)\""
+              "\(suggestion.calloutShown ? "Shown" : "Not shown"), outlining “\(region.note)”"
             )
           } else {
             detailRow("Callout", "None: the suggestion did not point at one spot")
