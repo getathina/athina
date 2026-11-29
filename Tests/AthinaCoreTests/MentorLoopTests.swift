@@ -588,7 +588,7 @@ struct MentorLoopTests {
         )
       ),
       .error,
-      "could not parse the triage reply"
+      "could not parse the triage reply (not valid JSON)"
     ),
     (
       .success(
@@ -601,7 +601,7 @@ struct MentorLoopTests {
         )
       ),
       .truncated,
-      "could not parse the triage reply"
+      "could not parse the triage reply (not valid JSON)"
     ),
   ])
   func errorsRefusalsAndGarbageAreRecordedNotShown(
@@ -619,6 +619,49 @@ struct MentorLoopTests {
     let calls = try await h.journal.recentModelCalls(limit: 10)
     #expect(calls.count == 1)
     #expect(calls.first?.outcome == outcome)
+  }
+
+  /// A mentor reply that does not match its schema is journaled with the
+  /// field the decoder stopped at, named by its path in the reply's JSON,
+  /// and never with what the reply said there.
+  @Test(arguments: [
+    (
+      #"""
+      {"reason": "Saw it", "suggestion": {"title": "Use --filter", "body": "b", \#
+      "explanation": "e", "category": "shortcut", "confidence": "high"}}
+      """#,
+      "suggestion.confidence: expected Double"
+    ),
+    (
+      #"""
+      {"reason": "Saw it", "suggestion": {"body": "b", "explanation": "e", \#
+      "category": "shortcut", "confidence": 0.9}}
+      """#,
+      "suggestion.title: missing"
+    ),
+    (
+      #"""
+      {"reason": "Saw it", "suggestion": {"title": "Use --filter", "body": "b", \#
+      "explanation": "e", "category": "hotkey", "confidence": 0.9}}
+      """#,
+      "suggestion.category: invalid value"
+    ),
+    (#"{"reason": null, "suggestion": null}"#, "reason: null, expected String"),
+  ])
+  func aMentorReplyThatDoesNotMatchItsSchemaNamesTheFieldItFailedAt(
+    reply: String,
+    reason: String
+  ) async throws {
+    let h = try await Harness()
+    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueue(json: reply)
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 2)
+    let detail = "could not parse the mentor reply (\(reason))"
+    let status = await h.currentStatus()
+    #expect(status.lastMentor?.outcome == .error)
+    #expect(status.lastMentor?.detail == detail)
+    #expect(try await h.journal.recentModelCalls(limit: 1).first?.detail == detail)
+    #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
   }
 
   @Test func feedbackIsJournaledAndPublished() async throws {

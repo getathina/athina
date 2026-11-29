@@ -676,25 +676,17 @@ public actor MentorLoop {
     )
     var record = call.record
     var triaged: (TriageVerdict, ContextPlacement)?
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-    case .success(let response):
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
-      } else if var decoded = MentorLoop.decode(TriageVerdict.self, from: response) {
-        decoded.reason = decoded.reason.withPlainDashes
-        let placement = settings.contextPlacement(triage: decoded)
-        triaged = (decoded, placement)
-        record.outcome =
-          placement.isOutside ? .outOfContext : (decoded.worthALook ? .candidate : .quiet)
-        record.detail = decoded.reason
-      } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the triage reply"
-      }
+    switch TierReply<TriageVerdict>.read(call.result, reply: "triage") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+    case .verdict(var decoded, _):
+      decoded.reason = decoded.reason.withPlainDashes
+      let placement = settings.contextPlacement(triage: decoded)
+      triaged = (decoded, placement)
+      record.outcome =
+        placement.isOutside ? .outOfContext : (decoded.worthALook ? .candidate : .quiet)
+      record.detail = decoded.reason
     }
     let stored = await store(record, while: begun.isKept)
     guard begun.isKept() else { return nil }
@@ -775,79 +767,71 @@ public actor MentorLoop {
     let shownAt = clock.date
     var record = call.record
     var toShow: Suggestion?
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-    case .success(let response):
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
-      } else if let verdict = MentorLoop.decode(MentorVerdict.self, from: response) {
-        record.detail = verdict.reason.withPlainDashes
-        // Every mentor call rewrites the record, so the refresh rides
-        // along and the periodic call only fires in the gaps.
-        if let updated = verdict.updatedUnderstanding, resets == resetsAtRequest {
-          await adopt(
-            updated,
-            at: shownAt,
-            coveredThrough: window.readThrough,
-            model: response.model,
-            source: .mentorCall,
-            cost: 0,
-            begun: begun
+    switch TierReply<MentorVerdict>.read(call.result, reply: "mentor") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+    case .verdict(let verdict, let model):
+      record.detail = verdict.reason.withPlainDashes
+      // Every mentor call rewrites the record, so the refresh rides
+      // along and the periodic call only fires in the gaps.
+      if let updated = verdict.updatedUnderstanding, resets == resetsAtRequest {
+        await adopt(
+          updated,
+          at: shownAt,
+          coveredThrough: window.readThrough,
+          model: model,
+          source: .mentorCall,
+          cost: 0,
+          begun: begun
+        )
+      }
+      if let payload = verdict.suggestion {
+        let title = payload.title.withPlainDashes
+        switch scheduler.deliveryGate(
+          for: payload,
+          bundleID: observation.focus.bundleID,
+          strongestGoal: strongestGoal,
+          now: now
+        ) {
+        case .drop(let hold):
+          record.outcome = hold.outcome
+          record.detail = hold.detail(title: title)
+        case .deliver:
+          record.outcome = .suggested
+          record.detail = title
+          let region = MentorLoop.region(
+            from: payload.region,
+            frame: observation.frame,
+            sawImage: jpeg != nil
           )
-        }
-        if let payload = verdict.suggestion {
-          let title = payload.title.withPlainDashes
-          switch scheduler.deliveryGate(
-            for: payload,
-            bundleID: observation.focus.bundleID,
-            strongestGoal: strongestGoal,
-            now: now
-          ) {
-          case .drop(let hold):
-            record.outcome = hold.outcome
-            record.detail = hold.detail(title: title)
-          case .deliver:
-            record.outcome = .suggested
-            record.detail = title
-            let region = MentorLoop.region(
-              from: payload.region,
-              frame: observation.frame,
-              sawImage: jpeg != nil
-            )
-            if payload.region != nil, region == nil {
-              MentorLoop.log.notice(
-                """
-                region dropped: \
-                \(jpeg == nil ? "no image was sent" : "outside the frame", privacy: .public)
-                """
-              )
-            }
-            toShow = Suggestion(
-              timestamp: shownAt,
-              bundleID: observation.focus.bundleID,
-              appName: observation.focus.appName,
-              windowTitle: observation.focus.windowTitle,
-              category: payload.category,
-              title: title,
-              body: payload.body.withPlainDashes,
-              explanation: payload.explanation.withPlainDashes,
-              confidence: payload.confidence,
-              judgedGoal: judgedGoal(for: payload, strongestGoal: strongestGoal),
-              observationID: observation.id == 0 ? nil : observation.id,
-              model: response.model,
-              promptVersion: MentorPrompts.version,
-              region: region
+          if payload.region != nil, region == nil {
+            MentorLoop.log.notice(
+              """
+              region dropped: \
+              \(jpeg == nil ? "no image was sent" : "outside the frame", privacy: .public)
+              """
             )
           }
-        } else {
-          record.outcome = .nothingToSay
+          toShow = Suggestion(
+            timestamp: shownAt,
+            bundleID: observation.focus.bundleID,
+            appName: observation.focus.appName,
+            windowTitle: observation.focus.windowTitle,
+            category: payload.category,
+            title: title,
+            body: payload.body.withPlainDashes,
+            explanation: payload.explanation.withPlainDashes,
+            confidence: payload.confidence,
+            judgedGoal: judgedGoal(for: payload, strongestGoal: strongestGoal),
+            observationID: observation.id == 0 ? nil : observation.id,
+            model: model,
+            promptVersion: MentorPrompts.version,
+            region: region
+          )
         }
       } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the mentor reply"
+        record.outcome = .nothingToSay
       }
     }
     let callRow = await store(record, while: begun.isKept)
@@ -1017,32 +1001,23 @@ public actor MentorLoop {
       begun: begun
     )
     var record = call.record
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-      followUp.error = error.description
-    case .success(let response):
-      followUp.model = response.model
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
+    if case .success(let response) = call.result { followUp.model = response.model }
+    switch TierReply<FollowUpReply>.read(call.result, reply: "follow-up") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+      // The person reads this one, so it stays the summary alone.
+      followUp.error = none.summary
+    case .verdict(let reply, _):
+      let answer = reply.answer.withPlainDashes.trimmingCharacters(in: .whitespacesAndNewlines)
+      if answer.isEmpty {
+        record.outcome = .error
+        record.detail = "the follow-up reply had an empty answer"
         followUp.error = record.detail
-      } else if let reply = MentorLoop.decode(FollowUpReply.self, from: response) {
-        let answer = reply.answer.withPlainDashes.trimmingCharacters(in: .whitespacesAndNewlines)
-        if answer.isEmpty {
-          record.outcome = .error
-          record.detail = "the follow-up reply had an empty answer"
-          followUp.error = record.detail
-        } else {
-          record.outcome = .answered
-          record.detail = String(answer.prefix(160))
-          followUp.answer = answer
-        }
       } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the follow-up reply"
-        followUp.error = record.detail
+        record.outcome = .answered
+        record.detail = String(answer.prefix(160))
+        followUp.answer = answer
       }
     }
     await store(record, while: begun.isKept)
@@ -1338,36 +1313,28 @@ public actor MentorLoop {
       begun: begun
     )
     var record = call.record
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-    case .success(let response):
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
-      } else if let verdict = MentorLoop.decode(UnderstandingVerdict.self, from: response) {
-        if resets != resetsAtRequest {
-          record.outcome = .error
-          record.detail = "the understanding was reset during the call"
-        } else if await adopt(
-          verdict.understanding,
-          at: clock.date,
-          coveredThrough: window.readThrough,
-          model: response.model,
-          source: .periodic,
-          cost: record.cost,
-          begun: begun
-        ) {
-          record.outcome = .refreshed
-          record.detail = verdict.reason.withPlainDashes
-        } else {
-          record.outcome = .error
-          record.detail = "the refresh reply carried no understanding"
-        }
+    switch TierReply<UnderstandingVerdict>.read(call.result, reply: "refresh") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+    case .verdict(let verdict, let model):
+      if resets != resetsAtRequest {
+        record.outcome = .error
+        record.detail = "the understanding was reset during the call"
+      } else if await adopt(
+        verdict.understanding,
+        at: clock.date,
+        coveredThrough: window.readThrough,
+        model: model,
+        source: .periodic,
+        cost: record.cost,
+        begun: begun
+      ) {
+        record.outcome = .refreshed
+        record.detail = verdict.reason.withPlainDashes
       } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the refresh reply"
+        record.outcome = .error
+        record.detail = "the refresh reply carried no understanding"
       }
     }
     let stored = await store(record, while: begun.isKept)
@@ -1554,10 +1521,9 @@ public actor MentorLoop {
     return true
   }
 
+  /// The verdict `response` decodes to, or nil when it does not.
   static func decode<T: Decodable>(_ type: T.Type, from response: MessagesResponse) -> T? {
-    let text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty else { return nil }
-    return try? JSONDecoder().decode(T.self, from: Data(text.utf8))
+    try? TierReply<T>.decode(response)
   }
 
   // MARK: Status
