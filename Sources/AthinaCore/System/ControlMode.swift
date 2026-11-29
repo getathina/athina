@@ -170,16 +170,21 @@ public struct ControlChannel: Equatable, Sendable {
   public var isHermetic: Bool
   /// Whether a hermetic run parks its windows: not under `--show-windows`.
   public var parksWindows: Bool
+  /// A stand-in for a new stored property, for the cache reproduction.
+  public var reproFlag: Bool
 
   /// Creates a channel in `directory` that answers only requests carrying
   /// `secret`, for a hermetic run when `isHermetic`, parking its windows when
   /// `parksWindows`.
-  public init(directory: URL, secret: String, isHermetic: Bool = false, parksWindows: Bool = false)
-  {
+  public init(
+    directory: URL, secret: String, isHermetic: Bool = false, parksWindows: Bool = false,
+    reproFlag: Bool = false
+  ) {
     self.directory = directory
     self.secret = secret
     self.isHermetic = isHermetic
     self.parksWindows = parksWindows
+    self.reproFlag = reproFlag
   }
 
   /// The path of the socket the app listens on, `control.sock` inside the
