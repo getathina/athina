@@ -89,9 +89,9 @@ public enum UserFacing {
     if let sentence = holdSentence(forLabel: raw) { return sentence }
     if let error = clientError(from: raw) { return sentence(for: error, provider: provider) }
     switch raw {
-    case "the API declined this request":
+    case FollowUp.ErrorText.declined:
       return "\(provider.name) declined to answer this question."
-    case "the follow-up reply had an empty answer", "could not parse the follow-up reply":
+    case FollowUp.ErrorText.emptyAnswer, FollowUp.ErrorText.unparseable:
       return "Athina could not read the answer. Try asking again."
     default:
       return raw

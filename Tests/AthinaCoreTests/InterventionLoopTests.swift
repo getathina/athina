@@ -250,6 +250,46 @@ struct InterventionLoopTests {
     #expect(try await h.journal.followUps(suggestionID: suggestion.id).count == 3)
   }
 
+  /// What the loop journals for a follow-up it could not answer is what
+  /// `UserFacing` reads back as a sentence, so the person never reads the
+  /// code's own text in the toast or the Suggestions window.
+  @Test func aFollowUpTheLoopCouldNotAnswerReadsAsItsSentence() async throws {
+    let h = try await MentorLoopTests.Harness()
+    await h.client.enqueue(json: Self.no)
+    await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
+    let suggestion = try await journaledSuggestion(h)
+    let couldNotRead = "Athina could not read the answer. Try asking again."
+
+    await h.client.enqueue(
+      .success(
+        MessagesResponse(
+          id: "msg_refused",
+          model: "scripted",
+          stopReason: "refusal",
+          content: [],
+          usage: Usage(inputTokens: 100, outputTokens: 0)
+        )
+      )
+    )
+    let refused = try #require(await h.askFollowUp(about: suggestion, question: "why"))
+    #expect(
+      UserFacing.followUpError(try #require(refused.error), provider: .anthropic)
+        == "Anthropic declined to answer this question."
+    )
+
+    await h.client.enqueue(json: "not json")
+    let garbage = try #require(await h.askFollowUp(about: suggestion, question: "again"))
+    #expect(
+      UserFacing.followUpError(try #require(garbage.error), provider: .anthropic) == couldNotRead
+    )
+
+    await h.client.enqueue(json: #"{"answer": " \n "}"#)
+    let empty = try #require(await h.askFollowUp(about: suggestion, question: "once more"))
+    #expect(
+      UserFacing.followUpError(try #require(empty.error), provider: .anthropic) == couldNotRead
+    )
+  }
+
   private func isSuggestion(_ event: MentorEvent) -> Bool {
     if case .suggestion = event { return true } else { return false }
   }

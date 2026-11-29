@@ -330,3 +330,21 @@ public struct FollowUp: Codable, Equatable, Sendable, Identifiable {
     self.promptVersion = promptVersion
   }
 }
+
+extension FollowUp {
+  /// What the loop journals as `error` when a follow-up's call left no
+  /// answer, which `UserFacing.followUpError` reads back.
+  ///
+  /// The stored text also reaches the model's history of the exchange, so it
+  /// never changes.
+  enum ErrorText {
+    /// What the call log calls a follow-up's reply.
+    static let reply = "follow-up"
+    /// The API declined to answer.
+    static let declined = NoVerdict.declined
+    /// The reply decoded with nothing in its answer.
+    static let emptyAnswer = "the follow-up reply had an empty answer"
+    /// The reply did not decode.
+    static let unparseable = NoVerdict.unparseable(reply: reply)
+  }
+}

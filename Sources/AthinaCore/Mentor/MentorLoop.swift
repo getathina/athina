@@ -1010,7 +1010,7 @@ public actor MentorLoop {
     )
     var record = call.record
     if case .success(let response) = call.result { followUp.model = response.model }
-    switch TierReply<FollowUpReply>.read(call.result, reply: "follow-up") {
+    switch TierReply<FollowUpReply>.read(call.result, reply: FollowUp.ErrorText.reply) {
     case .noVerdict(let none):
       record.outcome = none.outcome
       record.detail = none.detail
@@ -1020,7 +1020,7 @@ public actor MentorLoop {
       let answer = reply.answer.withPlainDashes.trimmingCharacters(in: .whitespacesAndNewlines)
       if answer.isEmpty {
         record.outcome = .error
-        record.detail = "the follow-up reply had an empty answer"
+        record.detail = FollowUp.ErrorText.emptyAnswer
         followUp.error = record.detail
       } else {
         record.outcome = .answered

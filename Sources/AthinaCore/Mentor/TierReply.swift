@@ -32,7 +32,7 @@ enum TierReply<Verdict: Decodable> {
         return .noVerdict(
           NoVerdict(
             outcome: response.isTruncated ? .truncated : .error,
-            summary: "could not parse the \(name) reply",
+            summary: NoVerdict.unparseable(reply: name),
             reason: reason(error)
           )
         )
@@ -89,6 +89,10 @@ enum TierReply<Verdict: Decodable> {
 struct NoVerdict: Equatable, Sendable {
   /// What the summary of a call the API declined says.
   static let declined = "the API declined this request"
+
+  /// What the summary of a reply that did not decode says, for the tier
+  /// whose reply the call log calls the `name` reply.
+  static func unparseable(reply name: String) -> String { "could not parse the \(name) reply" }
 
   /// The call's outcome.
   var outcome: ModelCallOutcome
