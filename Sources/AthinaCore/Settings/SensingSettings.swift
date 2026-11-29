@@ -71,6 +71,10 @@ public struct SensingSettings: SettingsSection, Equatable, Sendable {
 
   /// Bundle identifiers under which no capture, OCR, or journaling happens.
   public var excludedBundleIDs: [String] = ExcludedApps.defaults
+  /// The version of `ExcludedApps.defaults` the excluded apps were last brought up to
+  /// (`migrated(_:)`), which a file written before there were versions lacks; a later build's
+  /// version is kept as it is.
+  var excludedDefaultsVersion = ExcludedApps.defaultsVersion
   /// The keyboard shortcut that pauses and resumes watching from any app;
   /// nil once the person clears it.
   public var pauseShortcut: HotKey? {
@@ -199,6 +203,38 @@ public struct SensingSettings: SettingsSection, Equatable, Sendable {
     // One combination cannot both pause and listen; the pause key wins.
     if s.mentor.pushToTalkHotKey == s.pauseShortcut { s.mentor.pushToTalkHotKey = nil }
     return s
+  }
+
+  /// `file` with excluded apps saved under an earlier version of the defaults brought up to the
+  /// current one: each app the defaults added since is excluded too, after the person's own
+  /// entries, and nothing they chose is removed or changed.
+  ///
+  /// The file then records the current version, so this happens once, and an app the person
+  /// removes afterwards stays removed.
+  public static func migrated(_ file: JSONValue) -> JSONValue {
+    guard case .object(var fields) = file,
+      case .array(let saved)? = fields["excludedBundleIDs"],
+      let version = savedDefaultsVersion(fields["excludedDefaultsVersion"]),
+      version < ExcludedApps.defaultsVersion
+    else { return file }
+    let ids = saved.compactMap { value -> String? in
+      guard case .string(let id) = value else { return nil }
+      return id
+    }
+    let added = ExcludedApps.defaultsAdded(since: version, missingFrom: ids)
+    fields["excludedBundleIDs"] = .array(saved + added.map(JSONValue.string))
+    fields["excludedDefaultsVersion"] = .number(Double(ExcludedApps.defaultsVersion))
+    return .object(fields)
+  }
+
+  /// The version of the defaults a file's excluded apps were saved under: 0 when the file has
+  /// none, and nil when it is not a whole number, which reading the file then refuses.
+  private static func savedDefaultsVersion(_ value: JSONValue?) -> Int? {
+    switch value {
+    case nil, .null?: 0
+    case .number(let number)?: Int(exactly: number)
+    default: nil
+    }
   }
 
   /// The excluded bundle identifiers as a lowercase set for matching.
