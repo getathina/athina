@@ -72,6 +72,7 @@ struct AthinaApp: App {
     Window("Set Up Athina", id: WindowID.setup) {
       SetupView()
         .environment(state)
+        .readsWindowRoom()
     }
     .windowResizability(.contentSize)
     .defaultLaunchBehavior(
@@ -96,6 +97,7 @@ struct AthinaApp: App {
     Settings {
       SettingsView()
         .environment(state)
+        .readsWindowRoom()
     }
     .defaultLaunchBehavior(
       LaunchArguments.windowToOpen == WindowID.settings ? .presented : .suppressed

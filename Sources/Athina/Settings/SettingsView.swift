@@ -107,7 +107,8 @@ final class SettingsPaneSelection {
 /// The Settings window: a standard toolbar of panes.
 ///
 /// The window takes its title from the pane, and each pane is a grouped form of
-/// a fixed size that scrolls when its settings run longer.
+/// a fixed size, or less on a screen too short for it, that scrolls when its
+/// settings run longer.
 struct SettingsView: View {
   static let paneWidth: CGFloat = 600
 
@@ -159,10 +160,12 @@ extension Text {
 }
 
 extension View {
-  /// A Settings pane: a grouped form at the pane's size.
+  /// A Settings pane: a grouped form at the pane's size, or as tall as the
+  /// screen leaves room for once that is less (`WindowFit`), so the window
+  /// never runs past the bottom of the screen and the form scrolls to its
+  /// last rows.
   func settingsPane(height: CGFloat) -> some View {
-    formStyle(.grouped)
-      .frame(width: SettingsView.paneWidth, height: height)
+    modifier(SettingsPaneFrame(height: height))
   }
 
   /// Opens a `SettingsPane.linkScheme` link in this text (`SettingsPane.link`)
@@ -175,6 +178,18 @@ extension View {
         SettingsPane.open(link: url) ? .handled : .systemAction
       }
     )
+  }
+}
+
+/// The frame `settingsPane(height:)` gives a pane.
+private struct SettingsPaneFrame: ViewModifier {
+  let height: CGFloat
+  @Environment(\.windowRoom) private var room
+
+  func body(content: Content) -> some View {
+    content
+      .formStyle(.grouped)
+      .frame(width: SettingsView.paneWidth, height: WindowFit.height(ideal: height, room: room))
   }
 }
 

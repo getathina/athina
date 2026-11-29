@@ -19,6 +19,11 @@ public enum ToastPlacement {
   /// The panel's frame for content of `size` on a screen whose visible frame
   /// is `visible`.
   ///
+  /// Wherever it opens or was put, the toast is kept whole on the screen: one
+  /// that would run past the bottom edge moves up, into its margin too, rather
+  /// than hiding its buttons. One taller than the whole visible frame keeps its
+  /// top under the menu bar, with its header and Close.
+  ///
   /// - Parameters:
   ///   - size: The panel's size.
   ///   - visible: The screen's frame less the menu bar and the Dock.
@@ -33,18 +38,10 @@ public enum ToastPlacement {
     margin: CGFloat,
     movedTopLeft: CGPoint?
   ) -> CGRect {
-    guard let moved = movedTopLeft else {
-      return CGRect(
-        x: visible.maxX - size.width - margin,
-        y: visible.maxY - size.height - margin,
-        width: size.width,
-        height: size.height
-      )
-    }
-    // Kept whole on the screen: a toast grown past the bottom edge moves up
-    // rather than hiding its buttons.
-    let x = min(max(moved.x, visible.minX), visible.maxX - size.width)
-    let top = min(max(moved.y, visible.minY + size.height), visible.maxY)
+    let place =
+      movedTopLeft ?? CGPoint(x: visible.maxX - size.width - margin, y: visible.maxY - margin)
+    let x = min(max(place.x, visible.minX), visible.maxX - size.width)
+    let top = min(max(place.y, visible.minY + size.height), visible.maxY)
     return CGRect(x: x, y: top - size.height, width: size.width, height: size.height)
   }
 

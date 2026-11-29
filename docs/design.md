@@ -93,7 +93,8 @@ particular to this app:
   announced as it appears.
 - **Settings is the SwiftUI `Settings` scene**: a toolbar of five panes, the
   window titled by its pane, the last pane remembered, each pane a fixed-size
-  grouped form that scrolls. General holds whether Athina offers suggestions
+  grouped form that scrolls, made shorter on a screen that leaves less room so
+  the window never runs past its bottom edge. General holds whether Athina offers suggestions
   and talking back; Mentoring what it mentors in, how its suggestions show and
   what Never for This turned off; Privacy consent, the pause shortcut, excluded
   apps, the journal and the two permissions it needs to watch; Models the

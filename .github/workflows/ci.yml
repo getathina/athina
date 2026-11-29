@@ -144,9 +144,9 @@ jobs:
       - uses: ./.github/actions/select-xcode
       - name: Hide the Dock
         # The runner's display is 1024 by 768, and with the Dock showing, the
-        # tallest Settings panes are taller than the room left, so macOS cuts
-        # the window off above their end and their last rows cannot be
-        # scrolled into view. System Events hides it at once. Should it ever
+        # room left is less than the tallest Settings panes need, so they
+        # shrink to fit it and their checkpoints would be pictures of a
+        # shorter window than their baselines. System Events hides it at once. Should it ever
         # refuse, the Dock is restarted hidden instead, which can take two
         # minutes, so this goes first and is waited for after the build.
         timeout-minutes: 2
@@ -190,7 +190,7 @@ jobs:
             [ "$room" -ge 728 ] && exit 0
             sleep 2
           done
-          echo "::error::The Dock never hid, so the tallest Settings panes would be cut off." >&2
+          echo "::error::The Dock never hid, so the tallest Settings panes would shrink to fit." >&2
           exit 1
       - name: Run the API tier twice and compare its checkpoints with their baselines
         if: env.SKIP_SCREENSHOTS != 'true'

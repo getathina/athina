@@ -17,6 +17,35 @@ import Testing
     #expect(frame == CGRect(x: 1728 - 382 - 12, y: 1084 - 180 - 12, width: 382, height: 180))
   }
 
+  /// On a short screen, a toast taller than the room under the menu bar
+  /// gives up its margin and sits on the bottom edge, its buttons on the
+  /// screen.
+  @Test func aToastTallerThanTheRoomUnderTheMenuBarKeepsItsButtonsOnTheScreen() {
+    // A 1280 by 800 display less its menu bar and the Dock.
+    let short = CGRect(x: 0, y: 70, width: 1280, height: 700)
+    let frame = ToastPlacement.frame(
+      size: CGSize(width: 382, height: 694),
+      visible: short,
+      margin: 12,
+      movedTopLeft: nil
+    )
+    #expect(frame.minY == short.minY)
+    #expect(frame.maxY <= short.maxY)
+    #expect(frame.maxX == short.maxX - 12)
+  }
+
+  /// A toast taller than the whole visible frame keeps its top under the menu
+  /// bar, where it opens and wherever it was dragged, so its header and Close
+  /// stay in reach.
+  @Test func aToastTallerThanTheScreenKeepsItsTopUnderTheMenuBar() {
+    let short = CGRect(x: 0, y: 70, width: 1280, height: 620)
+    let size = CGSize(width: 382, height: 720)
+    for moved in [nil, CGPoint(x: 200, y: 400)] {
+      let frame = ToastPlacement.frame(size: size, visible: short, margin: 12, movedTopLeft: moved)
+      #expect(frame.maxY == short.maxY, "\(String(describing: moved))")
+    }
+  }
+
   /// Dragged aside, it keeps its top edge and place as it grows, rather than
   /// jumping back over what it was moved off.
   @Test func aDraggedToastGrowsDownwardWhereItWasPut() {
