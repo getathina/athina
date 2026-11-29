@@ -60,8 +60,20 @@ public actor ReplayClaudeClient: ClaudeClient {
   /// clock answers faster too.
   private let clock: any AthinaClock
   private var nextIndex: [String: Int] = [:]
-  /// Every call answered or refused so far, oldest first.
+  /// How many of the newest calls `served` keeps.
+  ///
+  /// Each holds the whole request, a mentor call's screenshot included, so a
+  /// long replay keeps only the newest rather than growing for as long as it
+  /// runs.
+  public static let servedLimit = 64
+  /// The newest calls answered or refused, oldest first.
+  ///
+  /// It is a window of at most `servedLimit` calls, so count calls with
+  /// `servedCount`, which keeps rising past it.
   public private(set) var served: [Served] = []
+  /// How many calls have been answered or refused so far, of every kind,
+  /// including those that have left `served`.
+  public private(set) var servedCount = 0
 
   /// Creates a client that serves `entries`.
   ///
@@ -134,18 +146,18 @@ public actor ReplayClaudeClient: ClaudeClient {
     timeout: TimeInterval
   ) async throws -> MessagesResponse {
     if let unavailableReason {
-      served.append(Served(call: call, request: request, fixtureName: nil))
+      record(Served(call: call, request: request, fixtureName: nil))
       throw ClaudeClientError.replay(unavailableReason)
     }
     let candidates = entries.filter { $0.fixture.identity.kind == call.kind }
     guard !candidates.isEmpty else {
-      served.append(Served(call: call, request: request, fixtureName: nil))
+      record(Served(call: call, request: request, fixtureName: nil))
       throw ClaudeClientError.replay("no recorded \(call.kind) call to replay")
     }
     let index = nextIndex[call.kind, default: 0] % candidates.count
     nextIndex[call.kind] = index + 1
     let entry = candidates[index]
-    served.append(Served(call: call, request: request, fixtureName: entry.name))
+    record(Served(call: call, request: request, fixtureName: entry.name))
     let recordedVersion = entry.fixture.identity.promptVersion
     if recordedVersion != call.promptVersion, !allowStale {
       throw ClaudeClientError.replay(
@@ -160,6 +172,14 @@ public actor ReplayClaudeClient: ClaudeClient {
       try await clock.sleep(for: .seconds(min(entry.fixture.latency, timeout)))
     }
     return try entry.fixture.result.get()
+  }
+
+  private func record(_ entry: Served) {
+    servedCount += 1
+    served.append(entry)
+    if served.count > Self.servedLimit {
+      served.removeFirst(served.count - Self.servedLimit)
+    }
   }
 
   /// Returns the refusal for a stale fixture.

@@ -210,6 +210,46 @@ struct ReplayClientTests {
     #expect(served.first?.request == Self.unrelatedRequest)
   }
 
+  /// A long replay keeps only the newest calls, each with its own request,
+  /// while the count of calls keeps rising past the bound, and the cycle
+  /// carries on past it as before.
+  @Test func servedKeepsOnlyTheNewestCalls() async throws {
+    let client = ReplayClaudeClient(entries: [
+      Self.entry("1-triage", kind: "triage", result: .success(Self.response("triage one"))),
+      Self.entry("2-triage", kind: "triage", result: .success(Self.response("triage two"))),
+      Self.entry("3-triage", kind: "triage", result: .success(Self.response("triage three"))),
+    ])
+    let limit = ReplayClaudeClient.servedLimit
+    let total = limit + 10
+    let names = ["1-triage", "2-triage", "3-triage"]
+    let answers = ["triage one", "triage two", "triage three"]
+    func request(_ index: Int) -> MessagesRequest {
+      MessagesRequest(
+        model: "claude-opus-5",
+        maxTokens: 10,
+        system: [],
+        messages: [Message(role: .user, content: [.text("moment \(index)")])]
+      )
+    }
+    for index in 0..<total {
+      let answer = try await client.send(
+        request(index),
+        call: Self.identity("triage"),
+        route: CallRoute(.anthropic, key: ""),
+        timeout: 1
+      )
+      #expect(answer.text == answers[index % answers.count])
+      #expect(await client.servedCount == index + 1)
+    }
+    let served = await client.served
+    #expect(served.count == limit)
+    #expect(await client.servedCount == total)
+    let newest = (total - limit)..<total
+    #expect(served.map(\.request) == newest.map(request))
+    #expect(served.map(\.fixtureName) == newest.map { names[$0 % names.count] })
+    #expect(served.allSatisfy { $0.call == Self.identity("triage") })
+  }
+
   @Test func aKindWithNoRecordingIsRefused() async throws {
     let client = ReplayClaudeClient(entries: [
       Self.entry("t", kind: "triage", result: .success(Self.response("{}")))
