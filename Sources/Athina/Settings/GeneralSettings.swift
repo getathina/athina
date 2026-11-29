@@ -70,12 +70,15 @@ struct VoiceSection: View {
           }
         )
         LabeledContent("Language") {
-          switch state.speechAvailability {
-          case .available(let locale):
-            StatusLabel("Available for \(locale)", kind: .success)
-          case .unavailable(let reason):
-            StatusLabel(reason, kind: .warning)
+          Group {
+            switch state.speechAvailability {
+            case .available(let locale):
+              StatusLabel("Available for \(locale)", kind: .success)
+            case .unavailable(let reason):
+              StatusLabel(reason, kind: .warning)
+            }
           }
+          .accessibilityIdentifier("settings.general.speechLanguage")
         }
         ForEach(Permission.optional) { permission in
           LabeledContent(permission.title) {
