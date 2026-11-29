@@ -4,16 +4,18 @@
   import Testing
 
   extension Scenarios {
-    /// A context or an excluded app removed in Settings comes back with Undo, and VoiceOver
-    /// hears both.
+    /// A context or an excluded app removed in Settings comes back with Undo, VoiceOver hears
+    /// both, and Restore Defaults keeps the apps the person excluded.
     ///
     /// Settings > Mentoring: a context is added through the New Context sheet, its Remove button
     /// removes it, a row under the list offers Undo, and Undo puts it back as it was. Settings >
     /// Privacy: Keychain Access's Remove button takes it off the excluded apps, and Undo puts it
-    /// back at its own place in the list, ahead of the rest. Each removal and each Undo is
-    /// announced. A Remove button is destructive, so it is pressed through accessibility rather
-    /// than clicked, as AppKit keeps a click into a window that is not in front from destroying
-    /// anything (docs/e2e.md "The control API").
+    /// back at its own place in the list, ahead of the rest. Removed once more, it comes back with
+    /// Restore Defaults, which keeps every app the seeded settings exclude beyond the defaults,
+    /// as a person's own, and is then disabled. Each removal and each Undo is announced. A Remove
+    /// button is destructive, so it is pressed through accessibility rather than clicked, as
+    /// AppKit keeps a click into a window that is not in front from destroying anything
+    /// (docs/e2e.md "The control API").
     @Test func `settings-undo`() async {
       await Run.scenario("settings-undo", arguments: ["--open", "settings:mentoring"]) { run in
         let control = run.control
@@ -101,6 +103,31 @@
           "Undo puts Keychain Access back at its place",
           before,
           try await run.settled(before, excluded)
+        )
+
+        run.check(
+          "Keychain Access's Remove button is pressed again",
+          true,
+          try await control.press(remove).ok
+        )
+        run.check(
+          "Keychain Access is off the excluded apps again",
+          false,
+          try await run.settled(false) { try await excluded().contains("com.apple.keychainaccess") }
+        )
+        let restore = Target.identifier("privacy.restoreDefaults", in: "Privacy")
+        _ = try await control.scroll(restore)
+        run.check("a click on Restore Defaults lands", true, try await control.click(restore).ok)
+        let restored = Array(before.dropFirst()) + ["com.apple.keychainaccess"]
+        run.check(
+          "Restore Defaults puts Keychain Access back and keeps every app the person excluded",
+          restored,
+          try await run.settled(restored, excluded)
+        )
+        run.check(
+          "Restore Defaults is disabled with no default missing",
+          false,
+          try await run.settled(false) { try await control.first(restore)?.enabled ?? true }
         )
       }
     }

@@ -161,7 +161,8 @@ particular to this app:
   chose, and Cancel is always there. A common removal that can be put back,
   a context or an excluded app, acts at once instead, as the HIG asks, and a
   row under its list offers Undo for a while, as Edit > Undo does while
-  Settings is in front.
+  Settings is in front. Restore Defaults puts back the default excluded apps
+  that are missing and keeps every app the person added.
 - **Setup is one window, a page at a time.** A first launch walks through
   consent, the permissions, the model and what to expect in one Setup window,
   with Back, Continue and a dot for each page, as the HIG (Onboarding) asks of

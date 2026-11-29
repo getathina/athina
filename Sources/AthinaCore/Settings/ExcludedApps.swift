@@ -23,6 +23,16 @@ public enum ExcludedApps {
     "com.roboform.mac",
   ]
 
+  /// `ids` with each default it lacks put back after it.
+  ///
+  /// The missing defaults come in the defaults' order. Every app already in
+  /// `ids`, a default or one the person added, keeps its place; a default
+  /// counts as there whatever its letter case.
+  public static func restoringDefaults(to ids: [String]) -> [String] {
+    let present = Set(ids.lazy.map { $0.lowercased() })
+    return ids + defaults.filter { !present.contains($0.lowercased()) }
+  }
+
   /// Trims, drops empties and duplicates, and keeps the user's order.
   public static func normalized(_ ids: [String]) -> [String] {
     var seen = Set<String>()

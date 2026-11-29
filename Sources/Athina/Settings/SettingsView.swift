@@ -553,10 +553,13 @@ struct PrivacySettings: View {
               )
             }
             Spacer()
+            let excluded = state.settings.excludedBundleIDs
+            let restored = ExcludedApps.restoringDefaults(to: excluded)
             Button("Restore Defaults") {
-              state.settings.excludedBundleIDs = ExcludedApps.defaults
+              state.settings.excludedBundleIDs = restored
             }
-            .disabled(state.settings.excludedBundleIDs == ExcludedApps.defaults)
+            .disabled(restored == excluded)
+            .accessibilityIdentifier("privacy.restoreDefaults")
           }
           if let choiceProblem {
             StatusLabel(choiceProblem, kind: .warning)
