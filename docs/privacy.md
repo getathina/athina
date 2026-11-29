@@ -159,7 +159,7 @@ which passes each call to Anthropic or OpenAI, and that company keeps it for
 30 days under its own data policy. It names TypeSafe beside it, since triage
 goes there whichever provider is chosen: what triage sends, that it goes only
 to TypeSafe with the TypeSafe key, that TypeSafe handles it under the
-person's TypeSafe account and does not train its models on it, and that no
+person's TypeSafe account and does not train Jev on it, and that no
 screenshot is sent there. It lists what leaves the Mac (see above),
 says what the journal keeps and for how long from the settings in force, and
 shows the menu bar's eyes open, the sign that Athina is watching, and shut,

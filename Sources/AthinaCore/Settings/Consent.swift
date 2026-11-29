@@ -94,6 +94,7 @@ public struct ConsentDisclosure: Equatable, Sendable {
       password managers.
       """
     sentHeading = "What is sent to \(provider.name) and TypeSafe"
+    // The no-training statement is from https://docs.typesafe.ai/models.
     triage =
       """
       Each time what you are doing changes, Athina first asks Jev, a model run by TypeSafe, \
@@ -101,8 +102,8 @@ public struct ConsentDisclosure: Equatable, Sendable {
       element, the screen's recognized text, a short summary of recent activity, Athina's notes \
       on what you are working toward and the contexts you declare. It goes only to TypeSafe, \
       with the TypeSafe API key you add in Models settings, and only while suggestions are on. \
-      TypeSafe handles it under the terms of your API account and does not train its models on \
-      it. Screenshots are never sent to TypeSafe.
+      TypeSafe handles it under the terms of your API account and does not train Jev on it. \
+      Screenshots are never sent to TypeSafe.
       """
     switch provider {
     case .anthropic, .typeSafe:
