@@ -184,7 +184,7 @@ struct TalkBackPressTests {
   func aPressInTheTurnOfATypedReplyTakesItsPlace(typed: String) async throws {
     let talk = try TalkBack(toastUp: true)
     talk.state.talkBack(typed: typed)
-    talk.state.hotKeyPressed(.pushToTalk)
+    talk.state.pressHotKey(.pressed(.pushToTalk))
     await talk.settle()
     talk.expect(recording: true, listening: true)
     await talk.wait(701)
@@ -204,9 +204,9 @@ struct TalkBackPressTests {
     let paused = "Athina is paused, so it is not listening."
 
     let pausedFirst = try TalkBack(toastUp: true)
-    pausedFirst.state.hotKeyPressed(.pause)
+    pausedFirst.state.pressHotKey(.pressed(.pause))
     if !inOneTurn { await pausedFirst.settle() }
-    pausedFirst.state.hotKeyPressed(.pushToTalk)
+    pausedFirst.state.pressHotKey(.pressed(.pushToTalk))
     await pausedFirst.settle()
     #expect(pausedFirst.state.isPaused)
     pausedFirst.expect(recording: false, listening: false, note: paused)
@@ -216,9 +216,9 @@ struct TalkBackPressTests {
     pausedFirst.expect(recording: false, listening: false)
 
     let pressedFirst = try TalkBack(toastUp: true)
-    pressedFirst.state.hotKeyPressed(.pushToTalk)
+    pressedFirst.state.pressHotKey(.pressed(.pushToTalk))
     if !inOneTurn { await pressedFirst.settle() }
-    pressedFirst.state.hotKeyPressed(.pause)
+    pressedFirst.state.pressHotKey(.pressed(.pause))
     await pressedFirst.settle()
     #expect(pressedFirst.state.isPaused)
     pressedFirst.expect(recording: false, listening: false)
@@ -284,12 +284,12 @@ final class TalkBack {
   }
 
   func press() async {
-    state.hotKeyPressed(.pushToTalk)
+    state.pressHotKey(.pressed(.pushToTalk))
     await settle()
   }
 
   func release() async {
-    state.hotKeyReleased(.pushToTalk)
+    state.pressHotKey(.released(.pushToTalk))
     await settle()
   }
 

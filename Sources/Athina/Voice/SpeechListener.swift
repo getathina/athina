@@ -45,8 +45,6 @@ final class SpeechListener {
     }
   }
 
-  /// A recording is cut off after this long in case the release is missed.
-  static let maxDuration: TimeInterval = 30
   /// Audio is captured for this long after the key comes up.
   ///
   /// People let go as the last word ends, and the recognizer needs the whole

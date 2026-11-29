@@ -12,15 +12,18 @@ struct Hosted {
   /// What the features delegate to `AppState`.
   enum Delegate: Sendable {
     case toast(ToastFeature.Action.Delegate)
+    case talkBack(TalkBackFeature.Action.Delegate)
   }
 
   @ObservableState
   struct State: Equatable {
     var toast = ToastFeature.State()
+    var talkBack = TalkBackFeature.State()
   }
 
   enum Action {
     case toast(ToastFeature.Action)
+    case talkBack(TalkBackFeature.Action)
   }
 
   let parent: HostedParent<Delegate>
@@ -29,11 +32,16 @@ struct Hosted {
     Scope(\.toast, action: \.toast) {
       ToastFeature()
     }
+    Scope(\.talkBack, action: \.talkBack) {
+      TalkBackFeature()
+    }
     Reduce { _, action in
       switch action {
       case .toast(.delegate(let delegate)):
         return parent.forward(.toast(delegate))
-      case .toast:
+      case .talkBack(.delegate(let delegate)):
+        return parent.forward(.talkBack(delegate))
+      case .toast, .talkBack:
         return .none
       }
     }

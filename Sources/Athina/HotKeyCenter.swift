@@ -1,4 +1,5 @@
 import AthinaCore
+import AthinaFeatures
 import Carbon
 import KeyboardShortcuts
 
@@ -13,11 +14,7 @@ import KeyboardShortcuts
 /// pressing a shortcut there records it instead of running it.
 @MainActor
 final class HotKeyCenter {
-  /// One registration each.
-  enum Slot: CaseIterable {
-    case pause
-    case pushToTalk
-  }
+  typealias Slot = HotKeysClient.Slot
 
   var onPress: ((Slot) -> Void)?
   var onRelease: ((Slot) -> Void)?
