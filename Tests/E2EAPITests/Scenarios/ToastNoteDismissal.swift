@@ -46,11 +46,8 @@
         guard try await control.waitWindow("General", timeout: 20) else {
           throw AppProcess.Failure("Settings never opened on the General pane")
         }
-        let language = {
-          try await control.find(.everything(in: "General")).flatMap(\.texts).first {
-            $0.hasPrefix("Available for ") || $0.hasPrefix("Speech in ")
-          } ?? ""
-        }
+        let languageRow = Target.identifier("settings.general.speechLanguage", in: "General")
+        let language = { try await control.first(languageRow)?.texts.first ?? "" }
         let available = "Available for English (United States)"
         run.check(
           "speech is available as English, whatever this Mac understands",
