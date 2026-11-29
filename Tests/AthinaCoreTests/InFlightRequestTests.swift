@@ -38,7 +38,6 @@ extension MentorHarness where Client == ScriptedClaudeClient {
       await setConsented(true)
     case .deleteEverything:
       await journalWillClear()
-      await resetUnderstanding()
       try await journal.clear(at: clock.date)
       await journalCleared()
     }

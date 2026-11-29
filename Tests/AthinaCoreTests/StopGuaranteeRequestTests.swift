@@ -119,7 +119,6 @@ extension MentorHarness where Client == ScriptedClaudeClient {
   /// Does Delete Everything as the app does it to the loop.
   fileprivate func deleteEverything() async throws {
     await journalWillClear()
-    await resetUnderstanding()
     try await journal.clear(at: clock.date)
     await journalCleared()
   }
@@ -291,7 +290,6 @@ extension StopGuaranteeTests {
       await h.journalWillClear()
       #expect(await h.currentStatus().holdsSuggestionsAfter == nil)
       #expect(h.suggestionFloor.value == nil)
-      await h.resetUnderstanding()
       try await h.journal.clear(at: h.clock.date)
       await h.journalCleared()
       await h.setTalkingBack(false)
@@ -314,7 +312,6 @@ extension StopGuaranteeTests {
 
       await h.journalWillClear()
       #expect(await h.currentStatus().pendingFollowUp == nil)
-      await h.resetUnderstanding()
       try await h.journal.clear(at: h.clock.date)
       await h.journalCleared()
       h.clock.advance(by: callTime)

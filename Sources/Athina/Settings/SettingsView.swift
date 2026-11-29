@@ -395,6 +395,8 @@ struct JournalSection: View {
   private var state
 
   @State private var confirmClear = false
+  /// What the latest Delete Everything did, said under its button.
+  @State private var clearOutcome: JournalClearOutcome?
 
   /// The size cap's row counts in megabytes of 1024 x 1024 bytes.
   private static let bytesPerMegabyte: Int64 = 1024 * 1024
@@ -464,6 +466,15 @@ struct JournalSection: View {
           }
           .accessibilityIdentifier("journal.clear")
         }
+        if let clearOutcome {
+          // The code's own text stays a tooltip away, as a failed key save's does.
+          StatusLabel(
+            clearOutcome.sentence,
+            kind: clearOutcome.deletedEverything ? .success : .error
+          )
+          .help(clearOutcome.detail ?? "")
+          .accessibilityIdentifier("journal.clearOutcome")
+        }
       },
       header: {
         Text("Kept on this Mac")
@@ -477,7 +488,11 @@ struct JournalSection: View {
       titleVisibility: .visible,
       actions: {
         Button("Delete Everything") {
-          Task { await state.clearJournal() }
+          Task {
+            let outcome = await state.clearJournal()
+            clearOutcome = outcome
+            Announce.post(outcome.sentence)
+          }
         }
         Button("Cancel", role: .cancel) {}
       },

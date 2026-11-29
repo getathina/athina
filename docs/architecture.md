@@ -16,7 +16,8 @@ Sources/AthinaCore            library, fully testable
                               FrameKeepPolicy (near-duplicate drop rule)
   Imaging/                    PerceptualHash (256-bit dHash), FrameImaging (downscale, hash, JPEG)
   Journal/                    Journal actor over the system SQLite through GRDB, with its live lists,
-                              RetentionPolicy
+                              RetentionPolicy, JournalClearOutcome (what Delete Everything did, as Settings
+                              says it)
   Sensing/                    AXActor (run-loop thread for the AX API), FocusTracker (NSWorkspace + AXObserver),
                               ScreenCapturer (ScreenCaptureKit), TextRecognizer (Vision),
                               SensingPipeline (orchestration), EventBroadcaster (fan-out AsyncStream)

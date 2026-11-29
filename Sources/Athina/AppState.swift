@@ -901,25 +901,37 @@ final class AppState {
     }
   }
 
-  func clearJournal() async {
-    do {
-      takeDownDeleted()
-      await mentor?.journalWillClear()
-      await mentor?.resetUnderstanding()
-      // The live lists empty themselves as the journal does.
-      try await pipeline?.clearJournal()
-      await mentor?.journalCleared()
-      // Again, for what came up while the deletion was under way.
-      takeDownDeleted()
-      latestObservation = nil
-      latestImage = nil
-      latestFrameCleared = true
-      lastCallout = nil
-      lastTranscript = nil
-      await refreshJournalStats()
-    } catch {
-      journalError = "Could not clear the journal: \(error)"
+  /// Delete Everything, returning what it did for Settings > Privacy to say.
+  ///
+  /// With no journal open nothing can be deleted, so that is said too. The
+  /// understanding is forgotten only once the journal is cleared, so a
+  /// deletion that fails leaves it beside everything still kept.
+  @discardableResult
+  func clearJournal() async -> JournalClearOutcome {
+    takeDownDeleted()
+    await mentor?.journalWillClear()
+    guard let pipeline else {
+      let outcome = JournalClearOutcome.notOpen(journalError ?? "the journal is not open")
+      AppState.log.error("journal not cleared: \(outcome.detail ?? "", privacy: .public)")
+      return outcome
     }
+    do {
+      // The live lists empty themselves as the journal does.
+      try await pipeline.clearJournal()
+    } catch {
+      AppState.log.error("journal not cleared: \(String(describing: error), privacy: .public)")
+      return .failed(String(describing: error))
+    }
+    await mentor?.journalCleared()
+    // Again, for what came up while the deletion was under way.
+    takeDownDeleted()
+    latestObservation = nil
+    latestImage = nil
+    latestFrameCleared = true
+    lastCallout = nil
+    lastTranscript = nil
+    await refreshJournalStats()
+    return .cleared
   }
 
   /// Forgets what Athina has worked out so far.
