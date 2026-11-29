@@ -161,9 +161,10 @@ the recorded reason:
 - the screen under the spot was last confirmed unchanged no more than two
   minutes ago (`CalloutAnchor.maxFrameAge`; see below for what confirms it);
 - the observation recorded the window's frame, which needs Accessibility;
-- the same process is frontmost and a fresh accessibility read shows the same
-  window (bundle identifier and title) with its frame within two points of
-  where it was captured;
+- the same process is frontmost and a fresh accessibility read of its window
+  alone (`FocusTracker.peekWindow`, which never reads the focused element or
+  its text) shows the same window (bundle identifier and title) with its frame
+  within two points of where it was captured;
 - the spot's centre lies inside that window.
 
 While a callout is up the app repeats the check once a second, and takes the

@@ -136,10 +136,13 @@ public final class FocusTracker: FocusTracking {
     return context
   }
 
-  /// The same fresh read without touching the change tracking, for callers
-  /// that only want to compare the window against an earlier reading.
-  public func peekCurrent() -> FocusContext? {
-    current.map(read)
+  /// A fresh reading of the tracked app's window alone.
+  ///
+  /// It leaves the change tracking untouched, for callers that only compare
+  /// the window against an earlier reading, and never reads the focused
+  /// element, so none of its text is copied out of the app.
+  public func peekWindow() -> FocusContext? {
+    current.map { read($0, includingFocusedElement: false) }
   }
 
   // MARK: Observers
@@ -209,7 +212,7 @@ public final class FocusTracker: FocusTracking {
 
   // MARK: Reading
 
-  private func read(_ app: RunningApp) -> FocusContext {
+  private func read(_ app: RunningApp, includingFocusedElement: Bool = true) -> FocusContext {
     var context = FocusContext(
       timestamp: clock.date,
       pid: app.pid,
@@ -226,7 +229,17 @@ public final class FocusTracker: FocusTracking {
     }
     let appElement = AXUIElementCreateApplication(app.pid)
     AXUIElementSetMessagingTimeout(appElement, 0.25)
+    Self.read(appElement, into: &context, includingFocusedElement: includingFocusedElement)
+    return context
+  }
 
+  /// Fills in the window of `appElement` and, when `includingFocusedElement`,
+  /// its focused element, whose attributes are not asked for otherwise.
+  static func read<Element: AccessibilityElement>(
+    _ appElement: Element,
+    into context: inout FocusContext,
+    includingFocusedElement: Bool
+  ) {
     if let window = appElement.element(kAXFocusedWindowAttribute)
       ?? appElement.element(kAXMainWindowAttribute)
     {
@@ -235,6 +248,7 @@ public final class FocusTracker: FocusTracking {
         context.windowFrame = CGRect(origin: origin, size: size)
       }
     }
+    guard includingFocusedElement else { return }
     if let focused = appElement.element(kAXFocusedUIElementAttribute) {
       context.focusedRole = focused.string(kAXRoleAttribute)
       context.focusedSubrole = focused.string(kAXSubroleAttribute)
@@ -248,20 +262,36 @@ public final class FocusTracker: FocusTracking {
         context.focusedValue = String(value.prefix(FocusContext.maxValueLength))
       }
     }
-    return context
   }
 }
 
 // MARK: - AXUIElement attribute helpers
 
-extension AXUIElement {
+/// The attribute reads a focus reading makes of an accessibility element, so
+/// a test can answer them without another app.
+protocol AccessibilityElement {
+  /// The type of the elements this one refers to.
+  associatedtype Element: AccessibilityElement
+  /// The element an attribute refers to, such as the focused window.
+  func element(_ attribute: String) -> Element?
+  /// An attribute's value when it is a string.
+  func string(_ attribute: String) -> String?
+  /// An attribute's value when it is a point.
+  func point(_ attribute: String) -> CGPoint?
+  /// An attribute's value when it is a size.
+  func size(_ attribute: String) -> CGSize?
+  /// The element's value as text when it has a textual value.
+  func textValue() -> String?
+}
+
+extension AXUIElement: AccessibilityElement {
   fileprivate func raw(_ attribute: String) -> CFTypeRef? {
     var value: CFTypeRef?
     let result = AXUIElementCopyAttributeValue(self, attribute as CFString, &value)
     return result == .success ? value : nil
   }
 
-  fileprivate func element(_ attribute: String) -> AXUIElement? {
+  func element(_ attribute: String) -> AXUIElement? {
     guard let value = raw(attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else {
       return nil
     }
@@ -270,25 +300,25 @@ extension AXUIElement {
     return element
   }
 
-  fileprivate func string(_ attribute: String) -> String? {
+  func string(_ attribute: String) -> String? {
     guard let value = raw(attribute) else { return nil }
     return value as? String
   }
 
-  fileprivate func point(_ attribute: String) -> CGPoint? {
+  func point(_ attribute: String) -> CGPoint? {
     guard let value = raw(attribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
     var point = CGPoint.zero
     return AXValueGetValue(value as! AXValue, .cgPoint, &point) ? point : nil
   }
 
-  fileprivate func size(_ attribute: String) -> CGSize? {
+  func size(_ attribute: String) -> CGSize? {
     guard let value = raw(attribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
     var size = CGSize.zero
     return AXValueGetValue(value as! AXValue, .cgSize, &size) ? size : nil
   }
 
   /// The element's value as text when it has a textual value.
-  fileprivate func textValue() -> String? {
+  func textValue() -> String? {
     guard let value = raw(kAXValueAttribute) else { return nil }
     if let string = value as? String { return string }
     if let attributed = value as? NSAttributedString { return attributed.string }
