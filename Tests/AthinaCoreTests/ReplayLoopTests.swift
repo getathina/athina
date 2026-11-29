@@ -86,7 +86,7 @@ struct ReplayLoopTests {
     #expect(await h.currentStatus().availability == .ready)
     await h.observe(
       Fixtures.observation(id: 1, at: h.clock.date),
-      calls: { await client.served.count },
+      calls: { await client.servedCount },
       expectCalls: 2
     )
     let suggestion = try #require(await h.nextSuggestion())
@@ -287,7 +287,7 @@ struct ReplayLoopTests {
     let h = await Harness(journal: journal, client: client, settings: settings.mentor)
     await h.observe(
       Fixtures.observation(id: 1, at: h.clock.date),
-      calls: { await client.served.count },
+      calls: { await client.servedCount },
       expectCalls: 2
     )
     let suggestion = try #require(await h.nextSuggestion())
@@ -576,7 +576,7 @@ struct ReplayLoopTests {
         }
       )
       let standing = await h.currentUnderstanding()
-      let before = await client.served.count
+      let before = await client.servedCount
       let expected = before + (verdict.worthALook ? 2 : 1)
       await h.observe(
         Fixtures.observation(
@@ -585,12 +585,14 @@ struct ReplayLoopTests {
           window: "moment \(index)",
           text: "moment \(index)"
         ),
-        calls: { await client.served.count },
+        calls: { await client.servedCount },
         expectCalls: expected
       )
-      let served = await client.served
-      try #require(served.count == expected)
-      #expect(served[before].fixtureName == entry.name)
+      try #require(await client.servedCount == expected)
+      // This moment's calls, newest last, whatever went before them.
+      let served = Array(await client.served.suffix(expected - before))
+      try #require(served.count == expected - before)
+      #expect(served[0].fixtureName == entry.name)
       let status = await h.currentStatus()
       #expect(status.lastTriage?.outcome == (verdict.worthALook ? .candidate : .quiet))
       #expect(status.lastTriage?.detail == verdict.reason.withPlainDashes)
@@ -598,7 +600,7 @@ struct ReplayLoopTests {
       if verdict.worthALook {
         let mentorEntry = mentorEntries[nextMentor % mentorEntries.count]
         nextMentor += 1
-        #expect(served[before + 1].fixtureName == mentorEntry.name)
+        #expect(served[1].fixtureName == mentorEntry.name)
         let reply = try #require(
           (try? mentorEntry.fixture.result.get()).flatMap {
             MentorLoop.decode(MentorVerdict.self, from: $0)
@@ -721,7 +723,7 @@ struct ReplayLoopTests {
     // the refresh gate can make a call.
     await h.observe(
       Fixtures.observation(id: 1, at: clock.date, reason: .floor),
-      calls: { await client.served.count },
+      calls: { await client.servedCount },
       expectCalls: 1
     )
 
