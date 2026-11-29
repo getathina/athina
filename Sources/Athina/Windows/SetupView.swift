@@ -174,7 +174,7 @@ struct ModelPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      SetupHero(icon: .symbol("key.fill"), title: "Connect a model") {
+      SetupHero(icon: .symbol("key.circle.fill"), title: "Connect a model") {
         Text(
           """
           Athina asks the model you choose, with your own API key, and everything it asks is \

@@ -29,8 +29,7 @@ struct PermissionsPage: View {
           PermissionRows(permissions: Permission.required)
         },
         label: {
-          Text("Required to watch")
-            .accessibilityAddTraits(.isHeader)
+          SetupCardTitle("Required to watch")
         }
       )
 
@@ -40,8 +39,7 @@ struct PermissionsPage: View {
         },
         label: {
           VStack(alignment: .leading, spacing: 2) {
-            Text("Optional, for talking back")
-              .accessibilityAddTraits(.isHeader)
+            SetupCardTitle("Optional, for talking back")
             Text(
               """
               Hold the talk-back shortcut, set in General settings, to answer or ask about a \
