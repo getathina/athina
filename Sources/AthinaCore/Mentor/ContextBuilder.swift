@@ -81,7 +81,7 @@ public enum RollingWindow {
     public var truncated: Bool
 
     /// Creates an entry from an observation and the text kept from it.
-    public init(observation: ActivityObservation, text: String, truncated: Bool) {
+    public init(observation: WindowObservation, text: String, truncated: Bool) {
       observationID = observation.id
       timestamp = observation.timestamp
       appName = observation.focus.appName
@@ -125,6 +125,25 @@ public enum RollingWindow {
   /// With `countingAfter`, only those with a greater id are counted.
   public static func fill(
     observations: [ActivityObservation],
+    now: Date,
+    duration: TimeInterval,
+    tokenBudget: Int,
+    maxEntries: Int = 40,
+    countingAfter cursor: Int64? = nil
+  ) -> (entries: [Entry], leftOut: Int) {
+    fill(
+      observations: observations.map(WindowObservation.init),
+      now: now,
+      duration: duration,
+      tokenBudget: tokenBudget,
+      maxEntries: maxEntries,
+      countingAfter: cursor
+    )
+  }
+
+  /// `fill` over the slim rows the journal's window read returns.
+  public static func fill(
+    observations: [WindowObservation],
     now: Date,
     duration: TimeInterval,
     tokenBudget: Int,
