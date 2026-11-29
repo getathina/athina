@@ -70,11 +70,63 @@ import Testing
     #expect(
       UserFacing.sentence(for: Self.errors[7], provider: .anthropic).contains("run out of credit")
     )
-    #expect(
-      UserFacing.sentence(for: Self.errors[8], provider: .anthropic)
-        == "Anthropic refused the request."
-    )
     #expect(UserFacing.sentence(for: Self.errors[5], provider: .openAI).contains("busy"))
+  }
+
+  /// A refused or oversized request says what to try next, not only that it
+  /// failed.
+  @Test(arguments: [
+    (
+      ClaudeClientError.api(status: 413, type: "request_too_large", message: "too large"),
+      "The request was too large for Anthropic to accept. Try again with less on the screen."
+    ),
+    (
+      ClaudeClientError.api(
+        status: 400,
+        type: "invalid_request_error",
+        message: "max_tokens: too large"
+      ),
+      "Anthropic refused the request. Try again, or choose another model in Models settings."
+    ),
+  ])
+  func aRefusedRequestSaysWhatToTry(error: ClaudeClientError, sentence: String) {
+    #expect(UserFacing.sentence(for: error, provider: .anthropic) == sentence)
+  }
+
+  /// A question held back says what lets Athina ask it, not only why it
+  /// waited.
+  @Test(arguments: [
+    (
+      MentorScheduler.Hold.paused,
+      "Athina did not ask: it is paused. Choose Resume Watching in the Athina menu, then ask again."
+    ),
+    (.idle, "Athina did not ask: it is idle. Ask again in a moment."),
+    (
+      .excludedApp,
+      """
+      Athina did not ask: the app in front is excluded. Ask from another app, or remove this one \
+      from Excluded apps in Privacy settings.
+      """
+    ),
+    (
+      .waitingForPermissions,
+      "Athina did not ask: it is waiting for permissions. Choose Permissions in the Athina menu."
+    ),
+    (.notSensing, "Athina did not ask: it is not watching right now. Ask again in a moment."),
+    (
+      .callInFlight,
+      "Athina did not ask: it was still waiting for an earlier answer. Ask again in a moment."
+    ),
+    (
+      .noContextsDeclared,
+      """
+      Athina did not ask: it mentors only inside your contexts, and none is declared. Add one in \
+      Mentoring settings.
+      """
+    ),
+  ])
+  func aHeldQuestionSaysWhatLetsItAsk(hold: MentorScheduler.Hold, sentence: String) {
+    #expect(UserFacing.sentence(for: hold) == sentence)
   }
 
   /// A follow-up journals `description`; reading it back gives the same

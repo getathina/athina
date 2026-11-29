@@ -1612,13 +1612,7 @@ final class AppState {
   private func pushToTalkPressed() {
     guard talkBack.acceptsAQuestion else { return }
     guard settings.hasConsent else {
-      toast.showNote(
-        """
-        Athina is not listening: it is not allowed to watch. Choose Allow Watching in the \
-        Athina menu.
-        """,
-        untilClicked: true
-      )
+      toast.showNote(AppState.notListeningNote(for: .waitingForConsent), untilClicked: true)
       return
     }
     guard activeSuggestion != nil || lastShownSuggestion != nil else {
@@ -1655,10 +1649,10 @@ final class AppState {
     guard mode.isActive, !isPaused else {
       // A pause holds from the moment it is asked for, before the mode it
       // brings arrives.
-      let sensing = isPaused ? SensingMode.paused : mode
-      let reason =
-        sensing == .excluded ? "not watching the app in front" : sensing.label.lowercased()
-      toast.showNote("Athina is \(reason), so it is not listening.")
+      toast.showNote(
+        AppState.notListeningNote(for: isPaused ? .paused : mode),
+        untilClicked: true
+      )
       return
     }
     guard let suggestion = suggestionToTalkTo() else { return }
@@ -1671,7 +1665,10 @@ final class AppState {
       AppState.log.error(
         "listening failed to start: \(String(describing: error), privacy: .public)"
       )
-      toast.showNote("Could not start listening: \(error).")
+      toast.showNote(
+        "Athina could not start listening. Hold the shortcut to try again.",
+        untilClicked: true
+      )
       return
     }
     presses += 1
@@ -1685,6 +1682,40 @@ final class AppState {
       try? await clock.sleep(for: .seconds(SpeechListener.maxDuration))
       guard !Task.isCancelled, let self, case .listening = self.talkBack else { return }
       self.pushToTalkReleased()
+    }
+  }
+
+  /// Why a press is not listening while sensing does not run, and what lets
+  /// it listen.
+  private static func notListeningNote(for mode: SensingMode) -> String {
+    switch mode {
+    case .paused:
+      """
+      Athina is paused, so it is not listening. Choose Resume Watching in the Athina menu, then \
+      hold the shortcut again.
+      """
+    case .excluded:
+      """
+      Athina is not watching the app in front, so it is not listening. Switch to another app, \
+      then hold the shortcut again.
+      """
+    case .waitingForPermissions:
+      """
+      Athina is waiting for permissions, so it is not listening. Choose Permissions in the \
+      Athina menu.
+      """
+    case .waitingForConsent:
+      """
+      Athina is not listening: it is not allowed to watch. Choose Allow Watching in the Athina \
+      menu.
+      """
+    case .idle:
+      "Athina is idle, so it is not listening. Hold the shortcut again in a moment."
+    case .stopped, .watching, .accessibilityOnly, .screenOnly:
+      """
+      Athina is not watching right now, so it is not listening. Hold the shortcut again in a \
+      moment.
+      """
     }
   }
 
@@ -1815,7 +1846,10 @@ final class AppState {
     settlePress(match, for: suggestion)
     guard let text, let match else {
       lastTranscript = TranscriptRecord(at: clock.date, text: text ?? "", handling: "nothing heard")
-      toast.showNote("Athina did not catch that.")
+      toast.showNote(
+        "Athina did not catch that. Hold the shortcut and speak again.",
+        untilClicked: true
+      )
       return
     }
     switch match {

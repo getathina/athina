@@ -13,7 +13,7 @@ import Testing
 @MainActor
 struct TalkBackPressTests {
   /// What the toast says when a press heard nothing.
-  static let notCaught = "Athina did not catch that."
+  static let notCaught = "Athina did not catch that. Hold the shortcut and speak again."
 
   @Test func oneHoldRecordsThroughTheGraceAndActsOnItsTranscript() async throws {
     let talk = try TalkBack()
@@ -201,7 +201,10 @@ struct TalkBackPressTests {
   /// says what it says once sensing is paused.
   @Test(arguments: [false, true])
   func nothingIsRecordedAfterPauseWhicheverComesFirst(inOneTurn: Bool) async throws {
-    let paused = "Athina is paused, so it is not listening."
+    let paused = """
+      Athina is paused, so it is not listening. Choose Resume Watching in the Athina menu, then \
+      hold the shortcut again.
+      """
 
     let pausedFirst = try TalkBack(toastUp: true)
     pausedFirst.state.hotKeyPressed(.pause)

@@ -45,26 +45,32 @@ public enum UserFacing {
     case .noAPIKey:
       "Athina did not ask: there is no API key. Add one in Models settings."
     case .paused:
-      "Athina did not ask: it is paused."
+      "Athina did not ask: it is paused. Choose Resume Watching in the Athina menu, then ask again."
     case .interrupted:
       "Athina did not ask: watching stopped or the journal was cleared meanwhile. Ask again."
     case .idle:
-      "Athina did not ask: it is idle."
+      "Athina did not ask: it is idle. Ask again in a moment."
     case .excludedApp:
-      "Athina did not ask: the app in front is excluded."
+      """
+      Athina did not ask: the app in front is excluded. Ask from another app, or remove this one \
+      from Excluded apps in Privacy settings.
+      """
     case .waitingForPermissions:
-      "Athina did not ask: it is waiting for permissions."
+      "Athina did not ask: it is waiting for permissions. Choose Permissions in the Athina menu."
     case .notSensing:
-      "Athina did not ask: it is not watching right now."
+      "Athina did not ask: it is not watching right now. Ask again in a moment."
     case .callInFlight:
-      "Athina did not ask: it was still waiting for an earlier answer."
+      "Athina did not ask: it was still waiting for an earlier answer. Ask again in a moment."
     case .spendCapReached(let until):
       """
       Athina did not ask: this hour's spend limit is reached. It can ask again at \
       \(until.formatted(date: .omitted, time: .shortened)).
       """
     case .noContextsDeclared:
-      "Athina did not ask: it mentors only inside your contexts, and none is declared."
+      """
+      Athina did not ask: it mentors only inside your contexts, and none is declared. Add one in \
+      Mentoring settings.
+      """
     case .notAChangeMoment, .stale, .tooSoon, .nearIdentical:
       "Athina did not ask this time. Try again in a moment."
     }
@@ -184,7 +190,7 @@ public enum UserFacing {
         settings.
         """
     case (413, _), (_, "request_too_large"):
-      return "The request was too large for \(name) to accept."
+      return "The request was too large for \(name) to accept. Try again with less on the screen."
     case (429, _), (_, "rate_limit_error"):
       return "\(name) is limiting requests from this API key. Try again in a minute."
     case (529, _), (_, "overloaded_error"):
@@ -194,7 +200,7 @@ public enum UserFacing {
     case (500..., _):
       return "\(name) had a problem answering. Try again in a minute."
     default:
-      return "\(name) refused the request."
+      return "\(name) refused the request. Try again, or choose another model in Models settings."
     }
   }
 }

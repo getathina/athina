@@ -457,6 +457,7 @@ struct PrivacySettings: View {
 
   @State private var showAdd = false
   @State private var removals = RemovalUndo<String>()
+  @State private var pauseRefusal: String?
 
   var body: some View {
     @Bindable var state = state
@@ -507,13 +508,18 @@ struct PrivacySettings: View {
                 title: "Pause shortcut",
                 identifier: "privacy.pauseShortcut",
                 hotKey: $state.settings.pauseShortcut,
+                refusal: $pauseRefusal,
                 conflicts: [state.settings.mentor.pushToTalkHotKey].compactMap { $0 },
-                conflictNote: "This keyboard shortcut is already the talk-back shortcut."
+                conflictNote: "This combination is already the talk-back shortcut. Choose another."
               )
             },
             label: {
               Text("Pause shortcut")
-              if state.isRunning, let key = state.settings.pauseShortcut, !state.hotKeyRegistered {
+              if let pauseRefusal {
+                StatusLabel(pauseRefusal, kind: .warning)
+              } else if state.isRunning, let key = state.settings.pauseShortcut,
+                !state.hotKeyRegistered
+              {
                 StatusLabel(ShortcutProblem.sentence(for: key), kind: .warning)
               }
             }

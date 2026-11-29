@@ -15,6 +15,10 @@
     /// locale other than US English, which the Language row would name had the run asked the Mac
     /// about speech, so that row also proves a hermetic run never asks (docs/e2e.md "Hermetic
     /// runs").
+    ///
+    /// Once Allow is given through the menu item that note names, and a suggestion is up, the
+    /// notes talking back leaves say what to do next as well: a press that heard nothing says to
+    /// hold the shortcut and speak again, and a press while paused names Resume Watching.
     @Test func `toast-note-dismissal`() async {
       await Run.scenario(
         "toast-note-dismissal",
@@ -91,6 +95,71 @@
           try await control.outsideClick(x: 40, y: 400)["heard"]?.bool
         )
         run.check("the click takes the note down", true, try await noteUp(false))
+
+        // Allow, by the step the note named, and a suggestion to talk back to.
+        _ = try await control.menu(press: "Allow Watching…")
+        let consentWindow = "Athina and Your Privacy"
+        guard try await control.waitWindow(consentWindow, timeout: 5),
+          try await control.click(.identifier("consent.allow", in: consentWindow)).ok,
+          try await control.waitSetting("consent.answer", equals: .string("allowed")).ok,
+          try await control.waitWindow(consentWindow, present: false, timeout: 5)
+        else { throw AppProcess.Failure("Allow could not be given from the menu") }
+        _ = try await run.scriptedToast()
+        // The newest announcement so far, the one before whatever a press brings.
+        let newestAnnouncement = {
+          var newest: Int?
+          while let next = try await control.waitEvent("announcement", after: newest, timeout: 0.5)
+          {
+            newest = next.sequence
+          }
+          return newest
+        }
+        // The note a press brings, as the toast shows it and VoiceOver reads it word for word:
+        // `line` once it is among what VoiceOver heard after `before`, else everything it heard.
+        let noteAfter = { (line: String, before: Int?) in
+          var heard: [String] = []
+          var last = before
+          while let next = try await control.waitEvent(
+            "announcement",
+            after: last,
+            timeout: heard.isEmpty ? 5 : 1
+          ) {
+            last = next.sequence
+            heard.append(next.event["text"] ?? "")
+            if heard.last == line { return line }
+          }
+          return heard.isEmpty ? "no note" : heard.joined(separator: " | ")
+        }
+
+        let notCaught = "Athina did not catch that. Hold the shortcut and speak again."
+        let beforeNotCaught = try await newestAnnouncement()
+        run.check(
+          "a press and release of the talk-back shortcut is heard",
+          true,
+          try await control.hotKey("talk-back").ok
+        )
+        run.check(
+          "a press that heard nothing says to speak again",
+          notCaught,
+          try await noteAfter(notCaught, beforeNotCaught)
+        )
+
+        let paused = """
+          Athina is paused, so it is not listening. Choose Resume Watching in the Athina menu, \
+          then hold the shortcut again.
+          """
+        run.check(
+          "a press of the pause shortcut is heard",
+          true,
+          try await control.hotKey("pause").ok
+        )
+        let beforePaused = try await newestAnnouncement()
+        _ = try await control.hotKey("talk-back")
+        run.check(
+          "a press while paused names Resume Watching",
+          paused,
+          try await noteAfter(paused, beforePaused)
+        )
       }
     }
   }

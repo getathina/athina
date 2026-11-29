@@ -3,13 +3,14 @@
   import Testing
 
   extension Scenarios {
-    /// The Settings shortcut recorders record, refuse the other shortcut with an alert, and clear
-    /// on Delete.
+    /// The Settings shortcut recorders record, refuse the other shortcut beside the recorder, and
+    /// clear on Delete.
     ///
     /// The keyboard shortcut recorders in Settings (docs/mentor-loop.md "Keyboard shortcuts"):
     /// Settings > General's talk-back recorder takes a combination pressed while it records into
-    /// the settings, refuses the pause shortcut's combination with an alert that says why, keeping
-    /// what it had, and clears on Delete; Settings > Privacy's pause recorder clears on Delete
+    /// the settings, refuses the pause shortcut's combination with a line under the recorder that
+    /// says why and what to do, with no alert, keeping what it had, and clears on Delete, which
+    /// takes the line away; Settings > Privacy's pause recorder clears on Delete
     /// too, which turns the pause shortcut off while settings.json keeps its combination for
     /// earlier builds, and records it again. Every click is simulated inside Athina, through
     /// AppKit's own event path, and every key press is posted to its event queue (`key`), where
@@ -33,16 +34,12 @@
 
         let talkBackField = { try await control.first(talkBackRecorder)?.value ?? "" }
         let pauseField = { try await control.first(pauseRecorder)?.value ?? "" }
-        // The window level of the General window, which a hermetic run keeps below the desktop
-        // picture whatever the app asks for, such as the modal level AppKit raises a window to
-        // while an alert's sheet runs on it.
-        let generalLevel = {
-          try await control.windows().first { $0.title == "General" }?.level
-        }
         let sheets = { try await control.find(.role("AXSheet", in: "General")).count }
         let texts = { (window: String) in
           try await control.find(.role("AXStaticText", in: window)).map(\.value)
         }
+        let refusal = "This combination is already the pause shortcut. Choose another."
+        let showsRefusal = { try await texts("General").contains(refusal) }
         // The menu's Pause Watching or Resume Watching, whichever it offers.
         let menuToggle = {
           try await control.menu().first {
@@ -77,31 +74,20 @@
         )
         run.check("the recorder shows it", "⌃⌥⌘T", try await run.settled("⌃⌥⌘T", talkBackField))
 
-        // 2 the pause shortcut's combination is refused with an alert.
-        let parked = try await generalLevel()
+        // 2 the pause shortcut's combination is refused beside the recorder.
         run.check(
           "a click on the talk-back recorder lands",
           true,
           try await control.click(talkBackRecorder).ok
         )
         _ = try await control.key(keyP, holding: held, in: "General")
-        run.check("an alert comes up over the pane", 1, try await run.settled(1, sheets))
         run.check(
-          "the alert says the pause shortcut has it",
+          "the pane says under the recorder why and what to do",
           true,
-          try await texts("General").contains(
-            "This keyboard shortcut is already the pause shortcut."
-          )
+          try await run.settled(true, showsRefusal)
         )
-        run.check("the pane stays parked while the alert is up", parked, try await generalLevel())
+        run.check("no alert comes up over the pane", 0, try await sheets())
         try await run.checkpoint("General", "talk-back-refused")
-        run.check(
-          "a click on the alert's OK lands",
-          true,
-          try await control.click(.role("AXButton", label: "OK", in: "General")).ok
-        )
-        run.check("the alert goes", 0, try await run.settled(0, sheets))
-        run.check("the pane stays parked once it has gone", parked, try await generalLevel())
         run.check(
           "the settings keep the talk-back shortcut",
           talkBack,
@@ -126,6 +112,7 @@
           try await control.waitSetting("mentor.pushToTalkHotKey", equals: .null).ok
         )
         run.check("the recorder is empty", "", try await run.settled("", talkBackField))
+        run.check("the refusal goes with it", false, try await run.settled(false, showsRefusal))
         _ = try await control.key(escape, in: "General")
 
         // 4 Delete clears the pause shortcut.
