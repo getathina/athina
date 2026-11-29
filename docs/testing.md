@@ -43,7 +43,8 @@ every anchor rejection, a callout aging out, transcript matching, the follow-up
 prompt and gate, the toast rule for voice input, the whole loop against a
 scripted client, follow-ups included, and the whole loop against the committed
 replay fixtures, replayed strictly, a region and a follow-up answer included,
-and every time-based behavior of the loop on the test clock), Vision OCR on a
+every time-based behavior of the loop on the test clock, and the sensing loop
+on the test clock with a fake for every sense), Vision OCR on a
 drawn bitmap, and talking back from the key going down to the transcript,
 through the app's own code (`Tests/AthinaTests`) with a stand-in for the
 microphone and recognizer, so they need no
