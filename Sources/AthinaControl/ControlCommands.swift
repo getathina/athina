@@ -4,6 +4,7 @@ import AthinaControlProtocol
 import AthinaCore
 import CoreGraphics
 import Foundation
+import SnapshotDiff
 
 /// The control API's commands, run on the main actor one at a time.
 ///
@@ -571,8 +572,8 @@ final class ControlCommands {
   ///
   /// The path is absolute, ends in .png, and is new, since a checkpoint never
   /// replaces a file. With `appearance=light` or `dark`, the app is drawn in
-  /// that appearance for the picture and given its own back after it, so a
-  /// scenario can take a state in both.
+  /// that appearance for the picture (`agreedCapture`) and given its own back
+  /// after it, so a scenario can take a state in both.
   private func snapshot(_ request: ControlRequest) async throws -> ControlReply {
     guard let title = try request.string("window"),
       let window = AppAccessibility.windows(titled: title).first
@@ -588,13 +589,15 @@ final class ControlCommands {
       return .error("snapshot appearance= is light or dark, not \(appearance)")
     }
     let previous = NSApp.appearance
-    if let name = appearance.flatMap({ appearances[$0] }) {
-      NSApp.appearance = NSAppearance(named: name)
-    }
     defer { NSApp.appearance = previous }
     do {
       await drawnIn(window)
-      let capture = try await host.controlCapture(window)
+      let capture: ControlCapture
+      if let name = appearance.flatMap({ appearances[$0] }) {
+        capture = try await agreedCapture(of: window, in: name)
+      } else {
+        capture = try await host.controlCapture(window)
+      }
       let image = capture.image
       guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
       else {
@@ -610,6 +613,53 @@ final class ControlCommands {
     } catch {
       return .error("snapshot failed: \(error.localizedDescription)")
     }
+  }
+
+  /// A capture of `window` with the app drawn in `appearance`.
+  ///
+  /// A switch to another appearance can leave a window drawn one of two ways
+  /// until the next one. With a sheet up, the dimmed title and toolbar icons of
+  /// the window behind it now and then keep the vibrant blending of an active
+  /// window's title bar rather than the plain drawing of an inactive app's, as
+  /// a hermetic run's always is, and they do every time the app is switched
+  /// away and back before AppKit has drawn the appearance in between. Both hold
+  /// still, so a capture settles on either. So when the window is drawn in the
+  /// other appearance now, it is taken until two switches to `appearance` in a
+  /// row give the same picture by the rule `test-e2e` compares two runs'
+  /// checkpoints with, each after a switch to the other appearance that is
+  /// settled too, which clears the vibrant drawing, and the first of the two is
+  /// kept, or the third take, marked unsettled, when no two agree. A window
+  /// already drawn in `appearance` switches nothing, and one that moves on its
+  /// own never settles, so each is taken once.
+  private func agreedCapture(
+    of window: NSWindow,
+    in appearance: NSAppearance.Name
+  ) async throws -> ControlCapture {
+    let other: NSAppearance.Name = appearance == .darkAqua ? .aqua : .darkAqua
+    let switches = window.effectiveAppearance.bestMatch(from: [appearance, other]) != appearance
+    NSApp.appearance = NSAppearance(named: appearance)
+    var earlier = try await host.controlCapture(window)
+    guard switches, earlier.settled else { return earlier }
+    for _ in 1..<3 {
+      NSApp.appearance = NSAppearance(named: other)
+      _ = try await host.controlCapture(window)
+      NSApp.appearance = NSAppearance(named: appearance)
+      let capture = try await host.controlCapture(window)
+      if Self.samePicture(earlier, capture) { return earlier }
+      earlier = capture
+    }
+    return ControlCapture(image: earlier.image, settled: false)
+  }
+
+  /// Whether two settled captures are the same picture by the rule `test-e2e`
+  /// compares two runs' checkpoints with.
+  private static func samePicture(_ first: ControlCapture, _ second: ControlCapture) -> Bool {
+    guard first.settled, second.settled,
+      let before = try? Bitmap(first.image),
+      let after = try? Bitmap(second.image)
+    else { return false }
+    let tolerance = SnapshotComparison.defaultTolerance
+    return !SnapshotComparison.status(before, after, tolerance: tolerance).isDrift
   }
 
   /// Waits, for up to two seconds, until the window server has finished drawing
