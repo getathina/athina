@@ -14,6 +14,7 @@ struct GeneralSettings: View {
   var body: some View {
     @Bindable var state = state
     Form {
+      SettingsSaveFailureSection()
       Section {
         Toggle(isOn: $state.settings.mentor.enabled) {
           Text("Offer suggestions")

@@ -140,6 +140,30 @@ struct SettingsView: View {
   }
 }
 
+/// The line at the top of every Settings pane while the settings cannot be
+/// saved, which ends once a later save succeeds.
+struct SettingsSaveFailureSection: View {
+  /// What the line says, and VoiceOver as it appears.
+  static let sentence =
+    """
+    Settings could not be saved on this Mac, so Athina opens with the earlier ones next time. \
+    Check that the disk has free space, then change a setting to try again.
+    """
+
+  @Environment(AppState.self)
+  private var state
+
+  var body: some View {
+    if let failure = state.settingsSaveFailure {
+      Section {
+        // The code's own text stays a tooltip away, as a failed key save's does.
+        StatusLabel(Self.sentence, kind: .error)
+          .help(failure)
+      }
+    }
+  }
+}
+
 extension Text {
   /// Text with a link to another Settings pane in it (`SettingsPane.link`),
   /// from Markdown.
@@ -489,6 +513,7 @@ struct PrivacySettings: View {
   var body: some View {
     @Bindable var state = state
     Form {
+      SettingsSaveFailureSection()
       Section(
         content: {
           LabeledContent(

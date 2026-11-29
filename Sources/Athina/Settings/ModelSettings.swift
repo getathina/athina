@@ -12,6 +12,7 @@ struct ModelSettings: View {
     @Bindable var state = state
     let provider = state.settings.mentor.provider
     Form {
+      SettingsSaveFailureSection()
       ProviderSection()
       SpendSection()
 

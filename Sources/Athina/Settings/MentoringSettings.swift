@@ -7,6 +7,7 @@ import SwiftUI
 struct MentoringSettings: View {
   var body: some View {
     Form {
+      SettingsSaveFailureSection()
       MentorshipContextsSection()
       SuggestionsSection()
       NeverRulesSection()
