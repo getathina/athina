@@ -62,7 +62,9 @@ Tests/AthinaCoreTests         Swift Testing suites for the pure parts, with JSON
 Captures are triggered by app or window switches (after `focusSettleDelay`), by
 input bursts settling (`inputSettleDelay`), by a slow floor cadence
 (`floorInterval`) while active, or manually. Nothing runs while paused, idle,
-on an excluded app, or without permissions. `minCaptureInterval` bounds the rate.
+on an excluded app, or without permissions, and back from any of them only a
+manual capture comes before `focusSettleDelay` has passed, whatever fell due
+meanwhile and whatever the other delays. `minCaptureInterval` bounds the rate.
 A capture consumes only the triggers noted before it started: a switch, input,
 or manual request that lands while one is in flight stays pending, so the next
 capture follows it under the same delays.

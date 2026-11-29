@@ -23,6 +23,10 @@ public struct CaptureScheduler: Equatable, Sendable {
   /// When the scheduler was last activated, the base of the floor interval
   /// until the first capture finishes.
   public private(set) var activatedAt: Date?
+  /// When the scheduler was last activated after being active before, a
+  /// return from a pause, idle, an excluded app, or missing permissions or
+  /// consent, until a capture started after it finishes; nil otherwise.
+  public private(set) var returnedAt: Date?
   /// When the last capture finished, or nil before the first.
   public private(set) var lastCaptureAt: Date?
   /// The time of the latest keyboard or mouse input noted.
@@ -47,11 +51,14 @@ public struct CaptureScheduler: Equatable, Sendable {
   /// Activation queues a prompt capture (as if focus changed) so resuming or
   /// regaining permissions shows something soon.
   ///
+  /// Every activation after the first is a return, and until its first
+  /// capture nothing but a manual request captures before focus has settled.
   /// Deactivation clears every pending trigger.
   public mutating func setActive(_ active: Bool, at now: Date) {
     guard active != isActive else { return }
     isActive = active
     if active {
+      if activatedAt != nil { returnedAt = now }
       activatedAt = now
       pendingFocusChangeAt = now
     } else {
@@ -97,13 +104,21 @@ public struct CaptureScheduler: Equatable, Sendable {
     if let manualRequestedAt, manualRequestedAt <= startedAt {
       self.manualRequestedAt = nil
     }
+    if let returnedAt, returnedAt <= startedAt {
+      self.returnedAt = nil
+    }
   }
 
   /// The next capture that would fall due and why, ignoring whether it is already due.
   public func nextDue(now: Date) -> (at: Date, reason: CaptureReason)? {
     guard isActive else { return nil }
     let s = settings
-    let earliest = lastCaptureAt.map { $0.addingTimeInterval(s.minCaptureInterval) } ?? .distantPast
+    var earliest = lastCaptureAt.map { $0.addingTimeInterval(s.minCaptureInterval) } ?? .distantPast
+    // Back from a stop, whatever fell due while sensing was off waits with
+    // the rest for focus to settle; only a manual request is sooner.
+    if let returnedAt {
+      earliest = max(earliest, returnedAt.addingTimeInterval(s.focusSettleDelay))
+    }
 
     var candidates: [(at: Date, reason: CaptureReason, priority: Int)] = []
     if manualRequested {
