@@ -1,6 +1,7 @@
 import AthinaCore
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AthinaE2E
@@ -10,11 +11,9 @@ import Testing
 ///
 /// These run each query against a journal `Journal` itself just created and
 /// migrated.
-@Suite struct JournalDatabaseTests {
+@Suite(.temporaryDirectory) struct JournalDatabaseTests {
   private func temporaryJournal() throws -> (Journal, JournalDatabase) {
-    let directory = FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-e2e-tests-\(UUID().uuidString)")
-    let url = directory.appendingPathComponent("journal.sqlite")
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
     let journal = try Journal(url: url)
     return (journal, JournalDatabase(path: url.path))
   }

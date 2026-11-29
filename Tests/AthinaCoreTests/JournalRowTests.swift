@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AthinaCore
@@ -7,16 +8,14 @@ import Testing
 /// How the journal reads its rows back: every field of every record by its
 /// column's name, and a row whose value only a newer build knows left out
 /// rather than read as a plausible guess.
-@Suite struct JournalRowTests {
+@Suite(.temporaryDirectory) struct JournalRowTests {
   private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
   /// A value no build of this one knows, as a newer build might write it.
   private static let newer = "fromANewerBuild"
 
   /// A journal on disk, so a test can change a row behind its back.
   private func journalOnDisk() throws -> (Journal, URL) {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-rows-\(UUID().uuidString)")
-      .appendingPathComponent("journal.sqlite")
+    let url = TemporaryDirectory.url.appendingPathComponent("journal.sqlite")
     return (try Journal(url: url), url)
   }
 

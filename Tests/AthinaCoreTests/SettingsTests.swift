@@ -1,15 +1,14 @@
 import Carbon.HIToolbox
 import Foundation
 import KeyboardShortcuts
+import TestSupport
 import Testing
 
 @testable import AthinaCore
 
-@Suite struct SettingsStoreTests {
+@Suite(.temporaryDirectory) struct SettingsStoreTests {
   private func temporaryURL() -> URL {
-    FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-tests-\(UUID().uuidString)")
-      .appendingPathComponent("settings.json")
+    TemporaryDirectory.url.appendingPathComponent("settings.json")
   }
 
   @Test func missingFileYieldsDefaults() {
@@ -301,10 +300,8 @@ import Testing
     #expect(named.isEmpty, "set these in everyFieldChanged: \(named)")
   }
 
-  @Test func everyFieldSurvivesASaveAndLoad() throws {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("athina-tests-\(UUID().uuidString)")
-      .appendingPathComponent("settings.json")
+  @Test(.temporaryDirectory) func everyFieldSurvivesASaveAndLoad() throws {
+    let url = TemporaryDirectory.url.appendingPathComponent("settings.json")
     let store = SettingsStore(url: url)
     try store.save(everyFieldChanged)
     #expect(store.load() == everyFieldChanged)

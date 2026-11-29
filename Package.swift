@@ -117,7 +117,10 @@ let package = Package(
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
       ]
     ),
-    .testTarget(name: "SnapshotDiffTests", dependencies: ["SnapshotDiff"]),
+    // What the test targets share: TemporaryDirectory, the directory each
+    // test gets and that is removed when the test ends.
+    .target(name: "TestSupport", path: "Tests/TestSupport"),
+    .testTarget(name: "SnapshotDiffTests", dependencies: ["SnapshotDiff", "TestSupport"]),
     // athina-drive's command line, parsed without touching the screen.
     .testTarget(name: "AthinaDriveTests", dependencies: ["AthinaDrive"]),
     .testTarget(
@@ -125,7 +128,7 @@ let package = Package(
       // journal the app itself just created, not a hand-written schema;
       // AthinaControlProtocol for the name a bundle with the control API carries.
       name: "AthinaE2ETests",
-      dependencies: ["AthinaE2E", "AthinaCore", "AthinaControlProtocol"]
+      dependencies: ["AthinaE2E", "AthinaCore", "AthinaControlProtocol", "TestSupport"]
     ),
     .testTarget(
       name: "AthinaControlTests",
@@ -136,6 +139,7 @@ let package = Package(
       // GRDB for the tests that write a journal as an older build left it.
       dependencies: [
         "AthinaCore",
+        "TestSupport",
         .product(name: "GRDB", package: "GRDB.swift"),
         .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"),
       ],

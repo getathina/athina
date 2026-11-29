@@ -1,11 +1,12 @@
 import Foundation
+import TestSupport
 import Testing
 
 /// When the harness rebuilds the app (`sources_newer_than_build` in
 /// `scripts/e2e/lib/harness.sh`, and the stamp `scripts/bundle.sh` writes), on
 /// files of each test's own with explicit modification times and a stand-in
 /// `swift`, so no test waits on the clock or touches a real build.
-@Suite struct BuildStampTests {
+@Suite(.temporaryDirectory) struct BuildStampTests {
   private static let repository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()  // AthinaE2ETests
     .deletingLastPathComponent()  // Tests
@@ -13,8 +14,7 @@ import Testing
   private static let library = repository.appendingPathComponent("scripts/e2e/lib/harness.sh").path
   private static let bundler = repository.appendingPathComponent("scripts/bundle.sh").path
 
-  private let directory = FileManager.default.temporaryDirectory
-    .appendingPathComponent("athina-build-stamp-\(UUID().uuidString)", isDirectory: true)
+  private let directory = TemporaryDirectory.url
 
   private var sources: URL { directory.appendingPathComponent("Sources", isDirectory: true) }
   private var source: URL { sources.appendingPathComponent("Athina.swift") }
