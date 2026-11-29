@@ -81,7 +81,8 @@ public enum ControlMode: Equatable, Sendable {
     compiledIn: Bool,
     inspect: (URL) -> ControlDirectory = ControlDirectory.inspect
   ) {
-    guard let index = arguments.firstIndex(of: ControlMode.flag) else {
+    let argument = LaunchArgument(ControlMode.flag, in: arguments)
+    guard argument.isPresent else {
       self = .off
       return
     }
@@ -93,8 +94,7 @@ public enum ControlMode: Equatable, Sendable {
       self = .refused("\(ControlMode.flag) applies only to \(ModelClientMode.replayFlag)")
       return
     }
-    let value = index + 1 < arguments.count ? arguments[index + 1] : ""
-    guard !value.isEmpty, !value.hasPrefix("--") else {
+    guard let value = argument.value else {
       self = .refused("\(ControlMode.flag) needs the directory the harness made for this run")
       return
     }

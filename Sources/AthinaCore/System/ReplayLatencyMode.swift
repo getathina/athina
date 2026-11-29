@@ -40,7 +40,8 @@ public struct ReplayLatencyMode: Equatable, Sendable {
   ///   - clientMode: The launch's model client mode; the flag is honored only
   ///     in a replay, including one that could not start.
   public init(arguments: [String], clientMode: ModelClientMode) {
-    guard let index = arguments.firstIndex(of: ReplayLatencyMode.flag) else {
+    let argument = LaunchArgument(ReplayLatencyMode.flag, in: arguments)
+    guard argument.isPresent else {
       self.init()
       return
     }
@@ -48,8 +49,7 @@ public struct ReplayLatencyMode: Equatable, Sendable {
       self.init(refusal: "\(ReplayLatencyMode.flag) applies only to \(ModelClientMode.replayFlag)")
       return
     }
-    let value = index + 1 < arguments.count ? arguments[index + 1] : ""
-    guard let latency = ReplayClaudeClient.Latency(rawValue: value) else {
+    guard let latency = argument.value.flatMap(ReplayClaudeClient.Latency.init(rawValue:)) else {
       let choices = ReplayClaudeClient.Latency.allCases.map(\.rawValue).joined(separator: " or ")
       self.init(refusal: "\(ReplayLatencyMode.flag) needs \(choices)")
       return

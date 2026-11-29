@@ -45,18 +45,12 @@ public enum ClockMode: Equatable, Sendable {
   ///   - clientMode: The launch's model client mode; the flags are honored
   ///     only in a replay, including one that could not start.
   public init(arguments: [String], clientMode: ModelClientMode) {
-    func value(after flag: String) -> String?? {
-      guard let index = arguments.firstIndex(of: flag) else { return nil }
-      guard index + 1 < arguments.count else { return .some(nil) }
-      let next = arguments[index + 1]
-      return next.hasPrefix("--") || next.isEmpty ? .some(nil) : .some(next)
-    }
-    let scaleValue = value(after: ClockMode.scaleFlag)
-    let advanceValue = value(after: ClockMode.advanceFlag)
+    let scaleArgument = LaunchArgument(ClockMode.scaleFlag, in: arguments)
+    let advanceArgument = LaunchArgument(ClockMode.advanceFlag, in: arguments)
     guard clientMode.isOffline else {
       let given = [
-        scaleValue.map { _ in ClockMode.scaleFlag },
-        advanceValue.map { _ in ClockMode.advanceFlag },
+        scaleArgument.isPresent ? ClockMode.scaleFlag : nil,
+        advanceArgument.isPresent ? ClockMode.advanceFlag : nil,
       ].compactMap { $0 }
       self =
         given.isEmpty
@@ -70,8 +64,9 @@ public enum ClockMode: Equatable, Sendable {
       return
     }
     var scale = 1.0
-    if let scaleValue {
-      guard let text = scaleValue, let parsed = Double(text), ClockMode.scaleRange.contains(parsed)
+    if scaleArgument.isPresent {
+      guard let text = scaleArgument.value, let parsed = Double(text),
+        ClockMode.scaleRange.contains(parsed)
       else {
         self = .replay(
           scale: 1,
@@ -87,8 +82,8 @@ public enum ClockMode: Equatable, Sendable {
       scale = parsed
     }
     var ahead: TimeInterval = 0
-    if let advanceValue {
-      guard let text = advanceValue,
+    if advanceArgument.isPresent {
+      guard let text = advanceArgument.value,
         let parsed = ClockInterval.seconds(from: text),
         ClockMode.accepts(advance: parsed)
       else {
