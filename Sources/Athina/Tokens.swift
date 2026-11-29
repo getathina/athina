@@ -8,7 +8,8 @@ import SwiftUI
 /// The accent is `AccentColor` in `Resources/Assets.xcassets`, because AppKit
 /// reads it from there; these are drawn only by Athina's own views, so they
 /// live here and a test process draws them too. Text, backgrounds and status
-/// are the system's colours, never these.
+/// are the system's colours, never these, but for the secondary lines on the
+/// toast's glass (`secondaryLabelOnGlass`).
 enum AthinaColor {
   /// The callout's stroke: Athina pointing at a spot in another app's window.
   ///
@@ -48,6 +49,23 @@ enum AthinaColor {
 
   /// The glyph on a tile: white clears 3:1 on every tile colour.
   static let onTile = Color.white
+
+  /// The toast's secondary lines on its Liquid Glass, and the symbols beside
+  /// them: the kind and app, what the callout outlines, the speakers, the
+  /// live transcript, the status and the shortcut hint.
+  ///
+  /// Drawn plain rather than vibrant: on the glass, macOS 27's vibrant
+  /// secondary label falls below 3:1 and the plain system secondary label
+  /// below 4.5:1 in light. These are a step stronger than what macOS 26's
+  /// vibrant secondary label draws there, which leaves room for the glass to
+  /// darken or lighten over a busier desktop before the text falls under
+  /// 4.5:1, and stronger again for Increase Contrast.
+  static let secondaryLabelOnGlass = dynamic(
+    light: (0x000000, 0.6),
+    dark: (0xFFFFFF, 0.64),
+    lightHighContrast: (0x000000, 0.66),
+    darkHighContrast: (0xFFFFFF, 0.72)
+  )
 
   private static let fasterWay = dynamic(
     light: (0x11746B, 1),

@@ -63,8 +63,9 @@ particular to this app:
   Athina never overrides that choice. Beyond the accent, `AthinaColor` in
   `Sources/Athina/Tokens.swift` holds the only other colours Athina draws, and
   only its own views draw them: the callout's pointer, never the accent so it
-  can never read as a focus ring, and the three kind tiles. Text, backgrounds
-  and status stay the system's own colours.
+  can never read as a focus ring, the three kind tiles, and the secondary
+  lines on the toast's glass (below). Text, backgrounds and status otherwise
+  stay the system's own colours.
 - **The toast is a non-activating panel, not a notification.** It floats under
   the menu bar on Liquid Glass and never takes keyboard focus, with corners
   concentric with its small capsule buttons. Because it cannot be focused, the
@@ -79,6 +80,15 @@ particular to this app:
   tile in the kind's own colour beside the kind's name in words, then the
   app; the model's own category is a hover away. While a callout is up, a
   line under the body says what it outlines, since the callout draws no words.
+  Its secondary lines (the kind and app, that line, the speakers, the live
+  transcript, the status and the shortcut hint) draw plain, not vibrant, in
+  `AthinaColor.secondaryLabelOnGlass`: on the glass, macOS 27's vibrant
+  secondary label falls below 3:1 and the plain system one below 4.5:1 in
+  light, while the HIG (Accessibility) asks 4.5:1 of text this size in both
+  appearances and the HIG (Materials) leaves vibrancy in custom views to the
+  app. The colour is a step stronger than macOS 26's vibrant secondary label
+  there, so it keeps 4.5:1 as the glass darkens or lightens over a busier
+  desktop.
   The history window and Never for This in Settings > Mentoring mark each
   suggestion with the same tile and name its kind in words, and the history
   window lists suggestions under the day they were made.
@@ -143,7 +153,8 @@ particular to this app:
   (orange), neutral (grey: the person's own choices, such as an answer to a
   suggestion, and quiet states) and active (red: listening, recording). The
   call tiers' and replay's colors in the debug panel name a kind, not a status.
-  Text uses system text styles and label colors, never fixed point sizes or
+  Text uses system text styles and label colors (but for the toast's
+  secondary lines on its glass, above), never fixed point sizes or
   tertiary text for anything that must be read, and secondary text only for
   hints: what a person must read to decide, such as the consent page's words
   or a permission's purpose, is primary.
