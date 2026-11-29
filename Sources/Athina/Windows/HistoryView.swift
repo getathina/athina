@@ -366,7 +366,7 @@ struct SuggestionDetail: View {
                 } else {
                   exchangeLine(
                     "Athina",
-                    ExchangeEntry.failure(entry, provider: state.settings.mentor.provider),
+                    UserFacing.followUpFailure(entry, provider: state.settings.mentor.provider),
                     at: nil
                   )
                   .help(entry.error ?? "")

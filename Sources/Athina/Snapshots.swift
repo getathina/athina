@@ -1,5 +1,7 @@
 import AppKit
 import AthinaCore
+import AthinaFeatures
+import ComposableArchitecture
 import CoreGraphics
 import CoreServices
 import Foundation
@@ -759,8 +761,22 @@ extension AppState {
         createdAt: (now ?? Snapshots.referenceDate).addingTimeInterval(-7990)
       )
     ]
-    let state = AppState(sampleWithSettings: settings, speechAvailability: speechAvailability)
-    let now = now ?? state.clock.date
+    // A sample's own clock stands still at the reference date.
+    let now = now ?? Snapshots.referenceDate
+    let sampleFrame = SampleFrame.render()
+    var suggestions = SampleSuggestions.make(now: now)
+    // The suggestion about the capture path points at the capture line of the sample frame.
+    let region = sampleFrame.blocks.first { $0.text.contains("capturer.capture") }
+      .map { CalloutRegion(rect: $0.imageRect.insetBy(dx: -6, dy: -5), note: "this capture call") }
+    for index in suggestions.indices where suggestions[index].id == 4 {
+      suggestions[index].region = region
+      suggestions[index].calloutShown = region != nil
+    }
+    let state = AppState(
+      sampleWithSettings: settings,
+      showing: suggestions.first,
+      speechAvailability: speechAvailability
+    )
     let focus = FocusContext(
       timestamp: now,
       // No process has this id, so the Frontmost app card draws its own
@@ -778,7 +794,6 @@ extension AppState {
       focusedValue: SampleFrame.code,
       focusedValueLength: SampleFrame.code.count
     )
-    let sampleFrame = SampleFrame.render()
     state.permissions = PermissionStatus(
       screenRecording: true,
       accessibility: false,
@@ -943,16 +958,7 @@ extension AppState {
     )
     state.timeline = timeline.sorted(by: JournalEntry.newerFirst)
 
-    var suggestions = SampleSuggestions.make(now: now)
-    // The suggestion about the capture path points at the capture line of the sample frame.
-    let region = sampleFrame.blocks.first { $0.text.contains("capturer.capture") }
-      .map { CalloutRegion(rect: $0.imageRect.insetBy(dx: -6, dy: -5), note: "this capture call") }
-    for index in suggestions.indices where suggestions[index].id == 4 {
-      suggestions[index].region = region
-      suggestions[index].calloutShown = region != nil
-    }
     state.journaledSuggestions = suggestions
-    state.activeSuggestion = suggestions.first
     state.followUps =
       SampleSuggestions.followUps(now: now, suggestionID: 3)
       + SampleSuggestions.followUps(now: now, suggestionID: 4)
@@ -1095,13 +1101,20 @@ extension AppState {
         "workspace/mentor/Tests/AthinaCoreTests/Fixtures/Replay",
         isDirectory: true
       )
+    let ahead: TimeInterval = 26 * 3600
+    // The replay's clock runs on the sample's, which stands still, so once
+    // moved ahead it reads exactly this, and the toast shows the suggestion
+    // the live sample lists first.
+    let date = Snapshots.referenceDate.addingTimeInterval(ahead)
+    let live = sample(at: date)
     let state = AppState(
       sampleWithSettings: sample().settings,
+      showing: live.activeSuggestion,
       clientMode: .replay(directory: directory, allowStale: false),
       clockMode: .replay(scale: 60, ahead: 0)
     )
-    state.advanceClock(by: 26 * 3600)
-    let live = sample(at: state.clock.date)
+    state.advanceClock(by: ahead)
+    assert(state.clock.date == date, "the replay's clock is not where the live sample was stamped")
     state.focus = live.focus
     state.latestObservation = live.latestObservation
     state.latestImage = live.latestImage
@@ -1112,7 +1125,6 @@ extension AppState {
     state.journalStats = live.journalStats
     state.timeline = live.timeline
     state.journaledSuggestions = live.journaledSuggestions
-    state.activeSuggestion = live.activeSuggestion
     state.replaySummary = ReplaySummary(
       directory: directory,
       countsByKind: ["triage": 5, "mentor": 3, "test": 1],
@@ -1404,10 +1416,16 @@ struct SampleMenuBarMarks: View {
 /// The note the toast shows on its own, for a talk-back press with nothing to reply to.
 struct SampleToastNote: View {
   var body: some View {
-    let model = ToastModel()
-    model.note = "Nothing to reply to yet: Athina has not made a suggestion."
+    let store: HostedStoreOf<ToastFeature> = HostedStore(
+      initialState: ToastFeature.State(
+        note: ToastFeature.Note("Nothing to reply to yet: Athina has not made a suggestion.")
+      ),
+      parent: HostedParent<ToastFeature.Action.Delegate>()
+    ) {
+      EmptyReducer()
+    }
     return VStack(spacing: 0) {
-      ToastView(model: model) { _ in }
+      ToastView(store: store)
         .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
     }
@@ -1425,19 +1443,25 @@ struct SampleToast: View {
   var outlined: String?
 
   var body: some View {
-    let model = ToastModel()
-    model.outlined = outlined
-    model.suggestion = SampleSuggestions.make(now: Snapshots.referenceDate).first {
-      suggestionID == nil || $0.id == suggestionID
+    let store: HostedStoreOf<ToastFeature> = HostedStore(
+      initialState: ToastFeature.State(
+        suggestion: SampleSuggestions.make(now: Snapshots.referenceDate).first {
+          suggestionID == nil || $0.id == suggestionID
+        },
+        expanded: expanded,
+        exchange: exchange,
+        talkBack: talkBack,
+        talkBackKey: "⌃⌥⌘T",
+        outlined: outlined
+      ),
+      parent: HostedParent<ToastFeature.Action.Delegate>()
+    ) {
+      EmptyReducer()
     }
-    model.expanded = expanded
-    model.talkBack = talkBack
-    model.exchange = exchange
-    model.talkBackKey = "⌃⌥⌘T"
     // The panel sizes itself to the toast's ideal height; a fixed-size
     // snapshot gets the same by letting the toast hug its content.
     return VStack(spacing: 0) {
-      ToastView(model: model) { _ in }
+      ToastView(store: store)
         .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
     }

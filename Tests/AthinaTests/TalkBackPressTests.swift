@@ -346,7 +346,7 @@ final class TalkBack {
       #expect(state.talkBack == .idle, sourceLocation: sourceLocation)
     }
     if let note {
-      #expect(state.toast.note == note, sourceLocation: sourceLocation)
+      #expect(state.features.toast.note?.text == note, sourceLocation: sourceLocation)
     }
   }
 }
