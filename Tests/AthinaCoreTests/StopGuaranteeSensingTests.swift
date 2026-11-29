@@ -339,15 +339,15 @@ extension StopGuaranteeTests {
       await run.end(stop)
       await run.advance(to: 13)
 
-      // The floor has long passed by the return, so it captures at the turn
-      // that notices it: at Resume, or at the next poll for input.
+      // The return captures once focus has settled after the turn that
+      // notices it: Resume, or the next poll for input.
       let back: TimeInterval
       switch stop {
-      case .pause: back = 10
-      case .idle: back = 11.25
+      case .pause: back = 10.25
+      case .idle: back = 11.5
       }
       let kept = try await run.kept().filter { $0.at >= 9 }
-      #expect(kept == [SensingRun.Kept(at: back, reason: .floor)])
+      #expect(kept == [SensingRun.Kept(at: back, reason: .focusChange)])
       #expect(try await run.events(.appSwitch).count == 1)
       await run.end()
     }
