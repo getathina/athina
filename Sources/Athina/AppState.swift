@@ -1589,8 +1589,8 @@ final class AppState {
     }
     switch talkBack {
     case .listening: return "Talk back: listening…"
-    case .waiting: return "Talk back: waiting for the mentor to finish…"
-    case .thinking: return "Talk back: asking the mentor…"
+    case .waiting: return "Talk back: waiting for Athina to finish…"
+    case .thinking: return "Talk back: Athina is thinking…"
     case .idle: return "Talk back: hold \(key.displayString)"
     }
   }
@@ -2113,7 +2113,7 @@ final class AppState {
       let cap = Formatting.dollars(settings.mentor.hourlySpendCap)
       let line = "Mentor: \(spend) of \(cap) this hour via \(settings.mentor.provider.name)"
       if case .capReached = mentorStatus.availability {
-        return "\(line), cap reached"
+        return "\(line), limit reached"
       }
       if mentorStatus.isCadenceSlowed {
         return "\(line), slowed \(Formatting.multiplier(mentorStatus.cadenceMultiplier))"

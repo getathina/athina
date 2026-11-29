@@ -66,6 +66,10 @@ struct HistoryView: View {
       Group {
         if let selected {
           SuggestionDetail(suggestion: selected)
+        } else if state.suggestionHistory.isEmpty {
+          // The list's own empty state says why and what to do; a second
+          // headline here would compete with it.
+          Color.clear
         } else {
           ContentUnavailableView("No Suggestion Selected", systemImage: "text.alignleft")
         }
@@ -333,7 +337,10 @@ struct SuggestionDetail: View {
             detailRow("Window", title)
           }
           detailRow("Category", suggestion.category.label)
-          detailRow("Confidence", String(format: "%.0f%%", suggestion.confidence * 100))
+          detailRow(
+            "Confidence",
+            suggestion.confidence.formatted(.percent.precision(.fractionLength(0)))
+          )
           detailRow("Model", ModelCatalog.displayName(for: suggestion.model))
           if let feedback = suggestion.feedback {
             detailRow(
@@ -345,7 +352,7 @@ struct SuggestionDetail: View {
           if let region = suggestion.region {
             detailRow(
               "Callout",
-              "\(suggestion.calloutShown ? "Shown" : "Not shown"), outlining \"\(region.note)\""
+              "\(suggestion.calloutShown ? "Shown" : "Not shown"), outlining “\(region.note)”"
             )
           } else {
             detailRow("Callout", "None: the suggestion did not point at one spot")

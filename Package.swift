@@ -144,7 +144,7 @@ let package = Package(
     .testTarget(
       // The app target itself, for what only it holds: talking back, from the
       // key going down to the transcript, recorded from a stand-in for the
-      // microphone and recognizer.
+      // microphone and recognizer, and how its views write times and amounts.
       name: "AthinaTests",
       dependencies: ["Athina", "AthinaCore"]
     ),

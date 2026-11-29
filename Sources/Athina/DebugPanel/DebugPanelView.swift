@@ -440,6 +440,8 @@ struct Field: View {
         .lineLimit(lineLimit)
         .truncationMode(truncation)
         .textSelection(.enabled)
+        // A value cut to its line limit is whole a hover away.
+        .help(lineLimit == nil ? "" : value)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .font(.callout)
@@ -687,13 +689,16 @@ private struct TimelineRow: View {
         .frame(width: 16)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 1) {
+        // Each line is whole a hover away when it is cut.
         Text(primary)
           .lineLimit(1)
+          .help(primary)
         if let secondary {
           Text(secondary)
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(2)
+            .help(secondary)
         }
       }
     }
@@ -1261,6 +1266,8 @@ private struct CallLogRow: View {
             .font(.caption)
             .lineLimit(2)
             .textSelection(.enabled)
+            // The model's reason, cut at two lines, is whole a hover away.
+            .help(detail)
         }
       }
     }

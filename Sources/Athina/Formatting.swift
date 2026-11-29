@@ -20,8 +20,9 @@ enum Formatting {
     ClockFormat.time(date)
   }
 
+  /// "2:31 PM", or "14:31", in the person's own clock and locale.
   static func hourAndMinute(_ date: Date) -> String {
-    ClockFormat.hourAndMinute(date)
+    date.formatted(date: .omitted, time: .shortened)
   }
 
   static func age(_ date: Date, now: Date) -> String {
@@ -68,17 +69,19 @@ enum Formatting {
     String(format: "%.0f, %.0f  %.0f × %.0f", rect.origin.x, rect.origin.y, rect.width, rect.height)
   }
 
+  /// "Sep 15, 2026 at 2:31 PM", in the person's own clock and locale, as
+  /// Settings > Privacy writes when consent was given.
   static func dayAndTime(_ date: Date) -> String {
-    ClockFormat.dayAndTime(date)
+    date.formatted(date: .abbreviated, time: .shortened)
   }
 
   /// Dollars with a tenth of a cent under a dollar, so calls that differ by less than a
-  /// cent still read apart: $0.0042, $0.130, $1.00.
+  /// cent still read apart: $0.0042, $0.130, $1.00, $1,000.00, written as the
+  /// person's locale writes US dollars.
   static func dollars(_ amount: Double) -> String {
-    if amount == 0 { return "$0.00" }
-    if amount < 0.01 { return String(format: "$%.4f", amount) }
-    if amount < 1 { return String(format: "$%.3f", amount) }
-    return String(format: "$%.2f", amount)
+    let places =
+      if amount == 0 { 2 } else if amount < 0.01 { 4 } else if amount < 1 { 3 } else { 2 }
+    return amount.formatted(.currency(code: "USD").precision(.fractionLength(places)))
   }
 
   /// Model prose cut to fit a menu item, on a word boundary when there is one.

@@ -392,7 +392,7 @@ private struct ReplayConnectionSection<Leading: View>: View {
         leading
         LabeledContent("Model calls") {
           Text(state.clientModeLine ?? "Replay mode")
-            .multilineTextAlignment(.trailing)
+            .multilineTextAlignment(.leading)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
         }

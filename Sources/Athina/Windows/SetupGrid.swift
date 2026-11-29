@@ -44,7 +44,8 @@ struct SetupHero<Summary: View>: View {
   enum Icon {
     /// The app icon as Finder draws it, its body flush with the cards' edges.
     case app
-    /// A symbol, filling the icon column as the app icon's body does.
+    /// A symbol in a filled circle, filling the icon column as the app
+    /// icon's body does.
     case symbol(String)
   }
 
@@ -54,10 +55,8 @@ struct SetupHero<Summary: View>: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: SetupGrid.heroToText) {
-      // A symbol narrower than the column, such as a key, keeps to its
-      // leading edge, on the cards' edge, rather than floating in the middle.
       iconView
-        .frame(width: SetupGrid.heroIcon, height: SetupGrid.heroIcon, alignment: .leading)
+        .frame(width: SetupGrid.heroIcon, height: SetupGrid.heroIcon)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
         Text(title)
@@ -104,9 +103,24 @@ struct SetupCard<Content: View>: View {
         .padding(SetupGrid.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     } label: {
-      Text(title)
-        .accessibilityAddTraits(.isHeader)
+      SetupCardTitle(title)
     }
+  }
+}
+
+/// A card's title, in the grouped form's own section header style, so the
+/// model page's form and the other pages' cards title their sections alike.
+struct SetupCardTitle: View {
+  let title: String
+
+  init(_ title: String) {
+    self.title = title
+  }
+
+  var body: some View {
+    Text(title)
+      .font(.headline)
+      .accessibilityAddTraits(.isHeader)
   }
 }
 
