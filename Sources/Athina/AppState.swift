@@ -155,7 +155,8 @@ final class AppState {
 
   // MARK: Callouts and voice state
 
-  private(set) var talkBack: TalkBackState = .idle
+  /// What push-to-talk is doing.
+  var talkBack: TalkBackState { features.talkBack.talkBack }
   var lastCallout: CalloutRecord?
   var lastTranscript: TranscriptRecord?
   /// Whether the system recognizer can transcribe the current locale on this Mac.
@@ -219,7 +220,9 @@ final class AppState {
   private let store: SettingsStore
   private let keyStore: any KeyStore
   private let isSample: Bool
-  private let hotKeys = HotKeyCenter()
+  private let hotKeys: HotKeysClient
+  /// A hermetic run's keys, which the control API presses; nil in any other.
+  private let scriptedKeys: ScriptedHotKeys?
   private var journal: Journal?
   private var pipeline: SensingPipeline?
   private var tracker: FocusTracker?
@@ -229,11 +232,6 @@ final class AppState {
   private var liveListTasks: [Task<Void, Never>] = []
   private var resourceTask: Task<Void, Never>?
   private var saveTask: Task<Void, Never>?
-  /// The toast the user has talked to: a transcript was matched to an answer or
-  /// a question was asked.
-  ///
-  /// A press that heard nothing does not count.
-  private var talkedToSuggestionID: Int64?
   /// The ported features' store, which `Hosted` is the interim root of.
   let features: HostedStoreOf<Hosted>
   private let hostedParent: HostedParent<Hosted.Delegate>
@@ -248,15 +246,9 @@ final class AppState {
   /// newest kept frame; nil once a newer frame is kept.
   private var lastNearDuplicateAt: Date?
   private var screenObserver: (any NSObjectProtocol)?
+  /// What the features' speech client hears through, and what a hermetic
+  /// run's scripted words are given to.
   private let listener: SpeechListener
-  private var listeningLimitTask: Task<Void, Never>?
-  /// Finishes the transcript after the key comes up; cancelled with the exchange.
-  private var transcriptTask: Task<Void, Never>?
-  /// Counts the presses that started a recording, so what a press starts
-  /// acts on that press alone.
-  private var presses = 0
-  /// The last press whose key came up: each press is released once.
-  private var releasedPress = 0
 
   private init() {
     clientMode = ModelClientMode(arguments: CommandLine.arguments)
@@ -268,19 +260,30 @@ final class AppState {
       compiledIn: ControlAvailability.compiledIn
     )
     (clock, clockControl) = clockMode.makeClock()
-    FeatureDependencies.prepare(clock: clock)
+    // A hermetic run registers no shortcut with the system and opens no
+    // microphone; the control API stands in for both.
+    let hermetic = controlMode.isHermetic
+    let keys = hermetic ? ScriptedHotKeys() : nil
+    let keysClient = keys.map { HotKeysClient.scripted($0) } ?? .system()
+    (scriptedKeys, hotKeys) = (keys, keysClient)
+    let launchListener = SpeechListener(clock: clock, hears: hermetic ? .script : .microphone)
+    listener = launchListener
+    FeatureDependencies.prepare(
+      clock: clock,
+      hotKeys: keysClient,
+      speech: .listening(with: launchListener)
+    )
     let parent = HostedParent<Hosted.Delegate>()
     hostedParent = parent
     features = HostedStore(initialState: Hosted.State(), parent: parent) {
       Hosted(parent: parent)
     }
-    // A hermetic run listens to no click outside its own windows and to
-    // no microphone; the control API stands in for both.
+    // A hermetic run listens to no click outside its own windows; the
+    // control API stands in for one.
     toast = ToastController(
       store: features.scope(\.toast, action: \.toast),
       watchesOtherApps: !controlMode.isHermetic
     )
-    listener = SpeechListener(clock: clock, hears: controlMode.isHermetic ? .script : .microphone)
     var files = LaunchFiles(arguments: CommandLine.arguments, clientMode: clientMode)
     // The settings first, so that a --settings file that is there but is
     // not settings is one of the reasons `claim` refuses the launch.
@@ -354,6 +357,9 @@ final class AppState {
       base: AdjustableClock(startingAt: Snapshots.referenceDate)
     )
     (clock, clockControl) = (sampleClock, sampleClockControl)
+    (scriptedKeys, hotKeys) = (nil, .system())
+    let sampleListener = SpeechListener(clock: sampleClock, input: speechInput)
+    listener = sampleListener
     let parent = HostedParent<Hosted.Delegate>()
     hostedParent = parent
     features = HostedStore(
@@ -366,6 +372,7 @@ final class AppState {
         $0.athinaClock = sampleClock
         // It announces as the app does, in a test's process too.
         $0.announcer = .liveValue
+        $0.speech = .listening(with: sampleListener)
       }
     )
     toast = ToastController(
@@ -373,7 +380,6 @@ final class AppState {
       watchesOtherApps: false,
       showsPanel: false
     )
-    listener = SpeechListener(clock: clock, input: speechInput)
     // A fixed per-launch name, so a replay render reads the same every time.
     launchFiles = LaunchFiles(
       arguments: [],
@@ -399,7 +405,7 @@ final class AppState {
     needsPermissionsOnboarding = false
     self.speechAvailability = speechAvailability
     reloadKeyHint()
-    // A sample never starts, so it hears what its toast delegates from here.
+    // A sample never starts, so it hears what its features delegate from here.
     hostedParent.receive = { [weak self] delegate in self?.handle(delegate) }
   }
 
@@ -413,8 +419,7 @@ final class AppState {
     reloadKeyHint()
     hostedParent.receive = { [weak self] delegate in self?.handle(delegate) }
     toast.start()
-    hotKeys.onPress = { [weak self] slot in self?.hotKeyPressed(slot) }
-    hotKeys.onRelease = { [weak self] slot in self?.hotKeyReleased(slot) }
+    hotKeys.onEvent { [weak self] event in self?.handle(event) }
     registerPauseHotKey()
     registerPushToTalkHotKey()
 
@@ -626,14 +631,9 @@ final class AppState {
     isRunning = false
   }
 
-  /// A hermetic run registers no hot key with the system, where it would
-  /// take the combination from every other app; the control API's `hotkey`
-  /// presses it instead (`hotKeyPressed`), so it counts as registered.
   private func registerPauseHotKey() {
     let key = settings.pauseShortcut
-    hotKeyRegistered =
-      controlMode.isHermetic
-      ? key?.isUsable == true : hotKeys.register(key, for: .pause)
+    hotKeyRegistered = hotKeys.register(key, .pause)
     AppState.log.notice(
       """
       pause hotkey \(key?.displayString ?? "unset", privacy: .public) registered: \
@@ -644,9 +644,7 @@ final class AppState {
 
   private func registerPushToTalkHotKey() {
     let key = settings.mentor.pushToTalkHotKey
-    pushToTalkRegistered =
-      controlMode.isHermetic
-      ? key?.isUsable == true : hotKeys.register(key, for: .pushToTalk)
+    pushToTalkRegistered = hotKeys.register(key, .pushToTalk)
     AppState.log.notice(
       """
       talk-back hotkey \(key?.displayString ?? "unset", privacy: .public) registered: \
@@ -665,18 +663,24 @@ final class AppState {
 
   // MARK: Actions
 
-  /// A hot key went down: from the system, or in a hermetic run from the control
-  /// API's `hotkey`, which takes the same path.
-  func hotKeyPressed(_ slot: HotKeyCenter.Slot) {
-    switch slot {
-    case .pause: togglePause()
-    case .pushToTalk: pushToTalkPressed()
+  /// A hot key pressed or let go by the control API's `hotkey`, handled
+  /// before it returns: in a hermetic run through the scripted keys, as the
+  /// system's come, and in any other straight to what handles those.
+  func pressHotKey(_ event: HotKeysClient.Event) {
+    if let scriptedKeys {
+      scriptedKeys.send(event)
+    } else {
+      handle(event)
     }
   }
 
-  /// A hot key came up, as `hotKeyPressed` has it.
-  func hotKeyReleased(_ slot: HotKeyCenter.Slot) {
-    if slot == .pushToTalk { pushToTalkReleased() }
+  private func handle(_ event: HotKeysClient.Event) {
+    switch event {
+    case .pressed(.pause): togglePause()
+    case .pressed(.pushToTalk): pushToTalkPressed()
+    case .released(.pushToTalk): pushToTalkReleased()
+    case .released(.pause): break
+    }
   }
 
   /// A click outside Athina's windows, at a point on screen, handed to the
@@ -1032,6 +1036,8 @@ final class AppState {
     switch delegate {
     case .toast(.answered(let suggestion, let feedback)):
       handleAnswer(feedback, to: suggestion.id, onToast: suggestion)
+    case .talkBack(let delegate):
+      handle(delegate)
     }
   }
 
@@ -1214,7 +1220,7 @@ final class AppState {
   private func toastTakenDown() {
     callouts.dismiss()
     stopCalloutWatch()
-    talkedToSuggestionID = nil
+    send(.talkBack(.toastTakenDown))
     cancelTalkBack()
     endHold()
   }
@@ -1229,20 +1235,20 @@ final class AppState {
     }
   }
 
-  /// Settles a press that has ended, by `TalkBackPress`: a talked-to toast
-  /// keeps the hold and no countdown; otherwise the hold ends and the
-  /// countdown the press interrupted resumes.
+  /// Settles a press that has ended, as `TalkBackFeature` says it ends.
   private func settlePress(_ match: TranscriptMatcher.Match?, for suggestion: Suggestion) {
-    let talkedTo = TalkBackPress.isExchange(
-      match: match,
-      toastTalkedTo: talkedToSuggestionID == suggestion.id
-    )
-    if talkedTo {
-      talkedToSuggestionID = suggestion.id
-    } else {
+    let talkedTo = features.talkBack.isExchange(match, about: suggestion.id)
+    endPress(about: suggestion.id, cameToNothing: !talkedTo)
+  }
+
+  /// A talked-to toast keeps the hold and no countdown; otherwise the hold
+  /// ends and the countdown the press interrupted resumes.
+  private func endPress(about suggestionID: Int64, cameToNothing: Bool) {
+    send(.talkBack(.pressEnded(suggestionID: suggestionID, cameToNothing: cameToNothing)))
+    if cameToNothing {
       endHold()
     }
-    send(.toast(.pressEnded(suggestionID: suggestion.id, cameToNothing: !talkedTo)))
+    send(.toast(.pressEnded(suggestionID: suggestionID, cameToNothing: cameToNothing)))
   }
 
   // MARK: Callouts
@@ -1553,21 +1559,19 @@ final class AppState {
     }
   }
 
+  /// Moves talking back on from here, as the transcript and the question do.
+  private func setTalkBack(_ state: TalkBackState) {
+    let previous = talkBack
+    send(.talkBack(.talkBackChanged(state)))
+    talkBackChanged(from: previous, to: state)
+  }
+
   /// The loop hears when an exchange begins, so a suggestion that arrives
   /// before the talked-to toast is closed (`takeDown`) waits instead of
   /// replacing it.
-  ///
-  /// The microphone records only while talk-back shows listening: leaving
-  /// listening ends a recording that is still capturing.
-  private func setTalkBack(_ state: TalkBackState) {
-    let listening = if case .listening = state { true } else { false }
-    if !listening, listener.isListening {
-      listener.cancel()
-    }
-    let begins = talkBack == .idle && state != .idle
-    talkBack = state
+  private func talkBackChanged(from previous: TalkBackState, to state: TalkBackState) {
     send(.toast(.talkBackChanged(state)))
-    if begins {
+    if previous == .idle, state != .idle {
       Task { await mentor?.setTalkingBack(true) }
     }
   }
@@ -1585,86 +1589,56 @@ final class AppState {
     }
   }
 
-  /// The key went down: bring up the suggestion to talk to, and listen.
-  ///
-  /// A question still waiting its turn is withdrawn; the new one takes its
-  /// place.
-  private func pushToTalkPressed() {
-    guard talkBack.acceptsAQuestion else { return }
-    guard settings.hasConsent else {
-      showNote(
-        """
-        Athina is not listening: it is not allowed to watch. Choose Allow Watching in the \
-        Athina menu.
-        """,
-        untilClicked: true
-      )
-      return
-    }
-    guard activeSuggestion != nil || lastShownSuggestion != nil else {
-      showNote("Nothing to reply to yet: Athina has not made a suggestion.")
-      return
-    }
+  /// What a press or typed words find, which `TalkBackFeature` decides by.
+  private var talkBackReadiness: TalkBackFeature.Readiness {
+    var speechUnavailable: String?
     if case .unavailable(let reason) = speechAvailability {
-      showNote(reason)
-      return
+      speechUnavailable = reason
     }
-    refreshPermissions()
-    guard permissions.voiceGranted else {
-      let missing = Permission.optional.filter { !permissions.isGranted($0) }
-      let asking = missing.contains { undeterminedPermissions.contains($0) }
+    return TalkBackFeature.Readiness(
+      consented: settings.hasConsent,
+      hasSuggestion: activeSuggestion != nil || lastShownSuggestion != nil,
+      speechUnavailable: speechUnavailable,
+      permissions: permissions,
+      undetermined: undeterminedPermissions,
+      sensingMode: mode,
+      isPaused: isPaused
+    )
+  }
+
+  /// The key went down.
+  private func pushToTalkPressed() {
+    send(.talkBack(.pushToTalkPressed(talkBackReadiness)))
+  }
+
+  /// What a press, typed words or the recording delegate.
+  private func handle(_ delegate: TalkBackFeature.Action.Delegate) {
+    switch delegate {
+    case .note(let note):
+      send(.toast(.showNote(note)))
+    case .permissionsNeeded:
+      refreshPermissions()
+      send(.talkBack(.permissionsRefreshed(talkBackReadiness)))
+    case .requestPermissions(let missing):
       for permission in missing {
         requestPermission(permission)
       }
-      // The system shows its own request only for a permission it has
-      // never asked about; otherwise the answer is in System Settings.
-      showNote(
-        asking
-          ? """
-          Athina needs Microphone and Speech Recognition to hear you. Answer the system's \
-          request, then hold the shortcut again.
-          """
-          : """
-          Athina needs Microphone and Speech Recognition to hear you. Choose Set Up Talk \
-          Back in the Athina menu to allow them.
-          """,
-        untilClicked: true
-      )
-      return
-    }
-    guard mode.isActive, !isPaused else {
-      // A pause holds from the moment it is asked for, before the mode it
-      // brings arrives.
-      let sensing = isPaused ? SensingMode.paused : mode
-      let reason =
-        sensing == .excluded ? "not watching the app in front" : sensing.label.lowercased()
-      showNote("Athina is \(reason), so it is not listening.")
-      return
-    }
-    guard let suggestion = suggestionToTalkTo() else { return }
-    do {
-      try listener.start { [weak self] partial in
-        guard let self, case .listening = self.talkBack else { return }
-        self.setTalkBack(.listening(partial: partial))
-      }
-    } catch {
-      AppState.log.error(
-        "listening failed to start: \(String(describing: error), privacy: .public)"
-      )
-      showNote("Could not start listening: \(error).")
-      return
-    }
-    presses += 1
-    AppState.log.notice("listening for suggestion \(suggestion.id)")
-    if case .waiting = talkBack {
+    case .suggestionNeeded(let reply):
+      guard let suggestion = suggestionToTalkTo() else { return }
+      send(.talkBack(.suggestionReady(suggestion, reply)))
+    case .talkBackChanged(let previous, let state):
+      talkBackChanged(from: previous, to: state)
+    case .questionWithdrawn:
       Task { await mentor?.withdrawFollowUp() }
-    }
-    setTalkBack(.listening(partial: ""))
-    let clock = clock
-    listeningLimitTask = Task { [weak self] in
-      try? await clock.sleep(for: .seconds(SpeechListener.maxDuration))
-      guard !Task.isCancelled, let self, case .listening = self.talkBack else { return }
-      self.pushToTalkReleased()
+    case .transcribed(let text, let suggestion, let press):
+      // Immediate, so it is acted on before anything that came after it.
+      Task.immediate { await handleTranscript(text, for: suggestion, press: press) }
+    case .typed(let text, let suggestion, let press):
+      // A press before the reply is taken takes its place.
+      Task {
+        guard features.talkBack.presses == press else { return }
+        await act(on: text, for: suggestion, press: press)
+      }
     }
   }
 
@@ -1691,8 +1665,7 @@ final class AppState {
 
   /// Whether the debug panel's Talk back field may send now.
   var canTalkBackTyped: Bool {
-    settings.hasConsent && talkBack.acceptsAQuestion
-      && (activeSuggestion != nil || lastShownSuggestion != nil)
+    features.talkBack.canTalkBackTyped(talkBackReadiness)
   }
 
   /// The debug panel's Talk back field: typed words take the path a released
@@ -1702,37 +1675,12 @@ final class AppState {
   /// It is how the follow-up path is checked, and a follow-up fixture recorded,
   /// on a Mac without a microphone grant.
   func talkBack(typed text: String) {
-    guard canTalkBackTyped, let suggestion = suggestionToTalkTo() else { return }
-    AppState.log.notice("typed talk-back for suggestion \(suggestion.id)")
-    if case .waiting = talkBack {
-      Task { await mentor?.withdrawFollowUp() }
-    }
-    // A press before the reply is taken takes its place.
-    let press = presses
-    Task {
-      guard presses == press else { return }
-      await act(on: text, for: suggestion, press: press)
-    }
+    send(.talkBack(.typedReplySent(text, talkBackReadiness)))
   }
 
-  /// The key came up: finish the transcript and act on it.
-  ///
-  /// A press is released once: while its transcript is finished, another
-  /// release, or the time limit, does nothing to it.
+  /// The key came up.
   private func pushToTalkReleased() {
-    guard case .listening = talkBack, releasedPress != presses else { return }
-    releasedPress = presses
-    listeningLimitTask?.cancel()
-    listeningLimitTask = nil
-    let suggestion = activeSuggestion
-    let press = presses
-    transcriptTask = Task { [weak self] in
-      guard let self else { return }
-      let text = await self.listener.finish()
-      guard !Task.isCancelled, self.presses == press else { return }
-      self.transcriptTask = nil
-      await self.handleTranscript(text, for: suggestion, press: press)
-    }
+    send(.talkBack(.pushToTalkReleased))
   }
 
   /// Ends the exchange: the recording is dropped, a transcript still being
@@ -1741,25 +1689,20 @@ final class AppState {
   /// A follow-up call already in flight completes and its answer is journaled.
   /// A recording cut short counts as nothing heard.
   private func cancelTalkBack() {
-    listeningLimitTask?.cancel()
-    listeningLimitTask = nil
-    transcriptTask?.cancel()
-    transcriptTask = nil
-    listener.cancel()
-    let state = talkBack
-    if state != .idle {
-      setTalkBack(.idle)
+    let exchange = features.talkBack
+    let interruption = exchange.interruption(about: activeSuggestion?.id)
+    send(.talkBack(.cancel))
+    if exchange.talkBack != .idle {
+      talkBackChanged(from: exchange.talkBack, to: .idle)
     }
-    switch state {
-    case .listening:
-      if let active = activeSuggestion {
-        settlePress(nil, for: active)
-      } else {
-        endHold()
-      }
-    case .waiting, .thinking:
+    switch interruption {
+    case .press(let suggestionID, let cameToNothing):
+      endPress(about: suggestionID, cameToNothing: cameToNothing)
+    case .hold:
+      endHold()
+    case .question:
       Task { await mentor?.withdrawFollowUp() }
-    case .idle:
+    case nil:
       break
     }
   }
@@ -1820,7 +1763,7 @@ final class AppState {
       guard let followUp = await mentor.askFollowUp(about: suggestion, question: question) else {
         return
       }
-      guard presses == press, activeSuggestion?.id == suggestion.id,
+      guard features.talkBack.presses == press, activeSuggestion?.id == suggestion.id,
         talkBack == .thinking(question: question) || talkBack == .waiting(question: question)
       else { return }
       setTalkBack(.idle)

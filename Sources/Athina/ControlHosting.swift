@@ -1,5 +1,6 @@
 import AppKit
 import AthinaCore
+import AthinaFeatures
 import CoreGraphics
 import Foundation
 
@@ -62,14 +63,11 @@ enum ControlAvailability {
     }
 
     func controlHotKey(_ key: ControlHotKey, isDown: Bool) {
-      if isDown {
-        hotKeyPressed(Self.slot(of: key))
-      } else {
-        hotKeyReleased(Self.slot(of: key))
-      }
+      let slot = Self.slot(of: key)
+      pressHotKey(isDown ? .pressed(slot) : .released(slot))
     }
 
-    private static func slot(of key: ControlHotKey) -> HotKeyCenter.Slot {
+    private static func slot(of key: ControlHotKey) -> HotKeysClient.Slot {
       switch key {
       case .pause: .pause
       case .talkBack: .pushToTalk

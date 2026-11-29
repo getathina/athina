@@ -43,15 +43,18 @@ Sources/AthinaCore            library, fully testable
                               and AdjustableClock for tests and a replay), ClockMode (a replay's clock flags),
                               ControlMode (whether a launch serves the control API, see docs/e2e.md)
 Sources/AthinaFeatures        the features, as reducers on The Composable Architecture: ToastFeature (the toast's
-                              lifecycle), HostedParent (a send's windows, announcements and parent caught up, in
-                              that order, as it returns), and Dependencies/ (the clients they reach the clock and
-                              VoiceOver through)
+                              lifecycle), TalkBackFeature (a talk-back press: whether it may listen, the recording,
+                              its limit, and what it leaves the toast), HostedParent (a send's windows, announcements
+                              and parent caught up, in that order, as it returns), and Dependencies/ (the clients for
+                              the clock, VoiceOver, the keyboard shortcuts and speech, and ScriptedHotKeys, a hermetic
+                              run's shortcuts)
 Sources/Athina                the app: MenuBarExtra, AppState, windows, ToastController (floating panel, following
                               ToastFeature), Hosted (AppState as the features' parent, until a root store is),
-                              Overlay/CalloutController (click-through overlay), Voice/SpeechListener
-                              (on-device speech recognition), HotKeyCenter (the global keyboard shortcuts,
-                              press and release), Settings/ShortcutRecorder (the recorder in Settings),
-                              Snapshots
+                              FeatureDependencies (the clients' live values), Overlay/CalloutController
+                              (click-through overlay), Voice/SpeechListener (on-device speech recognition,
+                              behind the speech client), HotKeyCenter (the global keyboard shortcuts, press and
+                              release, behind the hot keys client), Settings/ShortcutRecorder (the recorder in
+                              Settings), Snapshots
 Tests/AthinaCoreTests         Swift Testing suites for the pure parts, with JSON fixtures under Fixtures/
 Tests/AthinaFeaturesTests     TestStore suites for the features, on the test clock
 ```
