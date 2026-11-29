@@ -194,6 +194,22 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     #expect(validated.openCodeModels.triage == "claude-haiku-4-5")
   }
 
+  @Test func everyProvidersDefaultModelsAreOfferedForTheirTiers() {
+    for provider in ModelProvider.allCases {
+      var settings = MentorSettings()
+      settings.provider = provider
+      let defaults = settings.tierModels
+      for (tier, id) in [
+        (ModelTier.triage, defaults.triage),
+        (.mentor, defaults.mentor),
+        (.understanding, defaults.understanding),
+      ] {
+        let offered = ModelCatalog.choices(for: tier, provider: provider).map(\.id)
+        #expect(offered.contains(id), "\(provider) \(tier): \(id)")
+      }
+    }
+  }
+
   @Test func everyOfferedModelHasAPriceAndTheCheapestNeverMentors() {
     for provider in ModelProvider.allCases {
       for model in ModelCatalog.models(for: provider) {

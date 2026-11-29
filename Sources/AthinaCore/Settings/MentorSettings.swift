@@ -342,9 +342,9 @@ public struct TierModels: Codable, Equatable, Sendable {
   )
   /// OpenCode's: the same Claude models as Anthropic's defaults.
   public static let openCodeDefaults = TierModels(
-    triage: "claude-haiku-4-5",
-    mentor: "claude-opus-5",
-    understanding: "claude-opus-5"
+    triage: ModelCatalog.zenHaiku45.id,
+    mentor: ModelCatalog.zenOpus5.id,
+    understanding: ModelCatalog.zenOpus5.id
   )
 
   /// Each id that `provider` does not offer for its tier replaced with the
