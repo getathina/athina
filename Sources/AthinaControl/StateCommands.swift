@@ -244,8 +244,8 @@ extension ControlCommands {
       _ = AXUIElementPerformAction(button.element, kAXPressAction as CFString)
     }
     let tree = LiveMenuTree()
-    let error: String
-    switch try await Self.item(titled: title, inMenuOf: button.element, in: tree) {
+    let refusal: String
+    switch try await Self.waitForItem(titled: title, inMenuOf: button.element, in: tree) {
     case .found(let item):
       AXUIElementPerformAction(item, kAXPressAction as CFString)
       return .ok([
@@ -254,18 +254,18 @@ extension ControlCommands {
         "dispatched": .bool(await EventFlush.flush()),
       ])
     case .lacking(let shown):
-      error = "the menu has no item titled \(title); it has \(shown.joined(separator: ", "))"
+      refusal = "the menu has no item titled \(title); it has \(shown.joined(separator: ", "))"
     case .neverOpened:
-      error = "the pop-up button's menu never opened"
+      refusal = "the pop-up button's menu never opened"
     }
     // Close the menu again, so nothing is left open over the window.
     for menu in tree.menus(of: button.element) {
       AXUIElementPerformAction(menu, kAXCancelAction as CFString)
     }
-    return .refused("missing", error, ["target": node.summary])
+    return .refused("missing", refusal, ["target": node.summary])
   }
 
-  /// What a pressed pop-up button's own menu offered `item(titled:inMenuOf:in:)`.
+  /// What a pressed pop-up button's own menu offered `waitForItem(titled:inMenuOf:in:)`.
   enum PopUpMenuLook<Element> {
     /// The menu opened with the item titled, to press.
     case found(Element)
@@ -275,14 +275,14 @@ extension ControlCommands {
     case neverOpened
   }
 
-  /// Finds the item titled `title` in the menu of `button` once it opens.
+  /// Waits for the menu of `button` to open and finds the item titled `title`.
   ///
   /// It looks every `interval`, up to `looks` times. Only the button's own
   /// menu counts: the app's main menu bar has items under the app all along,
   /// so an item anywhere under it says nothing about whether this menu has
   /// opened yet. The wait ends at the first look that finds the menu with
   /// items, which then either has the item or never will.
-  static func item<Tree: MenuTree>(
+  static func waitForItem<Tree: MenuTree>(
     titled title: String,
     inMenuOf button: Tree.Element,
     in tree: Tree,

@@ -51,7 +51,7 @@ import Testing
 
   @Test func theMenuBarsItemsDoNotEndTheWaitForThePopUpsMenu() async throws {
     let tree = FakeTree(popUpItems: ["Anthropic", "OpenAI", "OpenCode Zen"], opensAfter: 3)
-    let look = try await ControlCommands.item(
+    let look = try await ControlCommands.waitForItem(
       titled: "OpenAI",
       inMenuOf: FakeTree.button,
       in: tree,
@@ -67,7 +67,7 @@ import Testing
 
   @Test func anOpenMenuWithoutTheItemSaysWhatItHas() async throws {
     let tree = FakeTree(popUpItems: ["Anthropic", "OpenAI"], opensAfter: 1)
-    let look = try await ControlCommands.item(
+    let look = try await ControlCommands.waitForItem(
       titled: "Gemini",
       inMenuOf: FakeTree.button,
       in: tree,
@@ -82,7 +82,7 @@ import Testing
 
   @Test func aMenuThatNeverOpensIsSaidToHaveNeverOpened() async throws {
     let tree = FakeTree(popUpItems: ["Anthropic"], opensAfter: .max)
-    let look = try await ControlCommands.item(
+    let look = try await ControlCommands.waitForItem(
       titled: "Anthropic",
       inMenuOf: FakeTree.button,
       in: tree,
