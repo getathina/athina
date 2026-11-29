@@ -241,13 +241,14 @@ enum LaunchArguments {
     UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": false])
   }
 
-  private static var openArgument: String? {
-    let arguments = CommandLine.arguments
-    guard let index = arguments.firstIndex(of: "--open"), index + 1 < arguments.count else {
-      return nil
-    }
-    return arguments[index + 1]
+  static let openFlag = "--open"
+
+  /// What `--open` names in `arguments`, such as `debug` or `settings:advanced`.
+  static func openArgument(in arguments: [String]) -> String? {
+    LaunchArgument(openFlag, in: arguments).value
   }
+
+  private static var openArgument: String? { openArgument(in: CommandLine.arguments) }
 
   static var windowToOpen: String? {
     openArgument.map { String($0.split(separator: ":", maxSplits: 1)[0]) }

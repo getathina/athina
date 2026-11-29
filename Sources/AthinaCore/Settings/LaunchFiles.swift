@@ -68,13 +68,7 @@ public struct LaunchFiles: Equatable, Sendable {
     supportDirectory: URL = AppPaths.supportDirectory(),
     launchName: String = LaunchFiles.launchName()
   ) {
-    func value(after flag: String) -> String?? {
-      guard let index = arguments.firstIndex(of: flag) else { return nil }
-      guard index + 1 < arguments.count else { return .some(nil) }
-      let next = arguments[index + 1]
-      return next.hasPrefix("--") || next.isEmpty ? .some(nil) : .some(next)
-    }
-    let settingsValue = value(after: LaunchFiles.settingsFlag)
+    let settingsArgument = LaunchArgument(LaunchFiles.settingsFlag, in: arguments)
     let liveSettings = SettingsStore.defaultURL(in: supportDirectory)
     refusals = []
     unusableSettings = nil
@@ -83,7 +77,7 @@ public struct LaunchFiles: Equatable, Sendable {
 
     guard clientMode.isOffline else {
       dataDirectory = supportDirectory
-      if settingsValue != nil {
+      if settingsArgument.isPresent {
         refusals.append("\(LaunchFiles.settingsFlag) applies only to \(ModelClientMode.replayFlag)")
       }
       return
@@ -93,13 +87,12 @@ public struct LaunchFiles: Equatable, Sendable {
       launchName,
       isDirectory: true
     )
-    if let settingsValue {
-      if let path = settingsValue {
-        settingsSource = ModelClientMode.url(forPath: path).standardizedFileURL
-        settingsGiven = true
-      } else {
-        refusals.append("\(LaunchFiles.settingsFlag) needs a settings file")
-      }
+    switch settingsArgument {
+    case .absent: break
+    case .missingValue: refusals.append("\(LaunchFiles.settingsFlag) needs a settings file")
+    case .given(let path):
+      settingsSource = ModelClientMode.url(forPath: path).standardizedFileURL
+      settingsGiven = true
     }
   }
 

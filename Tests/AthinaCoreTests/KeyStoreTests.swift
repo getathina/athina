@@ -6,14 +6,14 @@ import Testing
 @Suite struct KeyStoreTests {
   @Test func inMemoryStoreRoundTrips() throws {
     let store = InMemoryKeyStore()
-    #expect(try store.load() == nil)
-    try store.save("sk-ant-test-1234")
-    #expect(try store.load() == "sk-ant-test-1234")
-    try store.save("sk-ant-test-5678")
-    #expect(try store.load() == "sk-ant-test-5678")
-    try store.delete()
-    #expect(try store.load() == nil)
-    try store.delete()
+    #expect(try store.load(for: .anthropic) == nil)
+    try store.save("sk-ant-test-1234", for: .anthropic)
+    #expect(try store.load(for: .anthropic) == "sk-ant-test-1234")
+    try store.save("sk-ant-test-5678", for: .anthropic)
+    #expect(try store.load(for: .anthropic) == "sk-ant-test-5678")
+    try store.delete(for: .anthropic)
+    #expect(try store.load(for: .anthropic) == nil)
+    try store.delete(for: .anthropic)
   }
 
   @Test func keysAreNormalizedAndOnlyTheTailIsShown() {

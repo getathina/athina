@@ -41,28 +41,22 @@ public enum ModelClientMode: Equatable, Sendable {
     arguments: [String],
     defaultRecordingDirectory: URL = CallFixtureFiles.defaultRecordingDirectory()
   ) {
-    let recordIndex = arguments.firstIndex(of: ModelClientMode.recordFlag)
-    let replayIndex = arguments.firstIndex(of: ModelClientMode.replayFlag)
+    let record = LaunchArgument(ModelClientMode.recordFlag, in: arguments)
+    let replay = LaunchArgument(ModelClientMode.replayFlag, in: arguments)
     let allowStale = arguments.contains(ModelClientMode.allowStaleFlag)
 
-    func value(after index: Int) -> String? {
-      guard index + 1 < arguments.count else { return nil }
-      let next = arguments[index + 1]
-      return next.hasPrefix("--") || next.isEmpty ? nil : next
-    }
-
-    switch (recordIndex, replayIndex) {
-    case (.some, .some):
+    switch (record.isPresent, replay.isPresent) {
+    case (true, true):
       self = .invalid(
         "\(ModelClientMode.recordFlag) and \(ModelClientMode.replayFlag) cannot be combined"
       )
-    case (nil, let replay?):
-      guard let path = value(after: replay) else {
+    case (false, true):
+      guard let path = replay.value else {
         self = .invalid("\(ModelClientMode.replayFlag) needs the directory of fixtures to replay")
         return
       }
       self = .replay(directory: ModelClientMode.url(forPath: path), allowStale: allowStale)
-    case (let record?, nil):
+    case (true, false):
       guard !allowStale else {
         self = .invalid(
           "\(ModelClientMode.allowStaleFlag) applies only to \(ModelClientMode.replayFlag)"
@@ -70,12 +64,12 @@ public enum ModelClientMode: Equatable, Sendable {
         return
       }
       self = .record(
-        directory: value(after: record).map {
+        directory: record.value.map {
           ModelClientMode.url(forPath: $0, relativeTo: defaultRecordingDirectory)
         }
           ?? defaultRecordingDirectory
       )
-    case (nil, nil):
+    case (false, false):
       self =
         allowStale
         ? .invalid(

@@ -149,12 +149,16 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
     if !ModelCatalog.understandingChoices.contains(where: { $0.id == s.understandingModel }) {
       s.understandingModel = ModelSettingsDefaults.understandingModel
     }
-    s.triageMinInterval = s.triageMinInterval.clamped(to: 5...3600)
-    s.mentorMinInterval = s.mentorMinInterval.clamped(to: 10...7200)
-    s.triageSimilarityThreshold = s.triageSimilarityThreshold.clamped(to: 0.5...1)
+    s.triageMinInterval = s.triageMinInterval.clamped(to: Self.triageMinIntervalRange)
+    s.mentorMinInterval = s.mentorMinInterval.clamped(to: Self.mentorMinIntervalRange)
+    s.triageSimilarityThreshold = s.triageSimilarityThreshold.clamped(
+      to: Self.triageSimilarityThresholdRange
+    )
     s.contexts = ContextRules.normalized(s.contexts)
-    s.mentorWindowDuration = s.mentorWindowDuration.clamped(to: 30...7200)
-    s.mentorWindowTokenBudget = s.mentorWindowTokenBudget.clamped(to: 500...60000)
+    s.mentorWindowDuration = s.mentorWindowDuration.clamped(to: Self.mentorWindowDurationRange)
+    s.mentorWindowTokenBudget = s.mentorWindowTokenBudget.clamped(
+      to: Self.mentorWindowTokenBudgetRange
+    )
     s.understandingRefreshInterval = s.understandingRefreshInterval.clamped(
       to: MentorSettings.refreshIntervalRange
     )
@@ -162,11 +166,11 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
       to: MentorSettings.understandingTokenBudgetRange
     )
     s.understandingIdleGap = s.understandingIdleGap.clamped(to: MentorSettings.idleGapRange)
-    s.minimumConfidence = s.minimumConfidence.clamped(to: 0...1)
-    s.toastTimeout = s.toastTimeout.clamped(to: 5...600)
-    s.notNowSnooze = s.notNowSnooze.clamped(to: 60...(7 * 86400))
+    s.minimumConfidence = s.minimumConfidence.clamped(to: Self.minimumConfidenceRange)
+    s.toastTimeout = s.toastTimeout.clamped(to: Self.toastTimeoutRange)
+    s.notNowSnooze = s.notNowSnooze.clamped(to: Self.notNowSnoozeRange)
     if let key = s.pushToTalkHotKey, !key.isUsable { s.pushToTalkHotKey = nil }
-    s.hourlySpendCap = s.hourlySpendCap.clamped(to: 0.05...1000)
+    s.hourlySpendCap = s.hourlySpendCap.clamped(to: Self.hourlySpendCapRange)
     s.openAIModels = s.openAIModels.validated(for: .openAI)
     s.openCodeModels = s.openCodeModels.validated(for: .openCode)
     s.prices = s.prices.validated()
@@ -244,6 +248,25 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   /// The top leaves a mentor reply room for its thinking and a suggestion
   /// beside the record it carries.
   public static let understandingTokenBudgetRange: ClosedRange<Int> = 200...3000
+
+  /// Settable range for `triageMinInterval`.
+  public static let triageMinIntervalRange: ClosedRange<TimeInterval> = 5...3600
+  /// Settable range for `mentorMinInterval`.
+  public static let mentorMinIntervalRange: ClosedRange<TimeInterval> = 10...7200
+  /// Settable range for `triageSimilarityThreshold`.
+  public static let triageSimilarityThresholdRange: ClosedRange<Double> = 0.5...1
+  /// Settable range for `mentorWindowDuration`.
+  public static let mentorWindowDurationRange: ClosedRange<TimeInterval> = 30...7200
+  /// Settable range for `mentorWindowTokenBudget`.
+  public static let mentorWindowTokenBudgetRange: ClosedRange<Int> = 500...60000
+  /// Settable range for `minimumConfidence`.
+  public static let minimumConfidenceRange: ClosedRange<Double> = 0...1
+  /// Settable range for `toastTimeout`.
+  public static let toastTimeoutRange: ClosedRange<TimeInterval> = 5...600
+  /// Settable range for `notNowSnooze`: a minute to a week.
+  public static let notNowSnoozeRange: ClosedRange<TimeInterval> = 60...(7 * 86400)
+  /// Settable range for `hourlySpendCap`, in dollars.
+  public static let hourlySpendCapRange: ClosedRange<Double> = 0.05...1000
 
   /// The effort to send for a tier: nil when its model rejects the parameter.
   public func effort(for tier: ModelTier) -> Effort? {
@@ -342,9 +365,9 @@ public struct TierModels: Codable, Equatable, Sendable {
   )
   /// OpenCode's: the same Claude models as Anthropic's defaults.
   public static let openCodeDefaults = TierModels(
-    triage: "claude-haiku-4-5",
-    mentor: "claude-opus-5",
-    understanding: "claude-opus-5"
+    triage: ModelCatalog.zenHaiku45.id,
+    mentor: ModelCatalog.zenOpus5.id,
+    understanding: ModelCatalog.zenOpus5.id
   )
 
   /// Each id that `provider` does not offer for its tier replaced with the

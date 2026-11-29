@@ -16,13 +16,12 @@ import SwiftUI
 enum Snapshots {
   static let flag = "--snapshot"
 
-  static var requestedDirectory: URL? {
-    let arguments = CommandLine.arguments
-    guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
-      return nil
-    }
-    return URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+  /// The directory `--snapshot` names in `arguments`.
+  static func requestedDirectory(in arguments: [String]) -> URL? {
+    LaunchArgument(flag, in: arguments).value.map { URL(fileURLWithPath: $0, isDirectory: true) }
   }
+
+  static var requestedDirectory: URL? { requestedDirectory(in: CommandLine.arguments) }
 
   static var isActive: Bool { requestedDirectory != nil }
 
@@ -336,11 +335,10 @@ enum Snapshots {
   }
 
   static func render(to directory: URL) async throws {
-    let arguments = CommandLine.arguments
+    let shardArgument = LaunchArgument(shardFlag, in: CommandLine.arguments)
     var shard: SnapshotShard?
-    if let index = arguments.firstIndex(of: shardFlag) {
-      guard index + 1 < arguments.count, let parsed = SnapshotShard(parsing: arguments[index + 1])
-      else {
+    if shardArgument.isPresent {
+      guard let parsed = shardArgument.value.flatMap(SnapshotShard.init(parsing:)) else {
         throw SnapshotError.badShard
       }
       shard = parsed

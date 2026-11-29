@@ -113,18 +113,26 @@ public enum ModelCatalog {
 
   // MARK: OpenCode Zen
 
+  /// Claude Haiku 4.5 at OpenCode Zen, the default triage model there.
+  public static let zenHaiku45 = ClaudeModel(
+    id: "claude-haiku-4-5",
+    displayName: "Claude Haiku 4.5",
+    supportsEffort: false,
+    provider: .openCode
+  )
+  /// Claude Sonnet 5 at OpenCode Zen.
+  public static let zenSonnet5 = zenClaude("claude-sonnet-5", "Claude Sonnet 5")
+  /// Claude Opus 5 at OpenCode Zen, the default mentor and understanding model
+  /// there.
+  public static let zenOpus5 = zenClaude("claude-opus-5", "Claude Opus 5")
+  /// Claude Opus 5.5 at OpenCode Zen.
+  public static let zenOpus55 = zenClaude("claude-opus-5-5", "Claude Opus 5.5")
+  /// Claude Fable 5.1 at OpenCode Zen.
+  public static let zenFable51 = zenClaude("claude-fable-5-1", "Claude Fable 5.1")
+
   /// The Claude models OpenCode Zen serves, by Zen's own ids.
   public static let openCodeClaude: [ClaudeModel] = [
-    ClaudeModel(
-      id: "claude-haiku-4-5",
-      displayName: "Claude Haiku 4.5",
-      supportsEffort: false,
-      provider: .openCode
-    ),
-    zenClaude("claude-sonnet-5", "Claude Sonnet 5"),
-    zenClaude("claude-opus-5", "Claude Opus 5"),
-    zenClaude("claude-opus-5-5", "Claude Opus 5.5"),
-    zenClaude("claude-fable-5-1", "Claude Fable 5.1"),
+    zenHaiku45, zenSonnet5, zenOpus5, zenOpus55, zenFable51,
   ]
   /// The GPT models OpenCode Zen serves.
   public static let openCodeGPT: [ClaudeModel] = [
