@@ -233,7 +233,7 @@ public enum ModelTier: String, Codable, Sendable, CaseIterable {
   /// The tier's name as the debug panel shows it.
   public var label: String {
     switch self {
-    case .triage: "Triage"
+    case .triage: "First look"
     case .mentor: "Mentor"
     case .followUp: "Follow-up"
     case .understanding: "Understanding"

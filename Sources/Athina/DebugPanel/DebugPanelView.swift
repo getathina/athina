@@ -817,10 +817,10 @@ private struct MentorCard: View {
               truncation: control.truncation
             )
           }
-          Field(label: "Triage gate", value: triageGate(now: now), lineLimit: 4)
+          Field(label: "First look gate", value: triageGate(now: now), lineLimit: 4)
           Field(label: "Context", value: contextVerdict(now: now), lineLimit: 4)
           Field(
-            label: "Last triage",
+            label: "Last first look",
             value: describe(state.mentorStatus.lastTriage, now: now),
             lineLimit: 4
           )
@@ -1075,7 +1075,7 @@ private struct MentorCard: View {
     let status = state.mentorStatus
     var parts = ["\(Formatting.multiplier(status.cadenceMultiplier)) the set intervals"]
     if let next = status.nextTriageAt {
-      parts.append("triage allowed \(Formatting.countdown(to: next, now: now))")
+      parts.append("first look allowed \(Formatting.countdown(to: next, now: now))")
     }
     if let next = status.nextMentorAt {
       parts.append("mentor allowed \(Formatting.countdown(to: next, now: now))")

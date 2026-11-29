@@ -191,13 +191,18 @@ import Testing
 
   @Test func whichModelAnsweredSitsUnderTheMentorsSpend() {
     let lines = titles(
-      MenuModel(state(answerLine: "Last answer: Claude Haiku 4.5 via replay (Triage), 15:23:06"))
+      MenuModel(
+        state(answerLine: "Last answer: Claude Haiku 4.5 via replay (First look), 15:23:06")
+      )
     )
     let index = lines.firstIndex(of: "Mentor: replay mode, nothing billed")!
-    #expect(lines[index + 1] == "Last answer: Claude Haiku 4.5 via replay (Triage), 15:23:06")
+    #expect(lines[index + 1] == "Last answer: Claude Haiku 4.5 via replay (First look), 15:23:06")
     #expect(
-      MenuModel(state(answerLine: "Last answer: Claude Haiku 4.5 via replay (Triage), 15:23:06"))
-        .items[index + 1] == .status("Last answer: Claude Haiku 4.5 via replay (Triage), 15:23:06")
+      MenuModel(
+        state(answerLine: "Last answer: Claude Haiku 4.5 via replay (First look), 15:23:06")
+      )
+      .items[index + 1]
+        == .status("Last answer: Claude Haiku 4.5 via replay (First look), 15:23:06")
     )
   }
 
@@ -223,7 +228,7 @@ import Testing
     let failed = call(.mentor, "claude-opus-5-5", at: now.addingTimeInterval(-30), outcome: .error)
     #expect(
       MenuModel.answerLine(calls: [failed, triage], now: now)
-        == "Last answer: Claude Haiku 4.5 via Anthropic (Triage), \(triage.timestamp.formatted(date: .omitted, time: .standard))"
+        == "Last answer: Claude Haiku 4.5 via Anthropic (First look), \(triage.timestamp.formatted(date: .omitted, time: .standard))"
     )
     #expect(MenuModel.answerLine(calls: [failed], now: now) == nil)
     #expect(MenuModel.answerLine(calls: [], now: now) == nil)
@@ -244,7 +249,7 @@ import Testing
     let retired = call(.triage, "claude-retired-1", at: now)
     #expect(
       MenuModel.answerLine(calls: [retired], now: now)
-        == "Last answer: claude-retired-1 via Anthropic (Triage), \(now.formatted(date: .omitted, time: .standard))"
+        == "Last answer: claude-retired-1 via Anthropic (First look), \(now.formatted(date: .omitted, time: .standard))"
     )
   }
 
@@ -258,7 +263,7 @@ import Testing
     let zen = call(.triage, "claude-haiku-4-5", at: now, provider: .openCode)
     #expect(
       MenuModel.answerLine(calls: [zen], now: now)
-        == "Last answer: Claude Haiku 4.5 via OpenCode (Triage), \(now.formatted(date: .omitted, time: .standard))"
+        == "Last answer: Claude Haiku 4.5 via OpenCode (First look), \(now.formatted(date: .omitted, time: .standard))"
     )
   }
 
@@ -273,7 +278,7 @@ import Testing
     )
     #expect(
       MenuModel.answerLine(calls: [replayed], now: now)
-        == "Last answer: Claude Haiku 4.5 via replay (Triage), \(now.formatted(date: .omitted, time: .standard))"
+        == "Last answer: Claude Haiku 4.5 via replay (First look), \(now.formatted(date: .omitted, time: .standard))"
     )
   }
 }

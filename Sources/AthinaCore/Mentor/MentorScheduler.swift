@@ -169,7 +169,7 @@ public struct MentorScheduler: Equatable, Sendable {
       case .noConsent: Hold.noConsent.label
       case .unavailable(let hold): hold.label
       case .outOfContext(let exclusion): "outside every declared context (\(exclusion.label))"
-      case .triageSaidNo(let reason): "triage passed: \(reason)"
+      case .triageSaidNo(let reason): "first look passed: \(reason)"
       case .tooSoon(let until):
         "too soon, next at \(until.formatted(date: .omitted, time: .standard))"
       case .spendCapReached(let until):

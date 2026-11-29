@@ -2116,7 +2116,8 @@ final class AppState {
         return "\(line), limit reached"
       }
       if mentorStatus.isCadenceSlowed {
-        return "\(line), slowed \(Formatting.multiplier(mentorStatus.cadenceMultiplier))"
+        let longer = Formatting.multiplier(mentorStatus.cadenceMultiplier)
+        return "\(line), waiting \(longer) longer to stay under the limit"
       }
       return line
     case .disabled: return "Mentor: off"

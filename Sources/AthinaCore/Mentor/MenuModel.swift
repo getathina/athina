@@ -208,7 +208,7 @@ public struct MenuModel: Equatable, Sendable {
 
   /// One line naming the model that answered the latest call, the backend it
   /// went by and the tier that asked, such as "Last answer: Claude Haiku 4.5
-  /// via Anthropic (Triage), 3:23:06 PM", or nil before any call has answered.
+  /// via Anthropic (First look), 3:23:06 PM", or nil before any call has answered.
   ///
   /// A call that failed got no answer, so the line passes over it. A
   /// replayed call names the model its recording came from and says it was a
