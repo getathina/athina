@@ -46,6 +46,7 @@ struct PermissionsPage: View {
               suggestion by voice. Everything else works without these.
               """
             )
+            .mustRead()
             .fixedSize(horizontal: false, vertical: true)
           }
         }

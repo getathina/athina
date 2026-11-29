@@ -309,7 +309,7 @@ private struct APIKeySection<Leading: View>: View {
       },
       footer: {
         Text(footer)
-          .foregroundStyle(.primary)
+          .mustRead()
       }
     )
     // A key typed for one provider is never saved as another's.
