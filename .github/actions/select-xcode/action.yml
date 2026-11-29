@@ -24,8 +24,12 @@ runs:
         fi
         echo "Using $xcode"
         sudo xcode-select -s "$xcode"
-        if [ "$(xcodebuild -version | head -n1)" != "Xcode $pin" ]; then
-          echo "::error::$xcode is $(xcodebuild -version | head -n1), not the Xcode $pin that .xcode-version pins."
+        # Read the whole output before taking its first line: piping it into
+        # head closes the pipe early and xcodebuild aborts with Broken pipe.
+        version="$(xcodebuild -version)"
+        version="${version%%$'\n'*}"
+        if [ "$version" != "Xcode $pin" ]; then
+          echo "::error::$xcode is $version, not the Xcode $pin that .xcode-version pins."
           exit 1
         fi
         sw_vers
