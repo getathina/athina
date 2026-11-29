@@ -254,6 +254,85 @@ import Testing
     #expect(try await indexes(of: upgraded) == indexes(of: fresh))
   }
 
+  /// Rows the first builds wrote read back by name once the journal is
+  /// upgraded, though `addColumn` put the newer columns after the ones they
+  /// sit between in a new journal, and a call from before the provider
+  /// column reads as Anthropic.
+  @Test func rowsFromTheOldestTablesReadBackAfterTheUpgrade() async throws {
+    let url = temporaryURL()
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(),
+      withIntermediateDirectories: true
+    )
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let hash = PerceptualHash(words: [1, 2, 3, 4]).hexString
+    let focus = FocusContext(
+      timestamp: Date(timeIntervalSince1970: 1),
+      pid: 7,
+      bundleID: nil,
+      appName: "TextEdit"
+    )
+    let focusJSON = String(decoding: try JSONEncoder().encode(focus), as: UTF8.self)
+    try await DatabaseQueue(path: url.path).write { db in
+      try db.execute(sql: Self.oldestTables)
+      try db.execute(
+        sql: """
+          INSERT INTO observations (timestamp, bundle_id, app_name, window_title, ax_summary,
+              focus_json, ocr_text, text_blocks_json, frame_hash, frame_width, frame_height,
+              display_id, screen_x, screen_y, screen_w, screen_h, reason)
+          VALUES (1, 'com.apple.TextEdit', 'TextEdit', 'notes.txt', 'summary',
+              ?, 'x', '[]', ?, 640, 400, 3, 5, 6, 1280, 800, 'manual')
+          """,
+        arguments: [focusJSON, hash]
+      )
+      try db.execute(
+        sql: """
+          INSERT INTO model_calls (timestamp, tier, model, prompt_version, prompt_chars,
+              image_bytes, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens,
+              cost, latency, outcome, detail)
+          VALUES (2, 'triage', 'claude-haiku-4-5', 3, 400, 500, 11, 12, 13, 14, 0.25, 1.5,
+              'quiet', 'old')
+          """
+      )
+    }
+
+    let upgraded = try Journal(url: url)
+    let observation = try #require(try await upgraded.recentObservations(limit: 1).first)
+    #expect(observation.timestamp == Date(timeIntervalSince1970: 1))
+    #expect(observation.focus == focus)
+    #expect(observation.frame.hash.hexString == hash)
+    #expect(observation.frame.width == 640)
+    #expect(observation.frame.height == 400)
+    #expect(observation.frame.displayID == 3)
+    #expect(observation.frame.screenRect == CGRect(x: 5, y: 6, width: 1280, height: 800))
+    #expect(observation.reason == .manual)
+    #expect(
+      try await upgraded.recentModelCalls(limit: 1) == [
+        ModelCallRecord(
+          id: 1,
+          timestamp: Date(timeIntervalSince1970: 2),
+          tier: .triage,
+          model: "claude-haiku-4-5",
+          promptVersion: 3,
+          promptCharacters: 400,
+          imageBytes: 500,
+          usage: Usage(
+            inputTokens: 11,
+            outputTokens: 12,
+            cacheCreationInputTokens: 13,
+            cacheReadInputTokens: 14
+          ),
+          cost: 0.25,
+          latency: 1.5,
+          outcome: .quiet,
+          detail: "old",
+          replayed: false,
+          provider: .anthropic
+        )
+      ]
+    )
+  }
+
   /// An observation as the previous release writes it, with no block count,
   /// at `time` and with `blocks` text blocks.
   private func insertAsThePreviousRelease(time: Double, blocks: Int, _ db: Database) throws {

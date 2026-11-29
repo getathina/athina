@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 internal import GRDB
+import OSLog
 
 /// A summary of what the journal holds: its counts, size on disk, and the time
 /// span it covers.
@@ -646,7 +647,26 @@ public actor Journal {
     )
   }
 
-  /// Calls at or after `since`, oldest first, for seeding the hour's spend.
+  /// When each call at or after `since` was made and what it cost, oldest
+  /// first, for seeding the hour's spend.
+  ///
+  /// It reads only those two columns, so every call counts, a row whose tier,
+  /// outcome or provider this build does not know included, and the hourly
+  /// cap can never be passed after a relaunch.
+  public func modelCallCosts(since: Date) throws -> [(timestamp: Date, cost: Double)] {
+    try db.read { db in
+      try Journal.rows(
+        db,
+        """
+        SELECT timestamp, cost FROM model_calls WHERE timestamp >= ? ORDER BY timestamp ASC, \
+        id ASC
+        """,
+        [since.timeIntervalSince1970]
+      ) { row in (timestamp: Date(timeIntervalSince1970: row["timestamp"]), cost: row["cost"]) }
+    }
+  }
+
+  /// Calls at or after `since`, oldest first.
   public func modelCalls(since: Date) throws -> [ModelCallRecord] {
     try db.read { db in
       try Journal.rows(
@@ -777,9 +797,9 @@ public actor Journal {
       try Journal.rows(db, "SELECT started_at, active_use, counted_at FROM refresh_period") {
         row in
         RefreshPeriod(
-          startedAt: Date(timeIntervalSince1970: row[0]),
-          activeUse: row[1],
-          countedAt: Date(timeIntervalSince1970: row[2])
+          startedAt: Date(timeIntervalSince1970: row["started_at"]),
+          activeUse: row["active_use"],
+          countedAt: Date(timeIntervalSince1970: row["counted_at"])
         )
       }.first
     }
@@ -844,6 +864,7 @@ public actor Journal {
         """
         SELECT id, timestamp, focus_json, ocr_text, reason,
             CASE WHEN instr(text_blocks_json, '\\u0000') > 0 THEN text_blocks_json END
+                AS nul_text_blocks_json
         FROM observations WHERE timestamp >= ? OR id > ?
         ORDER BY timestamp DESC, id DESC LIMIT ?
         """,
@@ -896,15 +917,18 @@ public actor Journal {
     """
 
   private static func recentEntries(limit: Int, _ db: Database) throws -> [JournalEntry] {
-    let observations = try rows(db, timelineObservationsSQL, [limit]) { row in
-      JournalEntry.observation(
+    let observations = try rows(db, timelineObservationsSQL, [limit]) { row -> JournalEntry? in
+      guard let reason: CaptureReason = known(row, "reason", in: "observations") else {
+        return nil
+      }
+      return JournalEntry.observation(
         ObservationSummary(
-          id: row[0],
-          timestamp: Date(timeIntervalSince1970: row[1]),
-          appName: row[2],
-          windowTitle: row[3],
-          reason: CaptureReason(rawValue: row[4]) ?? .floor,
-          textBlockCount: row[5]
+          id: row["id"],
+          timestamp: Date(timeIntervalSince1970: row["timestamp"]),
+          appName: row["app_name"],
+          windowTitle: row["window_title"],
+          reason: reason,
+          textBlockCount: row["text_block_count"]
         )
       )
     }
@@ -925,14 +949,15 @@ public actor Journal {
       DESC, id DESC LIMIT ?
       """,
       [limit]
-    ) { row in
-      JournalEvent(
-        id: row[0],
-        timestamp: Date(timeIntervalSince1970: row[1]),
-        kind: JournalEvent.Kind(rawValue: row[2]) ?? .started,
-        bundleID: row[3],
-        appName: row[4],
-        detail: row[5]
+    ) { row -> JournalEvent? in
+      guard let kind: JournalEvent.Kind = known(row, "kind", in: "events") else { return nil }
+      return JournalEvent(
+        id: row["id"],
+        timestamp: Date(timeIntervalSince1970: row["timestamp"]),
+        kind: kind,
+        bundleID: row["bundle_id"],
+        appName: row["app_name"],
+        detail: row["detail"]
       )
     }
   }
@@ -1166,11 +1191,13 @@ public actor Journal {
 
   /// Maps every row `sql` returns, each while the statement is still on it,
   /// so a column reads as SQLite's own conversion of it.
+  ///
+  /// A row `map` returns nil for is left out.
   private static func rows<T>(
     _ db: Database,
     _ sql: String,
     _ arguments: StatementArguments = StatementArguments(),
-    _ map: (Row) throws -> T
+    _ map: (Row) throws -> T?
   ) throws -> [T] {
     try rows(try db.cachedStatement(sql: sql), arguments, map)
   }
@@ -1178,12 +1205,42 @@ public actor Journal {
   private static func rows<T>(
     _ statement: Statement,
     _ arguments: StatementArguments = StatementArguments(),
-    _ map: (Row) throws -> T
+    _ map: (Row) throws -> T?
   ) throws -> [T] {
     let cursor = try Row.fetchCursor(statement, arguments: arguments)
     var mapped: [T] = []
-    while let row = try cursor.next() { mapped.append(try map(row)) }
+    while let row = try cursor.next() {
+      if let value = try map(row) { mapped.append(value) }
+    }
     return mapped
+  }
+
+  private static let log = Logger(subsystem: "com.ahcarpenter.athina", category: "journal")
+
+  /// Reads `column` as a value this build knows, or nil when a newer build
+  /// wrote one it does not.
+  ///
+  /// The row is then left out rather than read as a plausible guess, and one
+  /// line naming the table, the column and the value is logged, never the
+  /// row's content.
+  private static func known<Value: RawRepresentable>(
+    _ row: Row,
+    _ column: String,
+    in table: String
+  ) -> Value? where Value.RawValue == String {
+    let raw: String = row[column]
+    if let value = Value(rawValue: raw) { return value }
+    leftOut(table, column, "unknown value \(raw)")
+    return nil
+  }
+
+  private static func leftOut(_ table: String, _ column: String, _ why: String) {
+    log.notice(
+      """
+      \(table, privacy: .public) row left out: \(column, privacy: .public) holds \
+      \(why, privacy: .public)
+      """
+    )
   }
 
   /// Decodes the JSON columns, which Swift concurrency lets every fetch share.
@@ -1207,41 +1264,44 @@ public actor Journal {
 
   private static func makeFollowUp(from row: Row) -> FollowUp {
     FollowUp(
-      id: row[0],
-      suggestionID: row[1],
-      timestamp: Date(timeIntervalSince1970: row[2]),
-      question: row[3],
-      answer: row[4],
-      error: row[5],
-      model: row[6],
-      promptVersion: row[7]
+      id: row["id"],
+      suggestionID: row["suggestion_id"],
+      timestamp: Date(timeIntervalSince1970: row["timestamp"]),
+      question: row["question"],
+      answer: row["answer"],
+      error: row["error"],
+      model: row["model"],
+      promptVersion: row["prompt_version"]
     )
   }
 
-  private static func makeSuggestion(from row: Row) -> Suggestion {
-    let region = (row[16] as String?).flatMap {
+  private static func makeSuggestion(from row: Row) -> Suggestion? {
+    guard let category: SuggestionCategory = known(row, "category", in: "suggestions") else {
+      return nil
+    }
+    let region = (row["region_json"] as String?).flatMap {
       try? decoder.decode(CalloutRegion.self, from: Data($0.utf8))
     }
-    let feedbackAt: Double? = row[15]
+    let feedbackAt: Double? = row["feedback_at"]
     return Suggestion(
-      id: row[0],
-      timestamp: Date(timeIntervalSince1970: row[1]),
-      bundleID: row[2],
-      appName: row[3],
-      windowTitle: row[4],
-      category: SuggestionCategory(rawValue: row[5]) ?? .other,
-      title: row[6],
-      body: row[7],
-      explanation: row[8],
-      confidence: row[9],
-      judgedGoal: row[10],
-      observationID: row[11],
-      model: row[12],
-      promptVersion: row[13],
-      feedback: (row[14] as String?).flatMap(SuggestionFeedback.init(rawValue:)),
+      id: row["id"],
+      timestamp: Date(timeIntervalSince1970: row["timestamp"]),
+      bundleID: row["bundle_id"],
+      appName: row["app_name"],
+      windowTitle: row["window_title"],
+      category: category,
+      title: row["title"],
+      body: row["body"],
+      explanation: row["explanation"],
+      confidence: row["confidence"],
+      judgedGoal: row["judged_goal"],
+      observationID: row["observation_id"],
+      model: row["model"],
+      promptVersion: row["prompt_version"],
+      feedback: (row["feedback"] as String?).flatMap(SuggestionFeedback.init(rawValue:)),
       feedbackAt: feedbackAt.map(Date.init(timeIntervalSince1970:)),
       region: region,
-      calloutShown: row[17]
+      calloutShown: row["callout_shown"]
     )
   }
 
@@ -1251,27 +1311,39 @@ public actor Journal {
     cache_write_tokens, cache_read_tokens, cost, latency, outcome, detail, replayed, provider
     """
 
-  private static func makeModelCall(from row: Row) -> ModelCallRecord {
-    ModelCallRecord(
-      id: row[0],
-      timestamp: Date(timeIntervalSince1970: row[1]),
-      tier: ModelTier(rawValue: row[2]) ?? .triage,
-      model: row[3],
-      promptVersion: row[4],
-      promptCharacters: row[5],
-      imageBytes: row[6],
+  /// A row from before the provider column existed reads as Anthropic, the
+  /// one provider there was then.
+  private static func makeModelCall(from row: Row) -> ModelCallRecord? {
+    guard let tier: ModelTier = known(row, "tier", in: "model_calls"),
+      let outcome: ModelCallOutcome = known(row, "outcome", in: "model_calls")
+    else { return nil }
+    var provider = ModelProvider.anthropic
+    if (row["provider"] as String?) != nil {
+      guard let stored: ModelProvider = known(row, "provider", in: "model_calls") else {
+        return nil
+      }
+      provider = stored
+    }
+    return ModelCallRecord(
+      id: row["id"],
+      timestamp: Date(timeIntervalSince1970: row["timestamp"]),
+      tier: tier,
+      model: row["model"],
+      promptVersion: row["prompt_version"],
+      promptCharacters: row["prompt_chars"],
+      imageBytes: row["image_bytes"],
       usage: Usage(
-        inputTokens: row[7],
-        outputTokens: row[8],
-        cacheCreationInputTokens: row[9],
-        cacheReadInputTokens: row[10]
+        inputTokens: row["input_tokens"],
+        outputTokens: row["output_tokens"],
+        cacheCreationInputTokens: row["cache_write_tokens"],
+        cacheReadInputTokens: row["cache_read_tokens"]
       ),
-      cost: row[11],
-      latency: row[12],
-      outcome: ModelCallOutcome(rawValue: row[13]) ?? .error,
-      detail: row[14],
-      replayed: row[15],
-      provider: ModelProvider(rawValue: row[16] ?? "") ?? .anthropic
+      cost: row["cost"],
+      latency: row["latency"],
+      outcome: outcome,
+      detail: row["detail"],
+      replayed: row["replayed"],
+      provider: provider
     )
   }
 
@@ -1280,19 +1352,25 @@ public actor Journal {
     cumulative_cost, content_json, covered_through_observation_id
     """
 
-  private static func makeUnderstanding(from row: Row) throws -> UnderstandingRecord {
-    UnderstandingRecord(
-      id: row[0],
-      updatedAt: Date(timeIntervalSince1970: row[1]),
-      startedAt: Date(timeIntervalSince1970: row[2]),
-      revision: row[3],
-      promptVersion: row[4],
-      model: row[5],
-      source: UnderstandingSource(rawValue: row[6]) ?? .periodic,
-      cost: row[7],
-      cumulativeCost: row[8],
-      content: try decoder.decode(Understanding.self, from: Data((row[9] as String).utf8)),
-      coveredThroughObservationID: row[10]
+  private static func makeUnderstanding(from row: Row) throws -> UnderstandingRecord? {
+    guard let source: UnderstandingSource = known(row, "source", in: "understanding") else {
+      return nil
+    }
+    return UnderstandingRecord(
+      id: row["id"],
+      updatedAt: Date(timeIntervalSince1970: row["updated_at"]),
+      startedAt: Date(timeIntervalSince1970: row["started_at"]),
+      revision: row["revision"],
+      promptVersion: row["prompt_version"],
+      model: row["model"],
+      source: source,
+      cost: row["cost"],
+      cumulativeCost: row["cumulative_cost"],
+      content: try decoder.decode(
+        Understanding.self,
+        from: Data((row["content_json"] as String).utf8)
+      ),
+      coveredThroughObservationID: row["covered_through_observation_id"]
     )
   }
 
@@ -1301,43 +1379,63 @@ public actor Journal {
   /// The one insert writes `ocr_text` beside the blocks, as their text joined
   /// by newlines. SQLite's text ends at a NUL character, which the blocks' JSON
   /// keeps escaped, so a row whose text holds one is read from its blocks.
-  private static func makeWindowObservation(from row: Row) throws -> WindowObservation {
+  private static func makeWindowObservation(from row: Row) throws -> WindowObservation? {
+    guard let reason: CaptureReason = known(row, "reason", in: "observations") else {
+      return nil
+    }
     let ocrText: String
-    if let blocksJSON = row[5] as String? {
+    if let blocksJSON = row["nul_text_blocks_json"] as String? {
       let blocks = try decoder.decode([TextBlock].self, from: Data(blocksJSON.utf8))
       ocrText = blocks.map(\.text).joined(separator: "\n")
     } else {
-      ocrText = row[3]
+      ocrText = row["ocr_text"]
     }
     return WindowObservation(
-      id: row[0],
-      timestamp: Date(timeIntervalSince1970: row[1]),
-      focus: try decoder.decode(FocusContext.self, from: Data((row[2] as String).utf8)),
+      id: row["id"],
+      timestamp: Date(timeIntervalSince1970: row["timestamp"]),
+      focus: try decoder.decode(FocusContext.self, from: Data((row["focus_json"] as String).utf8)),
       ocrText: ocrText,
-      reason: CaptureReason(rawValue: row[4]) ?? .floor
+      reason: reason
     )
   }
 
-  private static func makeObservation(from row: Row) throws -> ActivityObservation {
-    let focus = try decoder.decode(FocusContext.self, from: Data((row[2] as String).utf8))
-    let blocks = try decoder.decode([TextBlock].self, from: Data((row[3] as String).utf8))
-    let hash = PerceptualHash(hexString: row[4]) ?? PerceptualHash(words: [0, 0, 0, 0])
-    let displayID: Int64 = row[7]
+  private static func makeObservation(from row: Row) throws -> ActivityObservation? {
+    guard let reason: CaptureReason = known(row, "reason", in: "observations") else {
+      return nil
+    }
+    guard let hash = PerceptualHash(hexString: row["frame_hash"]) else {
+      leftOut("observations", "frame_hash", "an unreadable hash")
+      return nil
+    }
+    let focus = try decoder.decode(
+      FocusContext.self,
+      from: Data((row["focus_json"] as String).utf8)
+    )
+    let blocks = try decoder.decode(
+      [TextBlock].self,
+      from: Data((row["text_blocks_json"] as String).utf8)
+    )
+    let displayID: Int64 = row["display_id"]
     let frame = FrameInfo(
       hash: hash,
-      width: row[5],
-      height: row[6],
+      width: row["frame_width"],
+      height: row["frame_height"],
       displayID: UInt32(truncatingIfNeeded: displayID),
-      screenRect: CGRect(x: row[8] as Double, y: row[9], width: row[10], height: row[11]),
+      screenRect: CGRect(
+        x: row["screen_x"] as Double,
+        y: row["screen_y"],
+        width: row["screen_w"],
+        height: row["screen_h"]
+      ),
       jpeg: nil
     )
     return ActivityObservation(
-      id: row[0],
-      timestamp: Date(timeIntervalSince1970: row[1]),
+      id: row["id"],
+      timestamp: Date(timeIntervalSince1970: row["timestamp"]),
       focus: focus,
       frame: frame,
       textBlocks: blocks,
-      reason: CaptureReason(rawValue: row[12]) ?? .floor
+      reason: reason
     )
   }
 }

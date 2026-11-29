@@ -552,6 +552,48 @@ struct MentorLoopTests {
     }
   }
 
+  /// A call a newer build logged with a tier this one does not know is left
+  /// out of the call log, but its cost still counts toward the hour's spend.
+  @Test func aCallWithAnUnknownTierStillCountsTowardTheSeededSpend() async throws {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("athina-newer-tier-\(UUID().uuidString).sqlite")
+    defer {
+      for suffix in ["", "-wal", "-shm"] {
+        try? FileManager.default.removeItem(atPath: url.path + suffix)
+      }
+    }
+    let journal = try Journal(url: url)
+    try await journal.record(
+      ModelCallRecord(
+        timestamp: Harness.start,
+        tier: .mentor,
+        model: "claude-fable-5-1",
+        promptVersion: 1,
+        promptCharacters: 10,
+        imageBytes: 0,
+        usage: Usage(),
+        cost: 0.06,
+        latency: 1,
+        outcome: .suggested,
+        detail: nil
+      )
+    )
+    try runSQL(at: url, "UPDATE model_calls SET tier = 'fromANewerBuild'")
+    var settings = MentorSettings()
+    settings.hourlySpendCap = 0.05
+    let clock = AdjustableClock(startingAt: Harness.start)
+    let h = await Harness(
+      settings: settings,
+      journal: journal,
+      client: ScriptedClaudeClient(clock: clock),
+      clock: clock
+    )
+    #expect(try await journal.recentModelCalls(limit: 5).isEmpty)
+    #expect(await h.currentStatus().spendThisHour == 0.06)
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
+    #expect(await h.client.sent.isEmpty)
+  }
+
   /// The cap holds every call until the clock hour turns, not an hour after
   /// the spend, and then releases at once.
   @Test func theSpendCapReleasesAtTheTopOfTheHour() async throws {
