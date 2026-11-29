@@ -22,9 +22,9 @@ enum TierReply<Verdict: Decodable> {
   ) -> TierReply {
     switch result {
     case .failure(let error):
-      return .noVerdict(NoVerdict(outcome: .error, summary: error.description))
+      return .noVerdict(NoVerdict(outcome: .error, cause: .failed(error)))
     case .success(let response) where response.isRefusal:
-      return .noVerdict(NoVerdict(outcome: .refused, summary: NoVerdict.declined))
+      return .noVerdict(NoVerdict(outcome: .refused, cause: .declined))
     case .success(let response):
       do {
         return .verdict(try decode(response), model: response.model)
@@ -32,7 +32,7 @@ enum TierReply<Verdict: Decodable> {
         return .noVerdict(
           NoVerdict(
             outcome: response.isTruncated ? .truncated : .error,
-            summary: NoVerdict.unparseable(reply: name),
+            cause: .unparseable(reply: name),
             reason: reason(error)
           )
         )
@@ -94,14 +94,32 @@ struct NoVerdict: Equatable, Sendable {
   /// whose reply the call log calls the `name` reply.
   static func unparseable(reply name: String) -> String { "could not parse the \(name) reply" }
 
+  /// What left the tier no verdict.
+  enum Cause: Equatable, Sendable {
+    /// The call failed.
+    case failed(ClaudeClientError)
+    /// The API declined the request.
+    case declined
+    /// The reply did not decode, for the tier whose reply the call log calls
+    /// the `reply` reply.
+    case unparseable(reply: String)
+  }
+
   /// The call's outcome.
   var outcome: ModelCallOutcome
-  /// What went wrong, in a few words: the start of the call log's detail, and
-  /// the error a follow-up journals, which `UserFacing.followUpError` reads
-  /// back.
-  var summary: String
+  /// What left the tier no verdict.
+  var cause: Cause
   /// Where the reply stopped decoding, or nil when it was never decoded.
   var reason: String? = nil
+
+  /// What went wrong, in a few words: the start of the call log's detail.
+  var summary: String {
+    switch cause {
+    case .failed(let error): error.description
+    case .declined: NoVerdict.declined
+    case .unparseable(let name): NoVerdict.unparseable(reply: name)
+    }
+  }
 
   /// What the call log records: the summary, with the reason in parentheses.
   var detail: String { reason.map { "\(summary) (\($0))" } ?? summary }

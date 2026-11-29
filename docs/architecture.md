@@ -111,8 +111,8 @@ latency, outcome, the model's one-line reason, and whether it was replayed;
 never the prompt text), `understanding` (one row per revision of the standing
 understanding, see [Standing understanding](mentor-loop.md#standing-understanding)), `refresh_period` (a single row: the active use
 counted toward the next understanding refresh), and `follow_ups` (one row per
-question talked back: the transcript, the answer or why there is none, and the
-model). A moment held at the context boundary is recorded in `model_calls` as
+question talked back: the transcript, the answer or why there is none, as text
+and as a kind, the model, and the provider the question was for). A moment held at the context boundary is recorded in `model_calls` as
 the `outOfContext` outcome. All five expire with `textRetention`, the
 understanding goes with the oldest observations and events in a size-cap sweep,
 and all five are emptied by Delete Everything. A journal written by an earlier build

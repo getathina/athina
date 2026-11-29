@@ -926,13 +926,13 @@ private struct FittedScrollView<Content: View>: View {
 /// the exchange's grid.
 struct ExchangeEntry: View {
   let entry: FollowUp
-  /// Whose API the question went to.
+  /// The provider in force, named for a question journaled without its own.
   let provider: ModelProvider
 
   /// What the person reads, and VoiceOver hears, for a question that got no
   /// answer: why, in Athina's own words (`UserFacing`).
   static func failure(_ entry: FollowUp, provider: ModelProvider) -> String {
-    UserFacing.followUpError(entry.error ?? "unknown error", provider: provider)
+    UserFacing.followUpError(entry, provider: provider)
   }
 
   var body: some View {

@@ -942,7 +942,8 @@ public actor MentorLoop {
       timestamp: now,
       question: question,
       model: settings.mentorModelInfo.id,
-      promptVersion: MentorPrompts.version
+      promptVersion: MentorPrompts.version,
+      provider: settings.provider
     )
     var asking = now
     var gate = scheduler.followUpGate(conditions: conditions(now: asking, begun: begun))
@@ -965,11 +966,11 @@ public actor MentorLoop {
     }
     if gate == .drop { return nil }
     if case .hold(let hold) = gate {
-      followUp.error = hold.label
+      followUp.fail(.held(hold))
       return await finish(followUp, about: suggestion, begun: begun)
     }
     guard route != nil else {
-      followUp.error = MentorScheduler.Hold.noAPIKey.label
+      followUp.fail(.held(.noAPIKey))
       return await finish(followUp, about: suggestion, begun: begun)
     }
     let exchange = MentorScheduler.exchangeToSend(
@@ -1015,13 +1016,13 @@ public actor MentorLoop {
       record.outcome = none.outcome
       record.detail = none.detail
       // The person reads this one, so it stays the summary alone.
-      followUp.error = none.summary
+      followUp.fail(FollowUp.Failure(none))
     case .verdict(let reply, _):
       let answer = reply.answer.withPlainDashes.trimmingCharacters(in: .whitespacesAndNewlines)
       if answer.isEmpty {
         record.outcome = .error
-        record.detail = FollowUp.ErrorText.emptyAnswer
-        followUp.error = record.detail
+        followUp.fail(.emptyAnswer)
+        record.detail = followUp.error
       } else {
         record.outcome = .answered
         record.detail = String(answer.prefix(160))

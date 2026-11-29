@@ -55,6 +55,14 @@ public actor Journal {
   /// A `DatabasePool` for a journal file, a `DatabaseQueue` for one in memory.
   private let db: any DatabaseWriter
   private let encoder = JSONEncoder()
+  /// Writes a follow-up's failure with its keys sorted, so one failure is
+  /// always stored as the same text: `JSONEncoder` otherwise orders a keyed
+  /// container's keys differently from one process to the next.
+  private let failureEncoder: JSONEncoder = {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    return encoder
+  }()
 
   /// `~/Library/Application Support/athina/journal.sqlite`, or the same file
   /// in another data directory (see `LaunchFiles`).
@@ -171,7 +179,9 @@ public actor Journal {
             answer TEXT,
             error TEXT,
             model TEXT NOT NULL,
-            prompt_version INTEGER NOT NULL
+            prompt_version INTEGER NOT NULL,
+            failure_json TEXT,
+            provider TEXT
         );
         CREATE INDEX IF NOT EXISTS follow_ups_timestamp ON follow_ups(timestamp);
         CREATE INDEX IF NOT EXISTS follow_ups_suggestion ON follow_ups(suggestion_id);
@@ -234,6 +244,8 @@ public actor Journal {
     try addColumn("judged_goal TEXT", named: "judged_goal", to: "suggestions", db)
     try dropColumn(named: "schema_version", from: "understanding", db)
     try addColumn("text_block_count INTEGER", named: "text_block_count", to: "observations", db)
+    try addColumn("failure_json TEXT", named: "failure_json", to: "follow_ups", db)
+    try addColumn("provider TEXT", named: "provider", to: "follow_ups", db)
     // The debug panel's timeline, read from this index alone. An older build
     // leaves the count out of the rows it writes, so every launch counts the
     // blocks of any row without one, found through the index.
@@ -437,12 +449,15 @@ public actor Journal {
   @discardableResult
   public func record(_ followUp: FollowUp) throws -> FollowUp {
     var stored = followUp
+    let failureJSON = try followUp.failure.map {
+      String(decoding: try failureEncoder.encode($0), as: UTF8.self)
+    }
     stored.id = try db.write { db in
       try db.execute(
         sql: """
           INSERT INTO follow_ups (suggestion_id, timestamp, question, answer, error, model,
-              prompt_version)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+              prompt_version, failure_json, provider)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           """,
         arguments: [
           followUp.suggestionID,
@@ -452,6 +467,8 @@ public actor Journal {
           followUp.error,
           followUp.model,
           followUp.promptVersion,
+          failureJSON,
+          followUp.provider?.rawValue,
         ]
       )
       return db.lastInsertedRowID
@@ -1259,7 +1276,8 @@ public actor Journal {
     """
 
   private static let followUpColumns = """
-    id, suggestion_id, timestamp, question, answer, error, model, prompt_version
+    id, suggestion_id, timestamp, question, answer, error, model, prompt_version, failure_json, \
+    provider
     """
 
   private static func makeFollowUp(from row: Row) -> FollowUp {
@@ -1270,8 +1288,12 @@ public actor Journal {
       question: row["question"],
       answer: row["answer"],
       error: row["error"],
+      failure: (row["failure_json"] as String?).flatMap {
+        try? decoder.decode(FollowUp.Failure.self, from: Data($0.utf8))
+      },
       model: row["model"],
-      promptVersion: row["prompt_version"]
+      promptVersion: row["prompt_version"],
+      provider: (row["provider"] as String?).flatMap(ModelProvider.init(rawValue:))
     )
   }
 
