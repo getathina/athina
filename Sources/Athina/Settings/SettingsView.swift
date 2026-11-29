@@ -209,7 +209,7 @@ struct CaptureSections: View {
           NumberRow(
             "Wait after switching windows",
             value: $state.settings.focusSettleDelay,
-            range: 0...5,
+            range: SensingSettings.focusSettleDelayRange,
             step: 0.05,
             unit: .seconds,
             help: "Gives the new window time to finish drawing before it is captured."
@@ -217,7 +217,7 @@ struct CaptureSections: View {
           NumberRow(
             "Wait after typing or clicking",
             value: $state.settings.inputSettleDelay,
-            range: 0.1...30,
+            range: SensingSettings.inputSettleDelayRange,
             step: 0.1,
             unit: .seconds,
             help: "Quiet time after keyboard, mouse, or trackpad input before a capture."
@@ -225,7 +225,7 @@ struct CaptureSections: View {
           NumberRow(
             "Capture at least every",
             value: $state.settings.floorInterval,
-            range: 1...600,
+            range: SensingSettings.floorIntervalRange,
             step: 1,
             unit: .seconds,
             help: "A slow, steady capture while you are active, even when nothing triggers one."
@@ -233,7 +233,7 @@ struct CaptureSections: View {
           NumberRow(
             "Capture at most every",
             value: $state.settings.minCaptureInterval,
-            range: 0.1...60,
+            range: SensingSettings.minCaptureIntervalRange,
             step: 0.05,
             unit: .seconds,
             help: "The shortest time between two captures, whatever triggered them."
@@ -248,7 +248,7 @@ struct CaptureSections: View {
           NumberRow(
             "Idle after",
             value: $state.settings.idleThreshold,
-            range: 5...3600,
+            range: SensingSettings.idleThresholdRange,
             step: 5,
             unit: .seconds,
             help: "Sensing stops after this long without keyboard, mouse, or trackpad input."
@@ -256,14 +256,14 @@ struct CaptureSections: View {
           NumberRow(
             "Check for input while active every",
             value: $state.settings.inputPollInterval,
-            range: 0.1...5,
+            range: SensingSettings.inputPollIntervalRange,
             step: 0.1,
             unit: .seconds
           )
           NumberRow(
             "Check for input while idle every",
             value: $state.settings.idlePollInterval,
-            range: 0.5...30,
+            range: SensingSettings.idlePollIntervalRange,
             step: 0.5,
             unit: .seconds
           )
@@ -292,7 +292,7 @@ struct CaptureSections: View {
           IntRow(
             "Longest screenshot edge",
             value: $state.settings.maxFrameDimension,
-            range: 320...4096,
+            range: SensingSettings.maxFrameDimensionRange,
             step: 64,
             unit: .pixels,
             help:
@@ -304,7 +304,7 @@ struct CaptureSections: View {
           IntRow(
             "Treat screens as unchanged within",
             value: $state.settings.hashDistanceThreshold,
-            range: 0...PerceptualHash.bitCount,
+            range: SensingSettings.hashDistanceThresholdRange,
             step: 1,
             unit: .bits,
             help:
@@ -341,13 +341,13 @@ struct CaptureSections: View {
           PercentRow(
             "Screenshot quality",
             value: $state.settings.thumbnailJPEGQuality,
-            range: 0.1...1,
+            range: SensingSettings.thumbnailJPEGQualityRange,
             step: 0.05
           )
           NumberRow(
             "Remove expired items every",
             value: $state.settings.retentionInterval,
-            range: 30...86400,
+            range: SensingSettings.retentionIntervalRange,
             step: 30,
             unit: .seconds,
             help: "How often what is past its time or over the size limit is removed."
@@ -371,6 +371,14 @@ struct JournalSection: View {
 
   @State private var confirmClear = false
 
+  /// The size cap's row counts in megabytes of 1024 x 1024 bytes.
+  private static let bytesPerMegabyte: Int64 = 1024 * 1024
+  /// `SensingSettings.journalSizeCapBytesRange` in the megabytes the row counts.
+  private static let sizeCapMegabytes: ClosedRange<Double> = {
+    let bytes = SensingSettings.journalSizeCapBytesRange
+    return Double(bytes.lowerBound / bytesPerMegabyte)...Double(bytes.upperBound / bytesPerMegabyte)
+  }()
+
   var body: some View {
     @Bindable var state = state
     Section(
@@ -384,13 +392,13 @@ struct JournalSection: View {
         NumberRow(
           "Keep at most",
           value: Binding(
-            get: { Double(state.settings.journalSizeCapBytes / (1024 * 1024)) },
+            get: { Double(state.settings.journalSizeCapBytes / Self.bytesPerMegabyte) },
             set: {
               state.settings.journalSizeCapBytes =
-                Int64($0.clamped(to: 10...100_000)) * 1024 * 1024
+                Int64($0.clamped(to: Self.sizeCapMegabytes)) * Self.bytesPerMegabyte
             }
           ),
-          range: 10...100_000,
+          range: Self.sizeCapMegabytes,
           step: 50,
           unit: .megabytes,
           help:
@@ -1498,11 +1506,5 @@ struct DurationRow: View {
     let bounded = range.map { seconds.clamped(to: $0) } ?? max(60, seconds)
     value = bounded
     amount = (bounded / unit.seconds * 10).rounded() / 10
-  }
-}
-
-extension Comparable {
-  func clamped(to range: ClosedRange<Self>) -> Self {
-    min(max(self, range.lowerBound), range.upperBound)
   }
 }

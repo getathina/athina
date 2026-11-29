@@ -27,14 +27,14 @@ struct SuggestionsSection: View {
         PercentRow(
           "Minimum confidence",
           value: $state.settings.mentor.minimumConfidence,
-          range: 0...1,
+          range: MentorSettings.minimumConfidenceRange,
           step: 0.05,
           help: "Suggestions the model is less sure of are not shown."
         )
         NumberRow(
           "Show each suggestion for",
           value: $state.settings.mentor.toastTimeout,
-          range: 5...600,
+          range: MentorSettings.toastTimeoutRange,
           step: 5,
           unit: .seconds,
           help: "The time runs out only while the pointer is elsewhere."

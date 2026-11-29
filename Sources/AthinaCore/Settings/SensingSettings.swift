@@ -146,25 +146,54 @@ public struct SensingSettings: SettingsSection, Equatable, Sendable {
   /// Creates the default settings.
   public init() {}
 
+  // MARK: Settable ranges
+
+  /// Settable range for `focusSettleDelay`.
+  public static let focusSettleDelayRange: ClosedRange<TimeInterval> = 0...5
+  /// Settable range for `inputSettleDelay`.
+  public static let inputSettleDelayRange: ClosedRange<TimeInterval> = 0.1...30
+  /// Settable range for `floorInterval`.
+  public static let floorIntervalRange: ClosedRange<TimeInterval> = 1...600
+  /// Settable range for `minCaptureInterval`.
+  public static let minCaptureIntervalRange: ClosedRange<TimeInterval> = 0.1...60
+  /// Settable range for `idleThreshold`.
+  public static let idleThresholdRange: ClosedRange<TimeInterval> = 5...3600
+  /// Settable range for `inputPollInterval`.
+  public static let inputPollIntervalRange: ClosedRange<TimeInterval> = 0.1...5
+  /// Settable range for `idlePollInterval`.
+  public static let idlePollIntervalRange: ClosedRange<TimeInterval> = 0.5...30
+  /// Settable range for `maxFrameDimension`.
+  public static let maxFrameDimensionRange: ClosedRange<Int> = 320...4096
+  /// Settable range for `hashDistanceThreshold`: none to every bit differing.
+  public static let hashDistanceThresholdRange: ClosedRange<Int> = 0...PerceptualHash.bitCount
+  /// Settable range for `thumbnailJPEGQuality`.
+  public static let thumbnailJPEGQualityRange: ClosedRange<Double> = 0.1...1
+  /// Settable range for `thumbnailRetention` and `textRetention`: a minute to
+  /// a year.
+  public static let retentionRange: ClosedRange<TimeInterval> = 60...(365 * 86400)
+  /// Settable range for `journalSizeCapBytes`: 10 MiB to 100 GiB.
+  public static let journalSizeCapBytesRange: ClosedRange<Int64> =
+    (10 * 1024 * 1024)...(100 * 1024 * 1024 * 1024)
+  /// Settable range for `retentionInterval`.
+  public static let retentionIntervalRange: ClosedRange<TimeInterval> = 30...86400
+
   /// Clamps every value into a range the pipeline can operate with.
   public func validated() -> SensingSettings {
     var s = self
-    s.focusSettleDelay = s.focusSettleDelay.clamped(to: 0...5)
-    s.inputSettleDelay = s.inputSettleDelay.clamped(to: 0.1...30)
-    s.floorInterval = s.floorInterval.clamped(to: 1...600)
-    s.minCaptureInterval = s.minCaptureInterval.clamped(to: 0.1...60)
-    s.idleThreshold = s.idleThreshold.clamped(to: 5...3600)
-    s.inputPollInterval = s.inputPollInterval.clamped(to: 0.1...5)
-    s.idlePollInterval = s.idlePollInterval.clamped(to: 0.5...30)
-    s.maxFrameDimension = s.maxFrameDimension.clamped(to: 320...4096)
-    s.hashDistanceThreshold = s.hashDistanceThreshold.clamped(to: 0...PerceptualHash.bitCount)
-    s.thumbnailJPEGQuality = s.thumbnailJPEGQuality.clamped(to: 0.1...1)
-    s.thumbnailRetention = s.thumbnailRetention.clamped(to: 60...(365 * 86400))
-    s.textRetention = max(s.textRetention.clamped(to: 60...(365 * 86400)), s.thumbnailRetention)
-    s.journalSizeCapBytes = s.journalSizeCapBytes.clamped(
-      to: (10 * 1024 * 1024)...(100 * 1024 * 1024 * 1024)
-    )
-    s.retentionInterval = s.retentionInterval.clamped(to: 30...86400)
+    s.focusSettleDelay = s.focusSettleDelay.clamped(to: Self.focusSettleDelayRange)
+    s.inputSettleDelay = s.inputSettleDelay.clamped(to: Self.inputSettleDelayRange)
+    s.floorInterval = s.floorInterval.clamped(to: Self.floorIntervalRange)
+    s.minCaptureInterval = s.minCaptureInterval.clamped(to: Self.minCaptureIntervalRange)
+    s.idleThreshold = s.idleThreshold.clamped(to: Self.idleThresholdRange)
+    s.inputPollInterval = s.inputPollInterval.clamped(to: Self.inputPollIntervalRange)
+    s.idlePollInterval = s.idlePollInterval.clamped(to: Self.idlePollIntervalRange)
+    s.maxFrameDimension = s.maxFrameDimension.clamped(to: Self.maxFrameDimensionRange)
+    s.hashDistanceThreshold = s.hashDistanceThreshold.clamped(to: Self.hashDistanceThresholdRange)
+    s.thumbnailJPEGQuality = s.thumbnailJPEGQuality.clamped(to: Self.thumbnailJPEGQualityRange)
+    s.thumbnailRetention = s.thumbnailRetention.clamped(to: Self.retentionRange)
+    s.textRetention = max(s.textRetention.clamped(to: Self.retentionRange), s.thumbnailRetention)
+    s.journalSizeCapBytes = s.journalSizeCapBytes.clamped(to: Self.journalSizeCapBytesRange)
+    s.retentionInterval = s.retentionInterval.clamped(to: Self.retentionIntervalRange)
     s.excludedBundleIDs = ExcludedApps.normalized(s.excludedBundleIDs)
     s.mentor = s.mentor.validated()
     // One combination cannot both pause and listen; the pause key wins.
@@ -185,7 +214,8 @@ public struct SensingSettings: SettingsSection, Equatable, Sendable {
 }
 
 extension Comparable {
-  func clamped(to range: ClosedRange<Self>) -> Self {
+  /// This value moved to the nearer end of `range` when it lies outside it.
+  public func clamped(to range: ClosedRange<Self>) -> Self {
     min(max(self, range.lowerBound), range.upperBound)
   }
 }

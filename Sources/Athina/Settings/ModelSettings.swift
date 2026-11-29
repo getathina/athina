@@ -60,7 +60,7 @@ struct ModelSettings: View {
           NumberRow(
             "Triage at most every",
             value: $state.settings.mentor.triageMinInterval,
-            range: 5...3600,
+            range: MentorSettings.triageMinIntervalRange,
             step: 5,
             unit: .seconds,
             help:
@@ -72,7 +72,7 @@ struct ModelSettings: View {
           NumberRow(
             "Mentor at most every",
             value: $state.settings.mentor.mentorMinInterval,
-            range: 10...7200,
+            range: MentorSettings.mentorMinIntervalRange,
             step: 10,
             unit: .seconds,
             help: "The mentor model runs only when triage finds something that may be worth saying."
@@ -80,7 +80,7 @@ struct ModelSettings: View {
           PercentRow(
             "Skip triage when the screen matches",
             value: $state.settings.mentor.triageSimilarityThreshold,
-            range: 0.5...1,
+            range: MentorSettings.triageSimilarityThresholdRange,
             step: 0.05,
             help:
               """
@@ -104,7 +104,7 @@ struct ModelSettings: View {
           IntRow(
             "Limit that text to",
             value: $state.settings.mentor.mentorWindowTokenBudget,
-            range: 500...60000,
+            range: MentorSettings.mentorWindowTokenBudgetRange,
             step: 500,
             unit: .tokens
           )
@@ -526,7 +526,7 @@ struct SpendSection: View {
         DollarRow(
           "Spend at most",
           value: $state.settings.mentor.hourlySpendCap,
-          range: 0.05...1000,
+          range: MentorSettings.hourlySpendCapRange,
           step: 0.25,
           help:
             """
