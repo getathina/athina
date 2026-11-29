@@ -51,6 +51,24 @@ import Testing
     #expect(meter.cadenceMultiplier(now: t0 + 3000) == 1)
   }
 
+  /// What an hour spent before a read that failed is unknown, so the cap
+  /// counts as reached until that hour ends, and with no cap nothing holds.
+  @Test func anHourWhoseEarlierSpendIsUnknownIsCappedUntilItEnds() {
+    var meter = SpendMeter(cap: 1)
+    meter.noteUnknownSpend(before: t0)
+    #expect(meter.isCapped(now: t0))
+    #expect(meter.cadenceMultiplier(now: t0) == SpendMeter.maximumMultiplier)
+    #expect(meter.spent(now: t0) == 0)
+    // 14:10 plus 50 minutes is 15:00, when the hour it could not read is over.
+    #expect(meter.isCapped(now: t0 + 2999))
+    #expect(!meter.isCapped(now: t0 + 3000))
+    #expect(meter.fraction(now: t0 + 3000) == 0)
+
+    var uncapped = SpendMeter(cap: 0)
+    uncapped.noteUnknownSpend(before: t0)
+    #expect(!uncapped.isCapped(now: t0))
+  }
+
   // The multiplier leaves 1 with the first cheap call of the hour, so a
   // readout that says "slowed" at any multiplier above 1 says it for almost
   // the whole life of a session, and rounds it to "slowed 1.0x". The status

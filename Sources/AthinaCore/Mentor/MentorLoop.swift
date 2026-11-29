@@ -676,25 +676,17 @@ public actor MentorLoop {
     )
     var record = call.record
     var triaged: (TriageVerdict, ContextPlacement)?
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-    case .success(let response):
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
-      } else if var decoded = MentorLoop.decode(TriageVerdict.self, from: response) {
-        decoded.reason = decoded.reason.withPlainDashes
-        let placement = settings.contextPlacement(triage: decoded)
-        triaged = (decoded, placement)
-        record.outcome =
-          placement.isOutside ? .outOfContext : (decoded.worthALook ? .candidate : .quiet)
-        record.detail = decoded.reason
-      } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the triage reply"
-      }
+    switch TierReply<TriageVerdict>.read(call.result, reply: "triage") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+    case .verdict(var decoded, _):
+      decoded.reason = decoded.reason.withPlainDashes
+      let placement = settings.contextPlacement(triage: decoded)
+      triaged = (decoded, placement)
+      record.outcome =
+        placement.isOutside ? .outOfContext : (decoded.worthALook ? .candidate : .quiet)
+      record.detail = decoded.reason
     }
     let stored = await store(record, while: begun.isKept)
     guard begun.isKept() else { return nil }
@@ -775,92 +767,71 @@ public actor MentorLoop {
     let shownAt = clock.date
     var record = call.record
     var toShow: Suggestion?
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-    case .success(let response):
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
-      } else if let verdict = MentorLoop.decode(MentorVerdict.self, from: response) {
-        record.detail = verdict.reason.withPlainDashes
-        // Every mentor call rewrites the record, so the refresh rides
-        // along and the periodic call only fires in the gaps.
-        if let updated = verdict.updatedUnderstanding, resets == resetsAtRequest {
-          await adopt(
-            updated,
-            at: shownAt,
-            coveredThrough: window.readThrough,
-            model: response.model,
-            source: .mentorCall,
-            cost: 0,
-            begun: begun
+    switch TierReply<MentorVerdict>.read(call.result, reply: "mentor") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+    case .verdict(let verdict, let model):
+      record.detail = verdict.reason.withPlainDashes
+      // Every mentor call rewrites the record, so the refresh rides
+      // along and the periodic call only fires in the gaps.
+      if let updated = verdict.updatedUnderstanding, resets == resetsAtRequest {
+        await adopt(
+          updated,
+          at: shownAt,
+          coveredThrough: window.readThrough,
+          model: model,
+          source: .mentorCall,
+          cost: 0,
+          begun: begun
+        )
+      }
+      if let payload = verdict.suggestion {
+        let title = payload.title.withPlainDashes
+        switch scheduler.deliveryGate(
+          for: payload,
+          bundleID: observation.focus.bundleID,
+          strongestGoal: strongestGoal,
+          now: now
+        ) {
+        case .drop(let hold):
+          record.outcome = hold.outcome
+          record.detail = hold.detail(title: title)
+        case .deliver:
+          record.outcome = .suggested
+          record.detail = title
+          let region = MentorLoop.region(
+            from: payload.region,
+            frame: observation.frame,
+            sawImage: jpeg != nil
           )
-        }
-        if let payload = verdict.suggestion {
-          let title = payload.title.withPlainDashes
-          if payload.isBlank {
-            // Structured output guarantees the fields exist, not
-            // that they say anything; a toast with no words is noise.
-            record.outcome = .error
-            record.detail =
+          if payload.region != nil, region == nil {
+            MentorLoop.log.notice(
               """
-              the mentor reply had a \(payload.category.rawValue) suggestion with an empty \
-              title or body
+              region dropped: \
+              \(jpeg == nil ? "no image was sent" : "outside the frame", privacy: .public)
               """
-          } else if payload.confidence < settings.minimumConfidence {
-            record.outcome = .belowConfidence
-            record.detail = "\(title) (confidence \(Int((payload.confidence * 100).rounded()))%)"
-          } else if let reason = settings.suppression(
-            for: payload.category,
-            bundleID: observation.focus.bundleID,
-            now: now
-          ) {
-            record.outcome = .suppressed
-            record.detail = "\(title) (\(reason.label))"
-          } else if payload.category.judgesAgainstGoal, strongestGoal == nil {
-            record.outcome = .suppressed
-            record.detail = "\(title) (no goal to judge against)"
-          } else {
-            record.outcome = .suggested
-            record.detail = title
-            let region = MentorLoop.region(
-              from: payload.region,
-              frame: observation.frame,
-              sawImage: jpeg != nil
-            )
-            if payload.region != nil, region == nil {
-              MentorLoop.log.notice(
-                """
-                region dropped: \
-                \(jpeg == nil ? "no image was sent" : "outside the frame", privacy: .public)
-                """
-              )
-            }
-            toShow = Suggestion(
-              timestamp: shownAt,
-              bundleID: observation.focus.bundleID,
-              appName: observation.focus.appName,
-              windowTitle: observation.focus.windowTitle,
-              category: payload.category,
-              title: title,
-              body: payload.body.withPlainDashes,
-              explanation: payload.explanation.withPlainDashes,
-              confidence: payload.confidence,
-              judgedGoal: judgedGoal(for: payload, strongestGoal: strongestGoal),
-              observationID: observation.id == 0 ? nil : observation.id,
-              model: response.model,
-              promptVersion: MentorPrompts.version,
-              region: region
             )
           }
-        } else {
-          record.outcome = .nothingToSay
+          toShow = Suggestion(
+            timestamp: shownAt,
+            bundleID: observation.focus.bundleID,
+            appName: observation.focus.appName,
+            windowTitle: observation.focus.windowTitle,
+            category: payload.category,
+            title: title,
+            body: payload.body.withPlainDashes,
+            explanation: payload.explanation.withPlainDashes,
+            confidence: payload.confidence,
+            judgedGoal: judgedGoal(for: payload, strongestGoal: strongestGoal),
+            observationID: observation.id == 0 ? nil : observation.id,
+            model: model,
+            promptVersion: MentorPrompts.version,
+            region: region
+          )
         }
       } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the mentor reply"
+        record.outcome = .nothingToSay
       }
     }
     let callRow = await store(record, while: begun.isKept)
@@ -870,7 +841,10 @@ public actor MentorLoop {
     guard let suggestion = toShow else { return }
     journalingSuggestion = true
     if holdsSuggestionsAfter == nil {
-      let newest = (try? await journal.recentSuggestions(limit: 1).first?.id) ?? 0
+      let newest =
+        await readJournal("the newest suggestion") {
+          try await $0.recentSuggestions(limit: 1)
+        }?.first?.id ?? 0
       if holdsSuggestionsAfter == nil { holdsSuggestionsAfter = newest }
     }
     await publishStatus()
@@ -914,7 +888,7 @@ public actor MentorLoop {
       heldSuggestion = suggestion
       MentorLoop.log.notice("suggestion \(suggestion.id) held while the user talks back")
       if let older { await expireUnseen(older, now: now) }
-    case .expired, .withdrawn, .paused:
+    case .expired, .withdrawn, .paused, .disabled:
       await expireUnseen(suggestion, now: now)
     case .cleared:
       break
@@ -999,11 +973,16 @@ public actor MentorLoop {
       return await finish(followUp, about: suggestion, begun: begun)
     }
     let exchange = MentorScheduler.exchangeToSend(
-      (try? await journal.followUps(suggestionID: suggestion.id)) ?? []
+      await readJournal("the follow-up exchange") {
+        try await $0.followUps(suggestionID: suggestion.id)
+      } ?? []
     )
     var screenText: String?
     if let observationID = suggestion.observationID {
-      screenText = try? await journal.observation(id: observationID)?.ocrText
+      screenText =
+        await readJournal("the suggestion's screen") {
+          try await $0.observation(id: observationID)?.ocrText
+        } ?? nil
     }
     let text = PromptBuilder.followUpMessage(
       suggestion: suggestion,
@@ -1030,32 +1009,23 @@ public actor MentorLoop {
       begun: begun
     )
     var record = call.record
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-      followUp.error = error.description
-    case .success(let response):
-      followUp.model = response.model
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
+    if case .success(let response) = call.result { followUp.model = response.model }
+    switch TierReply<FollowUpReply>.read(call.result, reply: "follow-up") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+      // The person reads this one, so it stays the summary alone.
+      followUp.error = none.summary
+    case .verdict(let reply, _):
+      let answer = reply.answer.withPlainDashes.trimmingCharacters(in: .whitespacesAndNewlines)
+      if answer.isEmpty {
+        record.outcome = .error
+        record.detail = "the follow-up reply had an empty answer"
         followUp.error = record.detail
-      } else if let reply = MentorLoop.decode(FollowUpReply.self, from: response) {
-        let answer = reply.answer.withPlainDashes.trimmingCharacters(in: .whitespacesAndNewlines)
-        if answer.isEmpty {
-          record.outcome = .error
-          record.detail = "the follow-up reply had an empty answer"
-          followUp.error = record.detail
-        } else {
-          record.outcome = .answered
-          record.detail = String(answer.prefix(160))
-          followUp.answer = answer
-        }
       } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the follow-up reply"
-        followUp.error = record.detail
+        record.outcome = .answered
+        record.detail = String(answer.prefix(160))
+        followUp.answer = answer
       }
     }
     await store(record, while: begun.isKept)
@@ -1323,7 +1293,9 @@ public actor MentorLoop {
     let window = await screens(since: cursor == nil ? since : nil, after: cursor, now: now)
     let events = await recentEvents()
     let suggestions =
-      (try? await journal.recentSuggestions(limit: MentorLoop.suggestionLookback)) ?? []
+      await readJournal("recent suggestions") {
+        try await $0.recentSuggestions(limit: MentorLoop.suggestionLookback)
+      } ?? []
     let resetsAtRequest = resets
     let text = PromptBuilder.understandingMessage(
       current: understanding,
@@ -1351,36 +1323,28 @@ public actor MentorLoop {
       begun: begun
     )
     var record = call.record
-    switch call.result {
-    case .failure(let error):
-      record.outcome = .error
-      record.detail = error.description
-    case .success(let response):
-      if response.isRefusal {
-        record.outcome = .refused
-        record.detail = "the API declined this request"
-      } else if let verdict = MentorLoop.decode(UnderstandingVerdict.self, from: response) {
-        if resets != resetsAtRequest {
-          record.outcome = .error
-          record.detail = "the understanding was reset during the call"
-        } else if await adopt(
-          verdict.understanding,
-          at: clock.date,
-          coveredThrough: window.readThrough,
-          model: response.model,
-          source: .periodic,
-          cost: record.cost,
-          begun: begun
-        ) {
-          record.outcome = .refreshed
-          record.detail = verdict.reason.withPlainDashes
-        } else {
-          record.outcome = .error
-          record.detail = "the refresh reply carried no understanding"
-        }
+    switch TierReply<UnderstandingVerdict>.read(call.result, reply: "refresh") {
+    case .noVerdict(let none):
+      record.outcome = none.outcome
+      record.detail = none.detail
+    case .verdict(let verdict, let model):
+      if resets != resetsAtRequest {
+        record.outcome = .error
+        record.detail = "the understanding was reset during the call"
+      } else if await adopt(
+        verdict.understanding,
+        at: clock.date,
+        coveredThrough: window.readThrough,
+        model: model,
+        source: .periodic,
+        cost: record.cost,
+        begun: begun
+      ) {
+        record.outcome = .refreshed
+        record.detail = verdict.reason.withPlainDashes
       } else {
-        record.outcome = response.isTruncated ? .truncated : .error
-        record.detail = "could not parse the refresh reply"
+        record.outcome = .error
+        record.detail = "the refresh reply carried no understanding"
       }
     }
     let stored = await store(record, while: begun.isKept)
@@ -1389,7 +1353,10 @@ public actor MentorLoop {
 
   /// The recent events a request may carry (`MentorScheduler.eventsToSend`).
   private func recentEvents() async -> [JournalEvent] {
-    let events = (try? await journal.recentEvents(limit: MentorLoop.eventLookback)) ?? []
+    let events =
+      await readJournal("recent events") {
+        try await $0.recentEvents(limit: MentorLoop.eventLookback)
+      } ?? []
     return MentorScheduler.eventsToSend(events)
   }
 
@@ -1412,18 +1379,20 @@ public actor MentorLoop {
     // largest in the table, so they follow the order rows were journaled
     // whatever their capture timestamps.
     var history =
-      (try? await journal.recentWindowObservations(
-        since: since,
-        after: cursor,
-        limit: MentorLoop.windowLookback
-      )) ?? []
+      await readJournal("the window's screens") {
+        try await $0.recentWindowObservations(
+          since: since,
+          after: cursor,
+          limit: MentorLoop.windowLookback
+        )
+      } ?? []
     let readThrough = history.map(\.id).max().map { max($0, cursor ?? 0) } ?? cursor
     func uncovered(_ row: WindowObservation) -> Bool { cursor.map { row.id > $0 } ?? true }
     var unread = 0
     if history.count >= MentorLoop.windowLookback,
-      let total = try? await journal.observationCount(
-        since: cursor == nil ? since : nil,
-        after: cursor
+      let total = await readJournal(
+        "the count of screens",
+        { try await $0.observationCount(since: cursor == nil ? since : nil, after: cursor) }
       )
     {
       unread = max(0, total - history.filter(uncovered).count)
@@ -1567,10 +1536,9 @@ public actor MentorLoop {
     return true
   }
 
+  /// The verdict `response` decodes to, or nil when it does not.
   static func decode<T: Decodable>(_ type: T.Type, from response: MessagesResponse) -> T? {
-    let text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty else { return nil }
-    return try? JSONDecoder().decode(T.self, from: Data(text.utf8))
+    try? TierReply<T>.decode(response)
   }
 
   // MARK: Status
@@ -1628,14 +1596,27 @@ public actor MentorLoop {
   }
 
   /// Restores this hour's spend and the last call of each tier after a relaunch.
+  ///
+  /// When this hour's calls cannot be read, what they cost is unknown, so the
+  /// cap holds every call until the next hour rather than counting from zero.
   private func seedFromJournal() async {
     let now = clock.date
-    if let calls = try? await journal.modelCalls(since: SpendMeter.hourStart(of: now)) {
+    let hourStart = SpendMeter.hourStart(of: now)
+    if let calls = await readJournal(
+      "this hour's calls",
+      { try await $0.modelCalls(since: hourStart) }
+    ) {
       for call in calls {
         spend.record(cost: call.cost, at: call.timestamp)
       }
+    } else {
+      spend.noteUnknownSpend(before: now)
+      MentorLoop.log.notice("calls held until the next hour: this hour's spend is unknown")
     }
-    if let recent = try? await journal.recentModelCalls(limit: 50) {
+    if let recent = await readJournal(
+      "the last calls",
+      { try await $0.recentModelCalls(limit: 50) }
+    ) {
       status.lastTriage = recent.first { $0.tier == .triage }
       status.lastMentor = recent.first { $0.tier == .mentor }
       status.lastRefresh = recent.first { $0.tier == .understanding }
@@ -1647,13 +1628,33 @@ public actor MentorLoop {
     // newest observation is the activity this run has not seen yet. The
     // count toward the next refresh survives with it; one kept from before
     // the record's last write, or none, starts over at that write.
-    understanding = try? await journal.latestUnderstanding()
-    lastActivityAt = (try? await journal.recentObservations(limit: 1))?.first?.timestamp
-    period = try? await journal.refreshPeriod()
+    understanding =
+      await readJournal("the understanding") { try await $0.latestUnderstanding() } ?? nil
+    lastActivityAt =
+      await readJournal("the latest screen") { try await $0.recentObservations(limit: 1) }?
+      .first?.timestamp
+    period = await readJournal("the refresh period") { try await $0.refreshPeriod() } ?? nil
     if let record = understanding, (period?.startedAt ?? .distantPast) < record.updatedAt {
       await setPeriod(RefreshPeriod(startedAt: record.updatedAt))
     }
     await expireUnderstandingIfNeeded(now: now)
+  }
+
+  /// What `read` returns from the journal, or nil when it fails: the failure
+  /// is logged under `what`, the read's name, rather than passed off as
+  /// nothing.
+  private func readJournal<Value: Sendable>(
+    _ what: String,
+    _ read: (Journal) async throws -> Value
+  ) async -> Value? {
+    do {
+      return try await read(journal)
+    } catch {
+      MentorLoop.log.error(
+        "\(what, privacy: .public) not read: \(String(describing: error), privacy: .public)"
+      )
+      return nil
+    }
   }
 
   private func journalEvent(

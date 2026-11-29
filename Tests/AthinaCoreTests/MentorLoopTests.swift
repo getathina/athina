@@ -464,6 +464,29 @@ struct MentorLoopTests {
     #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
   }
 
+  /// Off means off: suggestions turned off while triage is on the network
+  /// stop the mentor call it would have led to.
+  @Test func turningSuggestionsOffDuringTriageStopsTheMentorCall() async throws {
+    let h = try await Harness()
+    await h.client.setDelay(.milliseconds(400))
+    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueue(json: Self.suggestion())
+    h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
+    await h.clock.waitForSleepers()
+    #expect(await h.currentStatus().inFlight == .triage)
+
+    var off = MentorSettings()
+    off.enabled = false
+    await h.updateSettings(off)
+    // A mentor call made regardless answers at once rather than on the clock.
+    await h.client.setDelay(.zero)
+    h.clock.advance(by: .milliseconds(400))
+    // The refresh gate runs last for an observation, whatever the tiers did.
+    await h.waitUntil { $0.inFlight == nil && $0.lastRefreshHold != nil }
+    #expect(await h.currentStatus().lastMentorHold?.hold == .unavailable(.disabled))
+    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+  }
+
   @Test func nothingIsSentWithoutAKeyAndKeyChangesAreNoticed() async throws {
     let h = try await Harness(key: nil)
     await h.client.enqueue(json: Self.no)
@@ -562,6 +585,42 @@ struct MentorLoopTests {
     #expect(status.spendThisHour < 0.05)
   }
 
+  /// A launch that cannot read this hour's calls does not know what they
+  /// cost, so the cap holds every call until the hour turns rather than
+  /// counting from zero.
+  @Test func anHourWhoseSpendCannotBeReadAtLaunchHoldsCallsUntilItEnds() async throws {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("athina-unreadable-\(UUID().uuidString).sqlite")
+    defer {
+      for suffix in ["", "-wal", "-shm"] {
+        try? FileManager.default.removeItem(atPath: url.path + suffix)
+      }
+    }
+    let journal = try Journal(url: url)
+    try runSQL(at: url, "DROP TABLE model_calls")
+    let nextHour = SpendMeter.nextHourStart(after: Harness.start)
+    // Ten minutes before the hour turns, short of a refresh interval of use.
+    let clock = AdjustableClock(startingAt: nextHour.addingTimeInterval(-600))
+    let h = await Harness(
+      journal: journal,
+      client: ScriptedClaudeClient(clock: clock),
+      clock: clock
+    )
+    #expect(await h.currentStatus().availability == .capReached(until: nextHour))
+    await h.client.enqueue(json: Self.no)
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
+    #expect(await h.client.sent.isEmpty)
+    #expect(await h.currentStatus().lastGate?.hold == .spendCapReached(until: nextHour))
+
+    h.clock.advance(toDate: nextHour)
+    await h.observe(
+      Fixtures.observation(id: 2, at: h.clock.date, window: "b", text: "b"),
+      expectCalls: 1
+    )
+    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.currentStatus().availability == .ready)
+  }
+
   @Test(arguments: [
     (
       Result<MessagesResponse, ClaudeClientError>.failure(
@@ -588,7 +647,7 @@ struct MentorLoopTests {
         )
       ),
       .error,
-      "could not parse the triage reply"
+      "could not parse the triage reply (not valid JSON)"
     ),
     (
       .success(
@@ -601,7 +660,7 @@ struct MentorLoopTests {
         )
       ),
       .truncated,
-      "could not parse the triage reply"
+      "could not parse the triage reply (not valid JSON)"
     ),
   ])
   func errorsRefusalsAndGarbageAreRecordedNotShown(
@@ -619,6 +678,49 @@ struct MentorLoopTests {
     let calls = try await h.journal.recentModelCalls(limit: 10)
     #expect(calls.count == 1)
     #expect(calls.first?.outcome == outcome)
+  }
+
+  /// A mentor reply that does not match its schema is journaled with the
+  /// field the decoder stopped at, named by its path in the reply's JSON,
+  /// and never with what the reply said there.
+  @Test(arguments: [
+    (
+      #"""
+      {"reason": "Saw it", "suggestion": {"title": "Use --filter", "body": "b", \#
+      "explanation": "e", "category": "shortcut", "confidence": "high"}}
+      """#,
+      "suggestion.confidence: expected Double"
+    ),
+    (
+      #"""
+      {"reason": "Saw it", "suggestion": {"body": "b", "explanation": "e", \#
+      "category": "shortcut", "confidence": 0.9}}
+      """#,
+      "suggestion.title: missing"
+    ),
+    (
+      #"""
+      {"reason": "Saw it", "suggestion": {"title": "Use --filter", "body": "b", \#
+      "explanation": "e", "category": "hotkey", "confidence": 0.9}}
+      """#,
+      "suggestion.category: invalid value"
+    ),
+    (#"{"reason": null, "suggestion": null}"#, "reason: null, expected String"),
+  ])
+  func aMentorReplyThatDoesNotMatchItsSchemaNamesTheFieldItFailedAt(
+    reply: String,
+    reason: String
+  ) async throws {
+    let h = try await Harness()
+    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueue(json: reply)
+    await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 2)
+    let detail = "could not parse the mentor reply (\(reason))"
+    let status = await h.currentStatus()
+    #expect(status.lastMentor?.outcome == .error)
+    #expect(status.lastMentor?.detail == detail)
+    #expect(try await h.journal.recentModelCalls(limit: 1).first?.detail == detail)
+    #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
   }
 
   @Test func feedbackIsJournaledAndPublished() async throws {
