@@ -212,11 +212,13 @@ menu is open, when the system holds those back, it reads the keys itself, so
 the shortcuts still work; and its recorder, the field in each pane, names
 keys by the current keyboard layout and holds the shortcuts off while it
 records, so pressing one there records it instead of running it.
-`ShortcutRecorder` puts that recorder in the panes. It refuses, with an alert
-that says why, a combination the system or the app's menu already uses
-(offering Use Anyway for a system one) and the other shortcut's combination,
-and beeps at one without Control, Option or Command unless its key is a
-function key. Delete or the field's clear button removes either shortcut, as
+`ShortcutRecorder` puts that recorder in the panes. The package refuses, with
+its own alert that says why, a combination the system or the app's menu
+already uses (offering Use Anyway for a system one), and beeps at one without
+Control, Option or Command unless its key is a function key. Athina refuses
+the other shortcut's combination, and one with a key a shortcut cannot hold,
+under the recorder's label instead of in an alert: the recorder keeps what it
+had, the line says why and to choose another, and VoiceOver reads it. Delete or the field's clear button removes either shortcut, as
 in any Mac app: a cleared pause shortcut stays cleared from launch to launch,
 and the menu's Pause Watching then shows none. The recorder's strings are in
 the package's resource bundle, which `scripts/bundle.sh` copies into the

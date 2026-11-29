@@ -38,6 +38,8 @@ struct VoiceSection: View {
   @Environment(\.openWindow)
   private var openWindow
 
+  @State private var refusal: String?
+
   var body: some View {
     @Bindable var state = state
     Section(
@@ -48,13 +50,16 @@ struct VoiceSection: View {
               title: "Talk-back shortcut",
               identifier: "voice.talkBackShortcut",
               hotKey: $state.settings.mentor.pushToTalkHotKey,
+              refusal: $refusal,
               conflicts: [state.settings.pauseShortcut].compactMap { $0 },
-              conflictNote: "This keyboard shortcut is already the pause shortcut."
+              conflictNote: "This combination is already the pause shortcut. Choose another."
             )
           },
           label: {
             Text("Talk-back shortcut")
-            if state.isRunning,
+            if let refusal {
+              StatusLabel(refusal, kind: .warning)
+            } else if state.isRunning,
               let key = state.settings.mentor.pushToTalkHotKey,
               !state.pushToTalkRegistered
             {
