@@ -166,7 +166,7 @@ final class ToastController {
     case .listening where !previous.isListening:
       Announce.post("Listening")
     case .thinking where !previous.isThinking:
-      Announce.post("Asking the mentor")
+      Announce.post("Athina is thinking")
     case .idle, .listening, .waiting, .thinking:
       break
     }
@@ -801,7 +801,7 @@ struct ToastContent: View {
                 status: "Your question is next, once Athina finishes what it is asking."
               )
             case .thinking(let question):
-              ThinkingRow(question: question, status: "Asking the mentor…")
+              ThinkingRow(question: question, status: "Athina is thinking…")
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
