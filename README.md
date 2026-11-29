@@ -122,8 +122,8 @@ wanted: [issues](https://github.com/getathina/athina/issues) are welcome.
   also takes the latest screenshot, unless you turn that off in
   Settings > Models; a question you ask about a suggestion is sent as words,
   never as audio; and while Athina mentors only inside your mentorship
-  contexts, their names and descriptions go too. File names and keystrokes are
-  never sent.
+  contexts, their names and descriptions go too. Keystrokes are never sent, and
+  file paths are not read, but titles and screen text can show file names.
 - Apps you exclude (Keychain Access, Passwords and common password managers
   to begin with) and password fields are never read.
 - Pause stops Athina watching. What it keeps expires, screenshots after 6
