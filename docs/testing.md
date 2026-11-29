@@ -44,7 +44,9 @@ a transcript or typed reply does, a follow-up's answer and the hold on new
 suggestions, the
 shortcuts a hermetic run scripts, which variant of the mark
 the menu bar shows and that every variant is committed at one size, callout mapping and
-every anchor rejection, a callout aging out, transcript matching, the follow-up
+every anchor rejection, a callout aging out, the callout's watch on the test clock
+over a fake screen (when it is drawn, every reason it is not drawn or comes down,
+and what keeps it up), transcript matching, the follow-up
 prompt and gate, the toast rule for voice input, the whole loop against a
 scripted client, follow-ups included, and the whole loop against the committed
 replay fixtures, replayed strictly, a region and a follow-up answer included,

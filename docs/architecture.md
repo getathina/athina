@@ -45,17 +45,19 @@ Sources/AthinaCore            library, fully testable
 Sources/AthinaFeatures        the features, as reducers on The Composable Architecture: ToastFeature (the toast's
                               lifecycle), TalkBackFeature (talking back: whether a press may listen, the recording,
                               its limit, what a transcript or typed words do, the follow-up's answer in the toast,
-                              and the hold on new suggestions while the toast is talked to), HostedParent (a send's
-                              windows, announcements and parent caught up, in that order, as it returns), and
-                              Dependencies/ (the clients for the clock, VoiceOver, the keyboard shortcuts and speech,
-                              and ScriptedHotKeys, a hermetic run's shortcuts)
+                              and the hold on new suggestions while the toast is talked to), CalloutFeature (the
+                              callout: whether it is drawn, its check once a second, its witnesses and every reason
+                              it comes down, each decided by CalloutAnchor), HostedParent (a send's windows,
+                              announcements and parent caught up, in that order, as it returns), and Dependencies/
+                              (the clients for the clock, VoiceOver, the keyboard shortcuts and speech, the displays
+                              and the window in front, and ScriptedHotKeys, a hermetic run's shortcuts)
 Sources/Athina                the app: MenuBarExtra, AppState, windows, ToastController (floating panel, following
                               ToastFeature), Hosted (AppState as the features' parent, until a root store is),
                               FeatureDependencies (the clients' live values), Overlay/CalloutController
-                              (click-through overlay), Voice/SpeechListener (on-device speech recognition,
-                              behind the speech client), HotKeyCenter (the global keyboard shortcuts, press and
-                              release, behind the hot keys client), Settings/ShortcutRecorder (the recorder in
-                              Settings), Snapshots
+                              (click-through overlay, following CalloutFeature), Voice/SpeechListener (on-device
+                              speech recognition, behind the speech client), HotKeyCenter (the global keyboard
+                              shortcuts, press and release, behind the hot keys client), Settings/ShortcutRecorder
+                              (the recorder in Settings), Snapshots
 Tests/AthinaCoreTests         Swift Testing suites for the pure parts, with JSON fixtures under Fixtures/
 Tests/AthinaFeaturesTests     TestStore suites for the features, on the test clock
 ```

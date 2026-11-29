@@ -1,5 +1,6 @@
 import AppKit
 import AthinaCore
+import AthinaFeatures
 import CoreGraphics
 import SwiftUI
 
@@ -10,22 +11,48 @@ import SwiftUI
 /// It never takes focus and never sees a click, key, or scroll;
 /// `ignoresMouseEvents` passes everything to whatever is under it, so VoiceOver
 /// never visits it either: it hears the note when the callout appears. Deciding
-/// whether the spot is still valid is `AppState`'s job with `CalloutAnchor`;
-/// this only draws and removes.
+/// whether the spot is still valid is `CalloutFeature`'s with `CalloutAnchor`;
+/// this follows its store as each send returns (`HostedParent`) and only draws
+/// and removes, as `CalloutFeature.State.panel` asks.
 @MainActor
 final class CalloutController {
+  private let store: HostedStoreOf<CalloutFeature>
   private var panel: NSPanel?
   private var hosting: NSHostingView<CalloutView>?
-  private(set) var placement: CalloutPlacement?
+  private var placement: CalloutPlacement?
+  /// What the state asked of the panel that has been done.
+  private var panelDone = CalloutFeature.Panel()
   /// Told what the callout outlines when it appears or moves, and nil when it
   /// goes, so the note can say what is outlined: the callout draws no words.
   var onChange: ((String?) -> Void)?
 
-  var isVisible: Bool { panel?.isVisible ?? false }
+  init(store: HostedStoreOf<CalloutFeature>) {
+    self.store = store
+  }
+
+  /// Follows the store from now on.
+  ///
+  /// A sample's never starts, so it draws nothing.
+  func start() {
+    store.follow { [weak self] in self?.followStore() }
+  }
+
+  /// Does what the state has asked of the panel since this last ran: a send
+  /// asks it to order out or to draw, never both.
+  private func followStore() {
+    let asked = store.panel
+    if asked.dismissed != panelDone.dismissed {
+      dismiss()
+    }
+    if asked.drawn != panelDone.drawn, let drawing = store.drawing {
+      show(drawing.placement, kind: drawing.kind)
+    }
+    panelDone = asked
+  }
 
   /// Draws the callout for the placement on the display it names, marked as a
   /// note of `kind`.
-  func show(_ placement: CalloutPlacement, kind: NoteKind) {
+  private func show(_ placement: CalloutPlacement, kind: NoteKind) {
     guard let display = NSScreen.screens.first(where: { $0.displayID == placement.displayID })
     else { return }
     let layout = CalloutLayout(
@@ -57,7 +84,7 @@ final class CalloutController {
     onChange?(placement.note)
   }
 
-  func dismiss() {
+  private func dismiss() {
     let wasShown = placement != nil
     placement = nil
     panel?.orderOut(nil)

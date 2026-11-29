@@ -772,9 +772,34 @@ extension AppState {
       suggestions[index].region = region
       suggestions[index].calloutShown = region != nil
     }
+    let frame = FrameInfo(
+      hash: PerceptualHash(words: [
+        0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321, 0xaaaa_5555_aaaa_5555, 0x0f0f_f0f0_0f0f_f0f0,
+      ]),
+      width: Int(sampleFrame.image.size.width),
+      height: Int(sampleFrame.image.size.height),
+      displayID: 1,
+      screenRect: CGRect(x: 0, y: 0, width: 1512, height: 982),
+      jpeg: nil
+    )
+    // The callout for that suggestion is drawn over its line.
+    let lastCallout = CalloutRecord(
+      at: now.addingTimeInterval(-38),
+      suggestionID: 4,
+      region: region ?? CalloutRegion(rect: .zero, note: ""),
+      placement: region.map {
+        CalloutPlacement(
+          displayID: 1,
+          screenRect: CalloutAnchor.screenRect(for: $0.rect, in: frame) ?? .zero,
+          note: $0.note
+        )
+      },
+      status: .shown
+    )
     let state = AppState(
       sampleWithSettings: settings,
       showing: suggestions.first,
+      lastCallout: lastCallout,
       speechAvailability: speechAvailability
     )
     let focus = FocusContext(
@@ -799,16 +824,6 @@ extension AppState {
       accessibility: false,
       microphone: true,
       speechRecognition: false
-    )
-    let frame = FrameInfo(
-      hash: PerceptualHash(words: [
-        0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321, 0xaaaa_5555_aaaa_5555, 0x0f0f_f0f0_0f0f_f0f0,
-      ]),
-      width: Int(sampleFrame.image.size.width),
-      height: Int(sampleFrame.image.size.height),
-      displayID: 1,
-      screenRect: CGRect(x: 0, y: 0, width: 1512, height: 982),
-      jpeg: nil
     )
     let observation = ActivityObservation(
       id: 128,
@@ -962,19 +977,6 @@ extension AppState {
     state.followUps =
       SampleSuggestions.followUps(now: now, suggestionID: 3)
       + SampleSuggestions.followUps(now: now, suggestionID: 4)
-    state.lastCallout = CalloutRecord(
-      at: now.addingTimeInterval(-38),
-      suggestionID: 4,
-      region: region ?? CalloutRegion(rect: .zero, note: ""),
-      placement: region.map {
-        CalloutPlacement(
-          displayID: 1,
-          screenRect: CalloutAnchor.screenRect(for: $0.rect, in: frame) ?? .zero,
-          note: $0.note
-        )
-      },
-      status: .shown
-    )
     state.lastTranscript = TranscriptRecord(
       at: now.addingTimeInterval(-20),
       text: "does that work with tags as well",
