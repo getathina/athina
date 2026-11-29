@@ -1604,7 +1604,7 @@ public actor MentorLoop {
     let hourStart = SpendMeter.hourStart(of: now)
     if let calls = await readJournal(
       "this hour's calls",
-      { try await $0.modelCalls(since: hourStart) }
+      { try await $0.modelCallCosts(since: hourStart) }
     ) {
       for call in calls {
         spend.record(cost: call.cost, at: call.timestamp)
