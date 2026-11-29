@@ -8,7 +8,9 @@ import SwiftUI
 /// The accent is `AccentColor` in `Resources/Assets.xcassets`, because AppKit
 /// reads it from there; these are drawn only by Athina's own views, so they
 /// live here and a test process draws them too. Text, backgrounds and status
-/// are the system's colours, never these.
+/// are the system's colours, never these, but for the secondary lines on the
+/// toast's glass (`secondaryLabelOnGlass`) and the label on the accent
+/// (`onAccent`).
 enum AthinaColor {
   /// The callout's stroke: Athina pointing at a spot in another app's window.
   ///
@@ -49,6 +51,45 @@ enum AthinaColor {
   /// The glyph on a tile: white clears 3:1 on every tile colour.
   static let onTile = Color.white
 
+  /// The toast's secondary lines on its Liquid Glass, and the symbols beside
+  /// them: the kind and app, what the callout outlines, the speakers, the
+  /// live transcript, the status and the shortcut hint.
+  ///
+  /// Drawn plain rather than vibrant: on the glass, macOS 27's vibrant
+  /// secondary label falls below 3:1 and the plain system secondary label
+  /// below 4.5:1 in light. These are a step stronger than what macOS 26's
+  /// vibrant secondary label draws there, which leaves room for the glass to
+  /// darken or lighten over a busier desktop before the text falls under
+  /// 4.5:1, and stronger again for Increase Contrast.
+  static let secondaryLabelOnGlass = dynamic(
+    light: (0x000000, 0.6),
+    dark: (0xFFFFFF, 0.64),
+    lightHighContrast: (0x000000, 0.66),
+    darkHighContrast: (0xFFFFFF, 0.72)
+  )
+
+  /// The label on the accent's fill: the toast's prominent button.
+  ///
+  /// The accent is lighter in the dark appearance (`AccentColor`), where
+  /// white on it falls to 3:1, and under 2:1 with Increase Contrast; so the
+  /// label is white in the light appearance and black in the dark, which
+  /// clears 4.5:1 on all four of the accent's variants (`AccentLabelTests`).
+  static let onAccent = dynamic(
+    light: onAccentLabel.light,
+    dark: onAccentLabel.dark,
+    lightHighContrast: onAccentLabel.lightHighContrast,
+    darkHighContrast: onAccentLabel.darkHighContrast
+  )
+
+  /// `onAccent` in each appearance, which a test holds against the accent's.
+  static let onAccentLabel:
+    (light: Value, dark: Value, lightHighContrast: Value, darkHighContrast: Value) = (
+      light: (0xFFFFFF, 1),
+      dark: (0x000000, 1),
+      lightHighContrast: (0xFFFFFF, 1),
+      darkHighContrast: (0x000000, 1)
+    )
+
   private static let fasterWay = dynamic(
     light: (0x11746B, 1),
     dark: (0x38948A, 1),
@@ -68,7 +109,8 @@ enum AthinaColor {
     darkHighContrast: (0x505BA7, 1)
   )
 
-  private typealias Value = (rgb: UInt32, alpha: Double)
+  /// A colour's sRGB value and opacity in one appearance.
+  typealias Value = (rgb: UInt32, alpha: Double)
 
   private static func dynamic(
     light: Value,

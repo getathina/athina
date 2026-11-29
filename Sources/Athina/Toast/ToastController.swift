@@ -675,7 +675,7 @@ struct ToastNote: View {
       },
       icon: {
         Image(systemName: "mic.slash")
-          .foregroundStyle(.secondary)
+          .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
       }
     )
     .font(.callout)
@@ -726,7 +726,7 @@ struct ToastContent: View {
           VStack(alignment: .leading, spacing: 2) {
             Text("\(kind.label) · \(suggestion.appName)")
               .font(.subheadline)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
               .lineLimit(1)
               // A long app name is cut on screen; the whole line, with the
               // model's own category, is a hover away.
@@ -759,7 +759,7 @@ struct ToastContent: View {
         if let outlined {
           Label("Showing on screen: \(outlined)", systemImage: "scope")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("toast.outlined")
         }
@@ -837,7 +837,7 @@ struct ToastContent: View {
         if let talkBackKey {
           Label(talkBackKey, systemImage: "mic")
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
             .lineLimit(1)
             .help("Hold \(talkBackKey) to talk back")
             .accessibilityLabel("Hold \(talkBackKey) to talk back")
@@ -865,6 +865,9 @@ struct ToastContent: View {
 /// The toast's prominent button: the accent capsule a small prominent push
 /// button draws in an active window, drawn the same whether or not the panel
 /// is key, beside small bordered buttons of the same height.
+///
+/// Its label is `AthinaColor.onAccent`, dark on the lighter accent of the dark
+/// appearance.
 struct ToastProminentButtonStyle: ButtonStyle {
   @Environment(\.isEnabled)
   private var isEnabled
@@ -875,7 +878,7 @@ struct ToastProminentButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.subheadline)
-      .foregroundStyle(.white)
+      .foregroundStyle(AthinaColor.onAccent)
       .lineLimit(1)
       .padding(.horizontal, 10)
       .frame(minHeight: 20)
@@ -962,7 +965,7 @@ private struct ExchangeLine: View {
     GridRow {
       Text(speaker)
         .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
         .gridColumnAlignment(.trailing)
       Text(text)
         .font(.callout)
@@ -1005,7 +1008,7 @@ struct ListeningRow: View {
             : partial
         )
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
         .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -1029,7 +1032,7 @@ struct ThinkingRow: View {
         .accessibilityHidden(true)
       Text(status)
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(AthinaColor.secondaryLabelOnGlass)
         .fixedSize(horizontal: false, vertical: true)
     }
   }
