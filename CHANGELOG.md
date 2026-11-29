@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.3](https://github.com/getathina/athina/compare/v0.2.2...v0.2.3) (2026-11-29)
+
+
+### Bug fixes
+
+* **sensing:** leave excluded apps' windows out of every screenshot ([#154](https://github.com/getathina/athina/issues/154)) ([3541f68](https://github.com/getathina/athina/commit/3541f6820c45513553bbeefb7e47074f15c67422))
+* stop all sensing at pause and idle, and show nothing from before a withdrawal or deletion ([#168](https://github.com/getathina/athina/issues/168)) ([fc0db21](https://github.com/getathina/athina/commit/fc0db215e3f8980ec6baf60dcbeaff461af4715d))
+
+
+### Performance
+
+* **journal:** read the debug timeline from a covering index ([#163](https://github.com/getathina/athina/issues/163)) ([5caf67b](https://github.com/getathina/athina/commit/5caf67b1dc59de379e62c36ce1f7fe816bc83b39))
+* **journal:** read the rolling window from the stored text, not the block JSON ([#162](https://github.com/getathina/athina/issues/162)) ([1a56f08](https://github.com/getathina/athina/commit/1a56f08a6d31f572112f8cba2e8db4ad0211738d))
+* **sensing:** read only the window for the callout's anchor check ([#161](https://github.com/getathina/athina/issues/161)) ([b26801e](https://github.com/getathina/athina/commit/b26801e3934071b4a069dbc22b93a5d978945ee2))
+
 ## [0.2.2](https://github.com/getathina/athina/compare/v0.2.1...v0.2.2) (2026-11-29)
 
 
