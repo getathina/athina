@@ -865,6 +865,9 @@ struct ToastContent: View {
 /// The toast's prominent button: the accent capsule a small prominent push
 /// button draws in an active window, drawn the same whether or not the panel
 /// is key, beside small bordered buttons of the same height.
+///
+/// Its label is `AthinaColor.onAccent`, dark on the lighter accent of the dark
+/// appearance.
 struct ToastProminentButtonStyle: ButtonStyle {
   @Environment(\.isEnabled)
   private var isEnabled
@@ -875,7 +878,7 @@ struct ToastProminentButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.subheadline)
-      .foregroundStyle(.white)
+      .foregroundStyle(AthinaColor.onAccent)
       .lineLimit(1)
       .padding(.horizontal, 10)
       .frame(minHeight: 20)

@@ -64,18 +64,21 @@ particular to this app:
   `Sources/Athina/Tokens.swift` holds the only other colours Athina draws, and
   only its own views draw them: the callout's pointer, never the accent so it
   can never read as a focus ring, the three kind tiles, and the secondary
-  lines on the toast's glass (below). Text, backgrounds and status otherwise
-  stay the system's own colours.
+  lines on the toast's glass and the label on its prominent button (below).
+  Text, backgrounds and status otherwise stay the system's own colours.
 - **The toast is a non-activating panel, not a notification.** It floats under
   the menu bar on Liquid Glass and never takes keyboard focus, with corners
   concentric with its small capsule buttons. Because it cannot be focused, the
   menu's Answer Suggestion submenu carries its answers, VoiceOver announces
   it, and it does not expire while VoiceOver or Switch Control is on. Its
   prominent button draws its own accent capsule, since a panel that is never
-  key would draw a system prominent button in the inactive grey. A person may
-  drag it aside, and it keeps that place, growing downward, until the next
-  suggestion; it grows and shrinks in a short animation, at once with Reduce
-  Motion. Its header leads with the note's kind, one of PRODUCT.md's three
+  key would draw a system prominent button in the inactive grey; its label is
+  white in the light appearance and black in the dark, where the accent is
+  lighter, so it clears the HIG's 4.5:1 (Accessibility) on all four of the
+  accent's variants, Increase Contrast included (`AthinaColor.onAccent`). A
+  person may drag it aside, and it keeps that place, growing downward, until
+  the next suggestion; it grows and shrinks in a short animation, at once with
+  Reduce Motion. Its header leads with the note's kind, one of PRODUCT.md's three
   (`NoteKind`: a faster way, a risk, a dead end), as a System Settings style
   tile in the kind's own colour beside the kind's name in words, then the
   app; the model's own category is a hover away. While a callout is up, a
