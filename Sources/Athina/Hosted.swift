@@ -17,8 +17,15 @@ struct Hosted {
 
   @ObservableState
   struct State: Equatable {
-    var toast = ToastFeature.State()
+    var toast: ToastFeature.State
     var talkBack = TalkBackFeature.State()
+
+    /// Creates the features' state, talk-back reading the toast's
+    /// suggestion.
+    init(toast: ToastFeature.State = ToastFeature.State()) {
+      self.toast = toast
+      talkBack.toastSuggestionID = toast.suggestion?.id
+    }
   }
 
   enum Action {
@@ -31,6 +38,11 @@ struct Hosted {
   var body: some ReducerOf<Self> {
     Scope(\.toast, action: \.toast) {
       ToastFeature()
+    }
+    // Talk-back hears of the toast's suggestion as the toast changes it,
+    // before the send that changed it returns.
+    .onChange(of: \.toast.suggestion?.id) { _, state in
+      .send(.talkBack(.toastChanged(suggestionID: state.toast.suggestion?.id)))
     }
     Scope(\.talkBack, action: \.talkBack) {
       TalkBackFeature()

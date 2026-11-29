@@ -43,11 +43,12 @@ Sources/AthinaCore            library, fully testable
                               and AdjustableClock for tests and a replay), ClockMode (a replay's clock flags),
                               ControlMode (whether a launch serves the control API, see docs/e2e.md)
 Sources/AthinaFeatures        the features, as reducers on The Composable Architecture: ToastFeature (the toast's
-                              lifecycle), TalkBackFeature (a talk-back press: whether it may listen, the recording,
-                              its limit, and what it leaves the toast), HostedParent (a send's windows, announcements
-                              and parent caught up, in that order, as it returns), and Dependencies/ (the clients for
-                              the clock, VoiceOver, the keyboard shortcuts and speech, and ScriptedHotKeys, a hermetic
-                              run's shortcuts)
+                              lifecycle), TalkBackFeature (talking back: whether a press may listen, the recording,
+                              its limit, what a transcript or typed words do, the follow-up's answer in the toast,
+                              and the hold on new suggestions while the toast is talked to), HostedParent (a send's
+                              windows, announcements and parent caught up, in that order, as it returns), and
+                              Dependencies/ (the clients for the clock, VoiceOver, the keyboard shortcuts and speech,
+                              and ScriptedHotKeys, a hermetic run's shortcuts)
 Sources/Athina                the app: MenuBarExtra, AppState, windows, ToastController (floating panel, following
                               ToastFeature), Hosted (AppState as the features' parent, until a root store is),
                               FeatureDependencies (the clients' live values), Overlay/CalloutController

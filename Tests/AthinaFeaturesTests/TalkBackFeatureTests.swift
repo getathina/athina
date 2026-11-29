@@ -43,9 +43,10 @@ extension StoreTests {
         heard?(words)
       }
 
-      /// The transcript is finished, its audio long ended.
-      func finishes(with words: String?) {
-        recording = false
+      /// The transcript is finished, its audio long ended unless
+      /// `stillCapturing`.
+      func finishes(with words: String?, stillCapturing: Bool = false) {
+        recording = stillCapturing
         transcript?.resume(returning: words)
         transcript = nil
       }
@@ -75,7 +76,7 @@ extension StoreTests {
     struct Root {
       @ObservableState
       struct State: Equatable {
-        var talkBack = TalkBackFeature.State()
+        var talkBack = TalkBackFeatureTests.toastShowing(1)
       }
 
       enum Action {
@@ -178,8 +179,15 @@ extension StoreTests {
       )
     }
 
+    /// Talk-back with nothing in progress, the toast showing suggestion `id`.
+    nonisolated fileprivate static func toastShowing(_ id: Int64?) -> TalkBackFeature.State {
+      var state = TalkBackFeature.State()
+      state.toastSuggestionID = id
+      return state
+    }
+
     private func makeStore(
-      _ state: TalkBackFeature.State = TalkBackFeature.State()
+      _ state: TalkBackFeature.State = TalkBackFeatureTests.toastShowing(1)
     ) -> TestStoreOf<TalkBackFeature> {
       let client = speech.client
       return TestStore(
@@ -195,20 +203,79 @@ extension StoreTests {
     }
 
     /// The suggestion is up, so the recording starts, as a test that is not
-    /// about the decision before it begins.
-    private func listen(in store: TestStoreOf<TalkBackFeature>) async {
-      await store.send(.suggestionReady(first, .spoken))
+    /// about the decision before it begins; the exchange beginning holds new
+    /// suggestions.
+    private func listen(
+      in store: TestStoreOf<TalkBackFeature>,
+      to suggestion: Suggestion? = nil
+    ) async {
+      let suggestion = suggestion ?? first
+      await store.send(.suggestionReady(suggestion, .spoken))
       await store.receive(\.listeningStarted) {
         $0.talkBack = .listening(partial: "")
-        $0.listeningTo = first
+        $0.listeningTo = suggestion
         $0.presses += 1
         $0.cancellableLimit = $0.presses
       }
+      await store.receive(\.delegate, .talkBackChanged(.listening(partial: "")))
+      await store.receive(\.delegate, .holdNewSuggestions)
+      await clock.waitForSleepers()
+    }
+
+    /// The key comes up and the transcript is finished with `words`, to be
+    /// received next.
+    private func release(_ store: TestStoreOf<TalkBackFeature>, hearing words: String?) async {
+      let press = store.state.presses
+      await store.send(.pushToTalkReleased) {
+        $0.cancellableLimit = nil
+        $0.releasedPress = press
+        $0.cancellableTranscript = press
+      }
+      speech.finishes(with: words)
+    }
+
+    /// What a press that heard nothing does once its transcript is in: the
+    /// hold ends, the toast gets its countdown back, and a note says so.
+    private func cameToNothing(
+      _ store: TestStoreOf<TalkBackFeature>,
+      about suggestionID: Int64,
+      heard words: String = ""
+    ) async {
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .endHold)
+      await store.receive(\.delegate, .pressEnded(suggestionID: suggestionID, cameToNothing: true))
+      await store.receive(\.delegate, .transcriptHandled(words, handling: "nothing heard"))
+      await store.receive(\.delegate, .note(ToastFeature.Note("Athina did not catch that.")))
+    }
+
+    /// What a question asked with `press` does: talk-back thinks, and the
+    /// parent is asked to put it to the mentor.
+    private func asked(
+      _ store: TestStoreOf<TalkBackFeature>,
+      _ question: String,
+      press: Int
+    ) async {
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .pressEnded(suggestionID: 1, cameToNothing: false))
+      await store.receive(\.delegate, .transcriptHandled(question, handling: "asked the mentor"))
+      await store.receive(\.delegate, .talkBackChanged(.thinking(question: question)))
+      await store.receive(\.delegate, .holdNewSuggestions)
       await store.receive(
         \.delegate,
-        .talkBackChanged(from: .idle, to: .listening(partial: ""))
+        .followUpAsked(about: first, question: question, press: press)
       )
-      await clock.waitForSleepers()
+    }
+
+    private func followUp(_ question: String, answer: String) -> FollowUp {
+      FollowUp(
+        id: 7,
+        suggestionID: 1,
+        timestamp: Self.start,
+        question: question,
+        answer: answer,
+        model: "model",
+        promptVersion: 1
+      )
     }
 
     /// Gives up turns of the main queue until `done`, failing rather than
@@ -276,10 +343,7 @@ extension StoreTests {
       await store.receive(\.partialHeard, "does that") {
         $0.talkBack = .listening(partial: "does that")
       }
-      await store.receive(
-        \.delegate,
-        .talkBackChanged(from: .listening(partial: ""), to: .listening(partial: "does that"))
-      )
+      await store.receive(\.delegate, .talkBackChanged(.listening(partial: "does that")))
 
       await store.send(.pushToTalkReleased) {
         $0.cancellableLimit = nil
@@ -294,22 +358,15 @@ extension StoreTests {
       await store.receive(\.partialHeard, "does that work") {
         $0.talkBack = .listening(partial: "does that work")
       }
-      await store.receive(
-        \.delegate,
-        .talkBackChanged(
-          from: .listening(partial: "does that"),
-          to: .listening(partial: "does that work")
-        )
-      )
+      await store.receive(\.delegate, .talkBackChanged(.listening(partial: "does that work")))
 
       speech.finishes(with: "does that work")
       await store.receive(\.transcriptFinished) {
         $0.cancellableTranscript = nil
-      }
-      await store.receive(\.delegate, .transcribed("does that work", about: first, press: 1))
-      await store.send(.talkBackChanged(.thinking(question: "does that work"))) {
         $0.talkBack = .thinking(question: "does that work")
+        $0.talkedToSuggestionID = 1
       }
+      await asked(store, "does that work", press: 1)
       await store.finish()
     }
 
@@ -365,17 +422,19 @@ extension StoreTests {
       await store.receive(\.partialHeard, "close it") {
         $0.talkBack = .listening(partial: "close it")
       }
-      await store.receive(
-        \.delegate,
-        .talkBackChanged(from: .listening(partial: ""), to: .listening(partial: "close it"))
-      )
+      await store.receive(\.delegate, .talkBackChanged(.listening(partial: "close it")))
       await store.receive(\.transcriptFinished) {
         $0.cancellableTranscript = nil
-      }
-      await store.receive(\.delegate, .transcribed("close it", about: first, press: 1))
-      await store.send(.talkBackChanged(.idle)) {
         $0.talkBack = .idle
+        $0.talkedToSuggestionID = 1
       }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .pressEnded(suggestionID: 1, cameToNothing: false))
+      await store.receive(
+        \.delegate,
+        .transcriptHandled("close it", handling: "answered: Dismissed")
+      )
+      await store.receive(\.delegate, .answered(.dismissed, about: first))
       await store.finish()
     }
 
@@ -414,11 +473,9 @@ extension StoreTests {
       speech.finishes(with: nil)
       await store.receive(\.transcriptFinished) {
         $0.cancellableTranscript = nil
-      }
-      await store.receive(\.delegate, .transcribed(nil, about: first, press: 1))
-      await store.send(.talkBackChanged(.idle)) {
         $0.talkBack = .idle
       }
+      await cameToNothing(store, about: 1)
       await store.finish()
       #expect(speech.calls == [.start, .finish])
     }
@@ -468,10 +525,7 @@ extension StoreTests {
       speech.hears("close it")
       let windowHasFollowed = app.shown == app.talkBack.state
       #expect(windowHasFollowed, "the window has yet to follow")
-      let words = TalkBackFeature.Action.Delegate.talkBackChanged(
-        from: .listening(partial: ""),
-        to: .listening(partial: "close it")
-      )
+      let words = TalkBackFeature.Action.Delegate.talkBackChanged(.listening(partial: "close it"))
       #expect(app.delegated.last == words, "the parent has yet to act")
     }
 
@@ -489,10 +543,7 @@ extension StoreTests {
           { (windowHasFollowed: app.shown == app.talkBack.state, last: app.delegated.last) }
         )
         #expect(found?.windowHasFollowed == true, "the window has yet to follow")
-        #expect(
-          found?.last == .transcribed("close it", about: first, press: 1),
-          "the parent has yet to act"
-        )
+        #expect(found?.last == .answered(.dismissed, about: first), "the parent has yet to act")
       }
     }
 
@@ -511,16 +562,16 @@ extension StoreTests {
       }
     }
 
-    @Test func stoppingInTheTurnOfTheReleaseDelegatesNoTranscript() async {
+    @Test func stoppingInTheTurnOfTheReleaseActsOnNoTranscript() async {
       let client = speech.client
       let transcripts = LockIsolated<[String?]>([])
       let store = Store(
-        initialState: TalkBackFeature.State(),
+        initialState: Self.toastShowing(1),
         reducer: {
           CombineReducers {
             TalkBackFeature()
             Reduce<TalkBackFeature.State, TalkBackFeature.Action> { _, action in
-              if case .delegate(.transcribed(let text, _, _)) = action {
+              if case .transcriptFinished(let text, _, _) = action {
                 transcripts.withValue { $0.append(text) }
               }
               return .none
@@ -564,11 +615,9 @@ extension StoreTests {
       speech.finishes(with: nil)
       await store.receive(\.transcriptFinished) {
         $0.cancellableTranscript = nil
-      }
-      await store.receive(\.delegate, .transcribed(nil, about: first, press: 1))
-      await store.send(.talkBackChanged(.idle)) {
         $0.talkBack = .idle
       }
+      await cameToNothing(store, about: 1)
       await store.finish()
       #expect(speech.calls == [.start, .finish])
     }
@@ -588,15 +637,16 @@ extension StoreTests {
       #expect(speech.calls.isEmpty)
     }
 
-    /// Typed words carry the press they follow, so the parent can tell when
-    /// a press has taken their place.
+    /// Typed words carry the press they follow, so a press before the parent
+    /// sends them back takes their place.
     @Test func typedWordsCarryThePressTheyFollow() async {
-      var state = TalkBackFeature.State()
+      var state = Self.toastShowing(1)
       state.presses = 3
       state.releasedPress = 3
       let store = makeStore(state)
       await store.send(.suggestionReady(first, .typed("not now")))
-      await store.receive(\.delegate, .typed("not now", about: first, press: 3))
+      await store.receive(\.delegate, .typedReplyQueued("not now", about: first, press: 3))
+      await store.send(.typedReplyTaken("not now", about: first, press: 2))
       await store.finish()
     }
 
@@ -605,55 +655,200 @@ extension StoreTests {
     @Test func leavingListeningEndsARecordingStillCapturing() async {
       let store = makeStore()
       await listen(in: store)
-      await store.send(.talkBackChanged(.idle)) {
-        $0.talkBack = .idle
-      }
-      #expect(speech.calls == [.start, .cancel])
-      await store.send(.cancel) {
-        cancelled(&$0)
-      }
-      await store.finish()
-    }
-
-    // MARK: What a press leaves the toast
-
-    /// The toast gives back the countdown a press that came to nothing interrupted
-    /// (ToastFeature); talk-back says whether it came to nothing.
-    @Test func aPressThatHeardNothingComesToNothing() async {
-      let store = makeStore()
-      await listen(in: store)
-      clock.advance(by: .seconds(5))
       await store.send(.pushToTalkReleased) {
         $0.cancellableLimit = nil
         $0.releasedPress = 1
         $0.cancellableTranscript = 1
       }
-      speech.finishes(with: nil)
+      speech.finishes(with: nil, stillCapturing: true)
       await store.receive(\.transcriptFinished) {
         $0.cancellableTranscript = nil
-      }
-      await store.receive(\.delegate, .transcribed(nil, about: first, press: 1))
-      #expect(!store.state.isExchange(nil, about: 1), "nothing heard, and the toast not talked to")
-      await store.send(.talkBackChanged(.idle)) {
         $0.talkBack = .idle
       }
-      await store.send(.pressEnded(suggestionID: 1, cameToNothing: true))
+      #expect(speech.calls == [.start, .finish, .cancel])
+      await cameToNothing(store, about: 1)
       await store.finish()
     }
 
-    @Test func aToastTalkedToGetsNoCountdownBackUntilItIsTakenDown() async {
+    // MARK: What a press leaves the toast
+
+    /// "Did not catch that": a press that heard nothing usable is no
+    /// exchange, so the hold ends and the toast gets back the countdown it
+    /// interrupted (ToastFeature), and a note says so.
+    @Test(arguments: [nil, "um", "  "])
+    func aPressThatHeardNothingSaysItDidNotCatchThat(heard words: String?) async {
       let store = makeStore()
-      let heard = TranscriptMatcher.Match.answer(.tellMeMore)
-      #expect(store.state.isExchange(heard, about: 1))
-      await store.send(.pressEnded(suggestionID: 1, cameToNothing: false)) {
+      await listen(in: store)
+      clock.advance(by: .seconds(5))
+      await release(store, hearing: words)
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .idle
+      }
+      await cameToNothing(store, about: 1, heard: words ?? "")
+      #expect(store.state.talkedToSuggestionID == nil, "the toast was not talked to")
+      await store.finish()
+    }
+
+    /// Typed words that mean nothing say so too, with no microphone.
+    @Test func typedWordsThatMeanNothingSayItDidNotCatchThat() async {
+      let store = makeStore()
+      await store.send(.typedReplyTaken("um", about: first, press: 0))
+      await cameToNothing(store, about: 1, heard: "um")
+      await store.finish()
+    }
+
+    /// The held suggestion waits while the talked-to toast is up, and is let
+    /// go once it closes.
+    ///
+    /// Talk-back holds new suggestions as an exchange begins and after each
+    /// answer that leaves the toast up, and a press that hears nothing on a
+    /// talked-to toast keeps the hold and no countdown. The toast closing
+    /// ends its being talked to; the parent, which takes it down, ends the
+    /// hold as it does, so that comes before the answer's own feedback is
+    /// recorded, as it does in main. On the next toast, a press that hears
+    /// nothing lets the held suggestion go.
+    @Test func aTalkedToToastHoldsNewSuggestionsUntilItCloses() async {
+      let store = makeStore()
+      await listen(in: store)
+      await release(store, hearing: "tell me more")
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .idle
         $0.talkedToSuggestionID = 1
       }
-      #expect(store.state.isExchange(nil, about: 1))
-      #expect(!store.state.isExchange(nil, about: 2))
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .pressEnded(suggestionID: 1, cameToNothing: false))
+      await store.receive(
+        \.delegate,
+        .transcriptHandled("tell me more", handling: "answered: Tell me more")
+      )
+      await store.receive(\.delegate, .answered(.tellMeMore, about: first))
+      // Tell Me More leaves the toast up, talked to.
+      await store.send(.answerTaken(about: first))
+      await store.receive(\.delegate, .holdNewSuggestions)
+
+      // Nothing heard on a talked-to toast: still an exchange, still held.
+      await listen(in: store)
+      await release(store, hearing: nil)
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .idle
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .pressEnded(suggestionID: 1, cameToNothing: false))
+      await store.receive(\.delegate, .transcriptHandled("", handling: "nothing heard"))
+      await store.receive(\.delegate, .note(ToastFeature.Note("Athina did not catch that.")))
+
+      // "Not now" closes it: the parent takes the toast down, ending the
+      // hold, and asks for no new one.
+      await listen(in: store)
+      await release(store, hearing: "not now")
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .idle
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .pressEnded(suggestionID: 1, cameToNothing: false))
+      await store.receive(\.delegate, .transcriptHandled("not now", handling: "answered: Not now"))
+      await store.receive(\.delegate, .answered(.notNow, about: first))
+      await store.send(.toastChanged(suggestionID: nil)) {
+        $0.toastSuggestionID = nil
+      }
       await store.send(.toastTakenDown) {
         $0.talkedToSuggestionID = nil
       }
-      #expect(!store.state.isExchange(nil, about: 1))
+      #expect(store.state.interruption(about: nil) == nil, "nothing left to cut short")
+      await store.send(.answerTaken(about: first))
+
+      // The next toast was never talked to: nothing heard lets go.
+      let second = Self.suggestion(2)
+      await store.send(.toastChanged(suggestionID: 2)) {
+        $0.toastSuggestionID = 2
+      }
+      await listen(in: store, to: second)
+      await release(store, hearing: nil)
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .idle
+      }
+      await cameToNothing(store, about: 2)
+      await store.finish()
+    }
+
+    /// An answer that comes back for a toast that is no longer up, or for a
+    /// press or question since replaced, is not shown.
+    @Test func aFollowUpAnswerActsOnlyOnTheQuestionStillAsked() async {
+      let question = "does that work"
+      var state = Self.toastShowing(1)
+      state.talkBack = .thinking(question: question)
+      state.presses = 1
+      state.releasedPress = 1
+      let store = makeStore(state)
+      let answer = followUp(question, answer: "Yes.")
+      await store.send(.followUpAnswered(answer, about: first, question: question, press: 0))
+      await store.send(.followUpAnswered(answer, about: first, question: "another", press: 1))
+      await store.send(.toastChanged(suggestionID: 2)) {
+        $0.toastSuggestionID = 2
+      }
+      await store.send(.followUpAnswered(answer, about: first, question: question, press: 1))
+      await store.send(.toastChanged(suggestionID: 1)) {
+        $0.toastSuggestionID = 1
+      }
+      await store.send(.followUpAnswered(answer, about: first, question: question, press: 1)) {
+        $0.talkBack = .idle
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .exchangeChanged(including: answer, about: first))
+      await store.finish()
+    }
+
+    /// With no mentor running to ask, the question ends at once.
+    @Test func aQuestionNoMentorCanAnswerEndsAtOnce() async {
+      var state = Self.toastShowing(1)
+      state.talkBack = .thinking(question: "does that work")
+      let store = makeStore(state)
+      await store.send(.followUpCouldNotBeAsked) {
+        $0.talkBack = .idle
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.finish()
+    }
+
+    /// The toast says when the question waits for the mentor's call in flight,
+    /// and when it has been asked.
+    @Test func theToastSaysWhenTheQuestionWaitsItsTurn() async {
+      let question = "does that work"
+      var state = Self.toastShowing(1)
+      state.talkBack = .thinking(question: question)
+      let store = makeStore(state)
+      await store.send(.mentorStatusChanged(pendingQuestion: nil))
+      await store.send(.mentorStatusChanged(pendingQuestion: "another"))
+      await store.send(.mentorStatusChanged(pendingQuestion: question)) {
+        $0.talkBack = .waiting(question: question)
+      }
+      await store.receive(\.delegate, .talkBackChanged(.waiting(question: question)))
+      await store.send(.mentorStatusChanged(pendingQuestion: question))
+      await store.send(.mentorStatusChanged(pendingQuestion: nil)) {
+        $0.talkBack = .thinking(question: question)
+      }
+      await store.receive(\.delegate, .talkBackChanged(.thinking(question: question)))
+      await store.finish()
+    }
+
+    /// A transcript for a toast no longer up only ends listening.
+    @Test func aTranscriptForAToastNoLongerUpOnlyEndsListening() async {
+      let store = makeStore()
+      await listen(in: store)
+      await store.send(.toastChanged(suggestionID: nil)) {
+        $0.toastSuggestionID = nil
+      }
+      await release(store, hearing: "tell me more")
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .idle
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
       await store.finish()
     }
 
@@ -668,7 +863,9 @@ extension StoreTests {
       }
       #expect(speech.calls == [.start, .cancel])
       #expect(clock.sleeperCount == 0)
-      await store.send(.pressEnded(suggestionID: 1, cameToNothing: true))
+      await store.send(.toastChanged(suggestionID: nil)) {
+        $0.toastSuggestionID = nil
+      }
       await store.send(.toastTakenDown)
       #expect(store.state.interruption(about: nil) == nil)
 
@@ -681,7 +878,7 @@ extension StoreTests {
 
     @Test(arguments: [false, true])
     func pausingWhileListeningStopsAndSettlesThePress(talkedTo: Bool) async {
-      var state = TalkBackFeature.State()
+      var state = Self.toastShowing(1)
       if talkedTo { state.talkedToSuggestionID = 1 }
       let store = makeStore(state)
       await listen(in: store)
@@ -693,7 +890,8 @@ extension StoreTests {
       }
       #expect(speech.calls == [.start, .cancel])
       #expect(clock.sleeperCount == 0)
-      await store.send(.pressEnded(suggestionID: 1, cameToNothing: !talkedTo))
+      // A press cut short changes nothing of whether the toast was talked to.
+      #expect(store.state.talkedToSuggestionID == (talkedTo ? 1 : nil))
 
       let paused = Self.readiness(mode: .paused)
       await store.send(.pushToTalkPressed(paused))
@@ -876,7 +1074,7 @@ extension StoreTests {
 
     @Test func aNewPressTakesAWaitingQuestionsPlace() async {
       let waiting = TalkBackState.waiting(question: "does it")
-      var state = TalkBackFeature.State()
+      var state = Self.toastShowing(1)
       state.talkBack = waiting
       let store = makeStore(state)
       await store.send(.pushToTalkPressed(Self.readiness()))
@@ -889,15 +1087,69 @@ extension StoreTests {
         $0.cancellableLimit = 1
       }
       await store.receive(\.delegate, .questionWithdrawn)
-      await store.receive(\.delegate, .talkBackChanged(from: waiting, to: .listening(partial: "")))
+      // The exchange goes on, so its hold is already asked for.
+      await store.receive(\.delegate, .talkBackChanged(.listening(partial: "")))
       await store.send(.cancel) {
         cancelled(&$0)
       }
       await store.finish()
     }
 
+    /// A newer question replaces one waiting its turn: the waiting one is
+    /// withdrawn as the press begins, the new one is asked, and the answer
+    /// to the old one, if the mentor still gives it, is not shown.
+    @Test func aNewerQuestionReplacesAWaitingOne() async {
+      let older = "does that work"
+      let newer = "and with tags"
+      let store = makeStore()
+      await listen(in: store)
+      await release(store, hearing: older)
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .thinking(question: older)
+        $0.talkedToSuggestionID = 1
+      }
+      await asked(store, older, press: 1)
+      // The mentor's call in flight holds the question.
+      await store.send(.mentorStatusChanged(pendingQuestion: older)) {
+        $0.talkBack = .waiting(question: older)
+      }
+      await store.receive(\.delegate, .talkBackChanged(.waiting(question: older)))
+
+      await store.send(.suggestionReady(first, .spoken))
+      await store.receive(\.listeningStarted) {
+        $0.talkBack = .listening(partial: "")
+        $0.listeningTo = first
+        $0.presses = 2
+        $0.cancellableLimit = 2
+      }
+      await store.receive(\.delegate, .questionWithdrawn)
+      await store.receive(\.delegate, .talkBackChanged(.listening(partial: "")))
+      await clock.waitForSleepers()
+      await release(store, hearing: newer)
+      await store.receive(\.transcriptFinished) {
+        $0.cancellableTranscript = nil
+        $0.talkBack = .thinking(question: newer)
+      }
+      await asked(store, newer, press: 2)
+
+      await store.send(
+        .followUpAnswered(followUp(older, answer: "Old."), about: first, question: older, press: 1)
+      )
+      let answer = followUp(newer, answer: "Yes, tags too.")
+      await store.send(.followUpAnswered(answer, about: first, question: newer, press: 2)) {
+        $0.talkBack = .idle
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .exchangeChanged(including: answer, about: first))
+      await store.finish()
+    }
+
     // MARK: Typed talk-back
 
+    /// Typed words take the path a released key's take, with no microphone:
+    /// sent back a turn later, matched, answered, and held while the toast
+    /// stays up.
     @Test func typedWordsGoTheWayAReleasedKeysDoWithNoMicrophone() async {
       let store = makeStore()
       // Neither the permissions nor the sensing mode matter to typed words.
@@ -910,18 +1162,36 @@ extension StoreTests {
       await store.send(.typedReplySent("tell me more", readiness))
       await store.receive(\.delegate, .suggestionNeeded(.typed("tell me more")))
       await store.send(.suggestionReady(first, .typed("tell me more")))
-      await store.receive(\.delegate, .typed("tell me more", about: first, press: 0))
+      await store.receive(\.delegate, .typedReplyQueued("tell me more", about: first, press: 0))
+      await store.send(.typedReplyTaken("tell me more", about: first, press: 0)) {
+        $0.talkedToSuggestionID = 1
+      }
+      await store.receive(\.delegate, .talkBackChanged(.idle))
+      await store.receive(\.delegate, .pressEnded(suggestionID: 1, cameToNothing: false))
+      await store.receive(
+        \.delegate,
+        .transcriptHandled("tell me more", handling: "answered: Tell me more")
+      )
+      await store.receive(\.delegate, .answered(.tellMeMore, about: first))
+      await store.send(.answerTaken(about: first))
+      await store.receive(\.delegate, .holdNewSuggestions)
       await store.finish()
       #expect(speech.calls.isEmpty)
     }
 
+    /// A typed question replaces one waiting its turn, as a press does.
     @Test func typedWordsTakeAWaitingQuestionsPlace() async {
-      var state = TalkBackFeature.State()
+      var state = Self.toastShowing(1)
       state.talkBack = .waiting(question: "does it")
       let store = makeStore(state)
-      await store.send(.suggestionReady(first, .typed("not now")))
+      await store.send(.suggestionReady(first, .typed("and with tags")))
       await store.receive(\.delegate, .questionWithdrawn)
-      await store.receive(\.delegate, .typed("not now", about: first, press: 0))
+      await store.receive(\.delegate, .typedReplyQueued("and with tags", about: first, press: 0))
+      await store.send(.typedReplyTaken("and with tags", about: first, press: 0)) {
+        $0.talkBack = .thinking(question: "and with tags")
+        $0.talkedToSuggestionID = 1
+      }
+      await asked(store, "and with tags", press: 0)
       await store.finish()
     }
 
