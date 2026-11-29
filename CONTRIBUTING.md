@@ -13,7 +13,9 @@ coding agents, with pointers into these docs.
 - For development: bash 4 or newer first on `PATH` (macOS ships 3.2; `brew
   install bash`), which the end-to-end harness runs on; `gh`,
   signed in, which `make snapshots-approve` downloads CI's renders with;
-  `oxipng` (`brew install oxipng`), which it losslessly shrinks them with; and, for
+  `oxipng` (`brew install oxipng`), which it losslessly shrinks them with;
+  `shellcheck` (`brew install shellcheck`), which `make lint` checks the shell
+  scripts with; and, for
   the end-to-end harness's real-screen tier, Screen Recording and
   Accessibility granted to the terminal that runs it (see [Permissions](README.md#permissions)).
   `make doctor` names whatever is missing
@@ -40,7 +42,7 @@ with `--force` after a macOS upgrade (see
 ## Build, run, test
 
 ```sh
-make doctor                  # start here: names what this Mac is missing (Xcode, bash 4, gh, oxipng, the grants, the warm e2e home) and how to get each
+make doctor                  # start here: names what this Mac is missing (Xcode, bash 4, gh, oxipng, shellcheck, the grants, the warm e2e home) and how to get each
 make                         # lists every command with its variables under it, grouped Everyday and Occasional
 make build                   # builds build/Athina.app, the development bundle (make all is the same)
 make run                     # builds and launches a replay: recorded fixtures, no network, no key, no spend (TIME_SCALE=60 runs its clock faster)
@@ -49,7 +51,7 @@ make test-e2e                # runs the end-to-end scenarios, replays only (SCEN
 make snapshots               # the smoke set drawn on this Mac at HEAD and at main, and every changed screen reported
 make check                   # lint, test and snapshots: the one command to run before a push, and what local validation runs
 make snapshots-approve       # after an intended UI change, takes the snapshots baselines, smoke references and e2e checkpoints from CI's runs of HEAD, all or none, listing each image before it writes it (see docs/ci.md)
-make lint                    # checks every Swift file against the style without changing it, then that every relative link and anchor in the Markdown resolves, offline, as CI does
+make lint                    # checks every Swift file against the style without changing it, then that every relative link and anchor in the Markdown resolves, then shellcheck over every shell script, offline, as CI does
 make format                  # formats every Swift file in place to Google's Swift style (see docs/code-style.md)
 
 make run-live SPEND=1        # builds and launches the live app, replacing only the copy this checkout's run-live or record launched (spends API credits, up to the spend cap it prints first; refused without SPEND=1)
