@@ -99,6 +99,9 @@ struct StatusLabel: View {
         Text(text)
           .foregroundStyle(.primary)
           .fixedSize(horizontal: false, vertical: true)
+          // A message that wraps keeps its lines on the leading edge, even
+          // in a form row whose value sits at the trailing edge.
+          .multilineTextAlignment(.leading)
       },
       icon: {
         switch kind {

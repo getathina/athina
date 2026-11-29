@@ -226,15 +226,24 @@ struct ContextEditor: View {
               Text("A name can be at most \(MentorshipContext.maxNameLength) characters.")
                 .foregroundStyle(.secondary)
             }
-            TextField(
-              "What it covers",
-              text: $draft.detail,
-              prompt: Text("Optional. React and TypeScript work in the editor and the browser."),
-              axis: .vertical
-            )
-            .lineLimit(2...4)
-            .onChange(of: draft.detail) { _, typed in
-              draft.detail = ContextRules.capped(typed, to: MentorshipContext.maxDetailLength)
+            // Its lines wrap, so they keep to the leading edge. A form sets a
+            // titled field's text at the trailing edge whatever it is told,
+            // so the title is the row's label and the field draws none.
+            LabeledContent("What it covers") {
+              TextField(
+                "What it covers",
+                text: $draft.detail,
+                prompt: Text(
+                  "Optional. React and TypeScript work in the editor and the browser."
+                ),
+                axis: .vertical
+              )
+              .labelsHidden()
+              .lineLimit(2...4)
+              .multilineTextAlignment(.leading)
+              .onChange(of: draft.detail) { _, typed in
+                draft.detail = ContextRules.capped(typed, to: MentorshipContext.maxDetailLength)
+              }
             }
             if detailAtLimit {
               Text("A description can be at most \(MentorshipContext.maxDetailLength) characters.")

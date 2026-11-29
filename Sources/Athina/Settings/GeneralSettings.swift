@@ -75,7 +75,6 @@ struct VoiceSection: View {
             StatusLabel("Available for \(locale)", kind: .success)
           case .unavailable(let reason):
             StatusLabel(reason, kind: .warning)
-              .multilineTextAlignment(.trailing)
           }
         }
         ForEach(Permission.optional) { permission in
