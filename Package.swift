@@ -55,6 +55,11 @@ let package = Package(
     // product used is SnapshotTesting.
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.6"),
   ],
+  // Every target lists each module of this package and each product it
+  // imports among its own dependencies, even one it already reaches through
+  // another: SwiftPM recompiles a target when one of its listed dependencies
+  // changes, so an import it does not list can leave stale objects in an
+  // incremental build (scripts/check-imports.swift, part of `make lint`).
   targets: [
     .target(
       name: "AthinaCore",
@@ -74,12 +79,14 @@ let package = Package(
     .executableTarget(
       name: "Athina",
       // SnapshotDiff so `--snapshot` judges two captures the same picture
-      // by the rule the baseline comparison uses.
+      // by the rule the baseline comparison uses; under the ControlAPI trait,
+      // AthinaControl and the protocol its server speaks.
       dependencies: [
         "AthinaCore",
         "SnapshotDiff",
         .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"),
         .target(name: "AthinaControl", condition: .when(traits: ["ControlAPI"])),
+        .target(name: "AthinaControlProtocol", condition: .when(traits: ["ControlAPI"])),
       ],
       linkerSettings: [
         .linkedFramework("Carbon"),
@@ -121,8 +128,15 @@ let package = Package(
     // test gets and that is removed when the test ends.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "SnapshotDiffTests", dependencies: ["SnapshotDiff", "TestSupport"]),
-    // athina-drive's command line, parsed without touching the screen.
-    .testTarget(name: "AthinaDriveTests", dependencies: ["AthinaDrive"]),
+    // athina-drive's command line, parsed without touching the screen into
+    // ArgumentParser's commands.
+    .testTarget(
+      name: "AthinaDriveTests",
+      dependencies: [
+        "AthinaDrive",
+        .product(name: "ArgumentParser", package: "swift-argument-parser"),
+      ]
+    ),
     .testTarget(
       // AthinaCore so the harness's journal queries are checked against a
       // journal the app itself just created, not a hand-written schema;
@@ -131,8 +145,10 @@ let package = Package(
       dependencies: ["AthinaE2E", "AthinaCore", "AthinaControlProtocol", "TestSupport"]
     ),
     .testTarget(
+      // AthinaCore for the control channel and mode, and the menu and
+      // scripted observations the commands are checked against.
       name: "AthinaControlTests",
-      dependencies: ["AthinaControl", "AthinaControlProtocol"]
+      dependencies: ["AthinaControl", "AthinaControlProtocol", "AthinaCore"]
     ),
     .testTarget(
       name: "AthinaCoreTests",
@@ -154,11 +170,13 @@ let package = Package(
     ),
     .testTarget(
       // The app target itself, so the test draws the very views and
-      // sample data `--snapshot` draws. Without the trait the target has
-      // no dependencies and no tests, so `swift test` builds nothing of it.
+      // sample data `--snapshot` draws, and SnapshotDiff for the shard of
+      // them a run checks. Without the trait the target has no dependencies
+      // and no tests, so `swift test` builds nothing of it.
       name: "UISnapshotsSmokeTests",
       dependencies: [
         .target(name: "Athina", condition: .when(traits: ["UISnapshotsSmoke"])),
+        .target(name: "SnapshotDiff", condition: .when(traits: ["UISnapshotsSmoke"])),
         .product(
           name: "SnapshotTesting",
           package: "swift-snapshot-testing",

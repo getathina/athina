@@ -51,7 +51,7 @@ make test-e2e                # runs the end-to-end scenarios, replays only (SCEN
 make snapshots               # the smoke set drawn on this Mac at HEAD and at main, and every changed screen reported
 make check                   # lint, test and snapshots: the one command to run before a push, and what local validation runs
 make snapshots-approve       # after an intended UI change, takes the snapshots baselines, smoke references and e2e checkpoints from CI's runs of HEAD, all or none, listing each image before it writes it (see docs/ci.md)
-make lint                    # checks every Swift file against the style without changing it, then that every relative link and anchor in the Markdown resolves, then shellcheck over every shell script, offline, as CI does
+make lint                    # checks every Swift file against the style without changing it, that every target lists each module it imports among its dependencies, then that every relative link and anchor in the Markdown resolves, then shellcheck over every shell script, offline, as CI does
 make format                  # formats every Swift file in place to Google's Swift style (see docs/code-style.md)
 
 make run-live SPEND=1        # builds and launches the live app, replacing only the copy this checkout's run-live or record launched (spends API credits, up to the spend cap it prints first; refused without SPEND=1)
