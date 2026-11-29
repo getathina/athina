@@ -39,7 +39,9 @@ replay's separate files, per-launch directories with their locks and pruning,
 the replay-only `--settings` flag, the line a launch writes as it starts, the
 clocks, a replay's clock flags, the toast countdown and the toast's lifecycle
 with what VoiceOver hears of it, a talk-back press's timing, its listening
-limit, the countdown it gives back and what stops it, over fake speech, the
+limit, the countdown it gives back and what stops it, over fake speech, what
+a transcript or typed reply does, a follow-up's answer and the hold on new
+suggestions, the
 shortcuts a hermetic run scripts, which variant of the mark
 the menu bar shows and that every variant is committed at one size, callout mapping and
 every anchor rejection, a callout aging out, transcript matching, the follow-up

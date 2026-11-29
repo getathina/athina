@@ -1235,22 +1235,6 @@ final class AppState {
     }
   }
 
-  /// Settles a press that has ended, as `TalkBackFeature` says it ends.
-  private func settlePress(_ match: TranscriptMatcher.Match?, for suggestion: Suggestion) {
-    let talkedTo = features.talkBack.isExchange(match, about: suggestion.id)
-    endPress(about: suggestion.id, cameToNothing: !talkedTo)
-  }
-
-  /// A talked-to toast keeps the hold and no countdown; otherwise the hold
-  /// ends and the countdown the press interrupted resumes.
-  private func endPress(about suggestionID: Int64, cameToNothing: Bool) {
-    send(.talkBack(.pressEnded(suggestionID: suggestionID, cameToNothing: cameToNothing)))
-    if cameToNothing {
-      endHold()
-    }
-    send(.toast(.pressEnded(suggestionID: suggestionID, cameToNothing: cameToNothing)))
-  }
-
   // MARK: Callouts
 
   /// Draws the callout when the suggestion points at a spot and the spot
@@ -1559,36 +1543,6 @@ final class AppState {
     }
   }
 
-  /// Moves talking back on from here, as the transcript and the question do.
-  private func setTalkBack(_ state: TalkBackState) {
-    let previous = talkBack
-    send(.talkBack(.talkBackChanged(state)))
-    talkBackChanged(from: previous, to: state)
-  }
-
-  /// The loop hears when an exchange begins, so a suggestion that arrives
-  /// before the talked-to toast is closed (`takeDown`) waits instead of
-  /// replacing it.
-  private func talkBackChanged(from previous: TalkBackState, to state: TalkBackState) {
-    send(.toast(.talkBackChanged(state)))
-    if previous == .idle, state != .idle {
-      Task { await mentor?.setTalkingBack(true) }
-    }
-  }
-
-  /// The toast says when the question is waiting for the mentor's current
-  /// call to return, and when it has been asked.
-  private func syncTalkBack(with status: MentorStatus) {
-    switch talkBack {
-    case .thinking(let question) where status.pendingFollowUp?.question == question:
-      setTalkBack(.waiting(question: question))
-    case .waiting(let question) where status.pendingFollowUp == nil:
-      setTalkBack(.thinking(question: question))
-    case .idle, .listening, .waiting, .thinking:
-      break
-    }
-  }
-
   /// What a press or typed words find, which `TalkBackFeature` decides by.
   private var talkBackReadiness: TalkBackFeature.Readiness {
     var speechUnavailable: String?
@@ -1611,7 +1565,8 @@ final class AppState {
     send(.talkBack(.pushToTalkPressed(talkBackReadiness)))
   }
 
-  /// What a press, typed words or the recording delegate.
+  /// What talking back delegates: the toast, the answer, and every call to
+  /// the mentor.
   private func handle(_ delegate: TalkBackFeature.Action.Delegate) {
     switch delegate {
     case .note(let note):
@@ -1626,19 +1581,56 @@ final class AppState {
     case .suggestionNeeded(let reply):
       guard let suggestion = suggestionToTalkTo() else { return }
       send(.talkBack(.suggestionReady(suggestion, reply)))
-    case .talkBackChanged(let previous, let state):
-      talkBackChanged(from: previous, to: state)
+    case .talkBackChanged(let state):
+      send(.toast(.talkBackChanged(state)))
+    case .holdNewSuggestions:
+      Task { await mentor?.setTalkingBack(true) }
+    case .endHold:
+      endHold()
+    case .pressEnded(let suggestionID, let cameToNothing):
+      send(.toast(.pressEnded(suggestionID: suggestionID, cameToNothing: cameToNothing)))
     case .questionWithdrawn:
       Task { await mentor?.withdrawFollowUp() }
-    case .transcribed(let text, let suggestion, let press):
-      // Immediate, so it is acted on before anything that came after it.
-      Task.immediate { await handleTranscript(text, for: suggestion, press: press) }
-    case .typed(let text, let suggestion, let press):
-      // A press before the reply is taken takes its place.
-      Task {
-        guard features.talkBack.presses == press else { return }
-        await act(on: text, for: suggestion, press: press)
+    case .typedReplyQueued(let text, let suggestion, let press):
+      Task { send(.talkBack(.typedReplyTaken(text, about: suggestion, press: press))) }
+    case .transcriptHandled(let text, let handling):
+      lastTranscript = TranscriptRecord(at: clock.date, text: text, handling: handling)
+    case .answered(let feedback, let suggestion):
+      if feedback == .tellMeMore { send(.toast(.expand)) }
+      respond(to: suggestion.id, with: feedback)
+      send(.talkBack(.answerTaken(about: suggestion)))
+    case .followUpAsked(let suggestion, let question, let press):
+      askFollowUp(question, about: suggestion, press: press)
+    case .exchangeChanged(let followUp, let suggestion):
+      send(
+        .toast(
+          .exchangeChanged(
+            exchange(for: suggestion.id, including: followUp),
+            provider: settings.mentor.provider
+          )
+        )
+      )
+    }
+  }
+
+  /// Asks the mentor in the turn the question was decided, as the press
+  /// that asked it goes on, and hands the answer back.
+  private func askFollowUp(_ question: String, about suggestion: Suggestion, press: Int) {
+    guard let mentor else {
+      send(.talkBack(.followUpCouldNotBeAsked))
+      return
+    }
+    Task.immediate {
+      guard let followUp = await mentor.askFollowUp(about: suggestion, question: question) else {
+        return
       }
+      let answered = TalkBackFeature.Action.followUpAnswered(
+        followUp,
+        about: suggestion,
+        question: question,
+        press: press
+      )
+      send(.talkBack(answered))
     }
   }
 
@@ -1693,88 +1685,22 @@ final class AppState {
     let interruption = exchange.interruption(about: activeSuggestion?.id)
     send(.talkBack(.cancel))
     if exchange.talkBack != .idle {
-      talkBackChanged(from: exchange.talkBack, to: .idle)
+      send(.toast(.talkBackChanged(.idle)))
     }
     switch interruption {
     case .press(let suggestionID, let cameToNothing):
-      endPress(about: suggestionID, cameToNothing: cameToNothing)
+      // A press cut short is one that heard nothing: unless the toast was
+      // talked to before, the hold ends and the countdown comes back.
+      if cameToNothing {
+        endHold()
+      }
+      send(.toast(.pressEnded(suggestionID: suggestionID, cameToNothing: cameToNothing)))
     case .hold:
       endHold()
     case .question:
       Task { await mentor?.withdrawFollowUp() }
     case nil:
       break
-    }
-  }
-
-  private func handleTranscript(
-    _ text: String?,
-    for suggestion: Suggestion?,
-    press: Int
-  ) async {
-    guard case .listening = talkBack else { return }
-    guard let suggestion, activeSuggestion?.id == suggestion.id else {
-      setTalkBack(.idle)
-      return
-    }
-    await act(on: text, for: suggestion, press: press)
-  }
-
-  /// What a transcript, heard or typed, does: one of the toast's answers, or
-  /// one follow-up question whose answer lands in the toast.
-  ///
-  /// Either makes the toast a talked-to one that stays up, and holds new
-  /// suggestions, until it is closed. A press that heard nothing is not an
-  /// exchange: the toast gets back whatever countdown it had, and nothing is
-  /// held for it.
-  ///
-  /// `press` is the press it began with: once a newer one has started, an
-  /// answer that comes back does nothing.
-  private func act(on text: String?, for suggestion: Suggestion, press: Int) async {
-    let match = text.flatMap(TranscriptMatcher.match)
-    setTalkBack(.idle)
-    settlePress(match, for: suggestion)
-    guard let text, let match else {
-      lastTranscript = TranscriptRecord(at: clock.date, text: text ?? "", handling: "nothing heard")
-      showNote("Athina did not catch that.")
-      return
-    }
-    switch match {
-    case .answer(let feedback):
-      lastTranscript = TranscriptRecord(
-        at: clock.date,
-        text: text,
-        handling: "answered: \(feedback.label)"
-      )
-      AppState.log.notice("transcript answered \(feedback.rawValue, privacy: .public)")
-      if feedback == .tellMeMore { send(.toast(.expand)) }
-      respond(to: suggestion.id, with: feedback)
-      if activeSuggestion?.id == suggestion.id {
-        Task { await mentor?.setTalkingBack(true) }
-      }
-    case .question(let question):
-      lastTranscript = TranscriptRecord(at: clock.date, text: text, handling: "asked the mentor")
-      AppState.log.notice("transcript asked the mentor")
-      setTalkBack(.thinking(question: question))
-      guard let mentor else {
-        setTalkBack(.idle)
-        return
-      }
-      guard let followUp = await mentor.askFollowUp(about: suggestion, question: question) else {
-        return
-      }
-      guard features.talkBack.presses == press, activeSuggestion?.id == suggestion.id,
-        talkBack == .thinking(question: question) || talkBack == .waiting(question: question)
-      else { return }
-      setTalkBack(.idle)
-      send(
-        .toast(
-          .exchangeChanged(
-            exchange(for: suggestion.id, including: followUp),
-            provider: settings.mentor.provider
-          )
-        )
-      )
     }
   }
 
@@ -2068,7 +1994,7 @@ final class AppState {
     switch event {
     case .status(let status):
       if status != mentorStatus { mentorStatus = status }
-      syncTalkBack(with: status)
+      send(.talkBack(.mentorStatusChanged(pendingQuestion: status.pendingFollowUp?.question)))
     case .suggestion(let suggestion):
       show(suggestion, autoExpires: true)
     case .followUp(let followUp):
