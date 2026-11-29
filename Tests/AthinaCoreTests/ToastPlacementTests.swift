@@ -85,7 +85,8 @@ import Testing
   }
 
   @Test func aNoteStaysLongEnoughToRead() {
-    #expect(ToastPlacement.noteDuration(for: "Nothing to reply to yet.") == 4)
+    // A short note stays at least five seconds.
+    #expect(ToastPlacement.noteDuration(for: "Nothing to reply to yet.") == 5)
     let instruction = """
       Athina needs Microphone and Speech Recognition to hear you. Answer the system's request, \
       then hold the shortcut again.

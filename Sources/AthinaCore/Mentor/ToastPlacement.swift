@@ -12,7 +12,7 @@ import Foundation
 /// rectangles in AppKit's screen space (origin at the bottom left).
 public enum ToastPlacement {
   /// The shortest time a note stays up.
-  public static let minimumNoteDuration: TimeInterval = 4
+  public static let minimumNoteDuration: TimeInterval = 5
   /// Words a person reads in a second, the pace a note's time on screen is set by.
   public static let wordsPerSecond: Double = 3
 
