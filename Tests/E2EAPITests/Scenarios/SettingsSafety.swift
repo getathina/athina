@@ -4,11 +4,12 @@
   import Testing
 
   extension Scenarios {
-    /// A context or an excluded app removed in Settings comes back with Undo, VoiceOver hears
-    /// both, and Restore Defaults keeps the apps the person excluded.
+    /// A context, a Never for This rule or an excluded app removed in Settings comes back with
+    /// Undo, VoiceOver hears each, and Restore Defaults keeps the apps the person excluded.
     ///
     /// Settings > Mentoring: a context is added through the New Context sheet, its Remove button
-    /// removes it, a row under the list offers Undo, and Undo puts it back as it was. Settings >
+    /// removes it, a row under the list offers Undo, and Undo puts it back as it was. A rule made
+    /// with Never for This on a suggestion is removed and put back the same way. Settings >
     /// Privacy: Keychain Access's Remove button takes it off the excluded apps, and Undo puts it
     /// back at its own place in the list, ahead of the rest. Removed once more, it comes back with
     /// Restore Defaults, which keeps every app the seeded settings exclude beyond the defaults,
@@ -67,6 +68,50 @@
           "the Undo row goes once it is used",
           true,
           try await run.settled(true) { try await control.first(undoContext) == nil }
+        )
+
+        // A rule is made the one way a person makes one, with Never for This on a suggestion.
+        let rules = { try await control.setting("mentor.neverRules").array?.count ?? 0 }
+        _ = try await run.scriptedToast()
+        run.check(
+          "a click on Never for This lands",
+          true,
+          try await control.click(.identifier("toast.never", in: "Athina suggestion")).ok
+        )
+        run.check("Never for This makes a rule", 1, try await run.settled(1, rules))
+        let ruleRemoveLabel = {
+          try await control.find(.everything(in: "Mentoring")).first {
+            $0.label.hasPrefix("Remove ") && $0.label.hasSuffix(" in TextEdit")
+          }?
+          .label ?? ""
+        }
+        guard try await run.settled(true, { try await !ruleRemoveLabel().isEmpty }) else {
+          throw AppProcess.Failure("the rule never showed in Settings > Mentoring")
+        }
+        let removeRuleLabel = try await ruleRemoveLabel()
+        let ruleName = String(removeRuleLabel.dropFirst("Remove ".count))
+        let removeRule = Target.label(removeRuleLabel, in: "Mentoring")
+        _ = try await control.scroll(removeRule)
+        run.check(
+          "the rule's Remove button is pressed",
+          true,
+          try await control.press(removeRule).ok
+        )
+        run.check("the rule is removed", 0, try await run.settled(0, rules))
+        run.check(
+          "VoiceOver hears the rule's removal",
+          true,
+          try await announced("Removed \(ruleName)")
+        )
+        let undoRule = Target.identifier("mentoring.undoRemoveRule", in: "Mentoring")
+        _ = try await control.scroll(undoRule)
+        run.check("a row offers Undo for the rule", true, try await control.first(undoRule) != nil)
+        run.check("a click on the rule's Undo lands", true, try await control.click(undoRule).ok)
+        run.check("Undo puts the rule back", 1, try await run.settled(1, rules))
+        run.check(
+          "VoiceOver hears the rule come back",
+          true,
+          try await announced("Restored \(ruleName)")
         )
 
         guard try await control.click(.label("Privacy", in: "Mentoring")).ok,
