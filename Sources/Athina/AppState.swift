@@ -7,29 +7,6 @@ import Foundation
 import OSLog
 import Observation
 
-/// The last callout decision, for the debug panel.
-struct CalloutRecord: Equatable {
-  enum Status: String {
-    case shown
-    case notShown = "not shown"
-    case takenDown = "taken down"
-  }
-
-  var at: Date
-  var suggestionID: Int64
-  var region: CalloutRegion
-  /// Where it was drawn, or nil when it was not.
-  var placement: CalloutPlacement?
-  var status: Status
-  /// Why it was not shown or was taken down.
-  var reason: String?
-
-  /// "taken down: window moved", for the log.
-  var summary: String {
-    reason.map { "\(status.rawValue): \($0)" } ?? status.rawValue
-  }
-}
-
 /// The last thing heard over push-to-talk, for the debug panel.
 struct TranscriptRecord: Equatable {
   var at: Date
@@ -157,7 +134,8 @@ final class AppState {
 
   /// What push-to-talk is doing.
   var talkBack: TalkBackState { features.talkBack.talkBack }
-  var lastCallout: CalloutRecord?
+  /// The last callout decision, for the debug panel.
+  var lastCallout: CalloutRecord? { features.callout.lastCallout }
   var lastTranscript: TranscriptRecord?
   /// Whether the system recognizer can transcribe the current locale on this Mac.
   let speechAvailability: SpeechListener.Availability
@@ -225,7 +203,9 @@ final class AppState {
   private let scriptedKeys: ScriptedHotKeys?
   private var journal: Journal?
   private var pipeline: SensingPipeline?
-  private var tracker: FocusTracker?
+  /// Made at launch, so the callout's live readings can ask it; it follows
+  /// nothing until the pipeline starts it.
+  private let tracker: FocusTracker
   private var mentor: MentorLoop?
   private var eventTask: Task<Void, Never>?
   private var mentorTask: Task<Void, Never>?
@@ -236,16 +216,7 @@ final class AppState {
   let features: HostedStoreOf<Hosted>
   private let hostedParent: HostedParent<Hosted.Delegate>
   let toast: ToastController
-  private let callouts = CalloutController()
-  private var calloutTask: Task<Void, Never>?
-  /// What says the screen under the callout is unchanged, and since when.
-  private var calloutWitness: CalloutWitness?
-  /// The pipeline's dropped-capture count when last seen, to notice new near duplicates.
-  private var lastDroppedCount = 0
-  /// When the pipeline last dropped a capture as a near duplicate of the
-  /// newest kept frame; nil once a newer frame is kept.
-  private var lastNearDuplicateAt: Date?
-  private var screenObserver: (any NSObjectProtocol)?
+  private let callouts: CalloutController
   /// What the features' speech client hears through, and what a hermetic
   /// run's scripted words are given to.
   private let listener: SpeechListener
@@ -268,10 +239,13 @@ final class AppState {
     (scriptedKeys, hotKeys) = (keys, keysClient)
     let launchListener = SpeechListener(clock: clock, hears: hermetic ? .script : .microphone)
     listener = launchListener
+    let launchTracker = FocusTracker(clock: clock)
+    tracker = launchTracker
     FeatureDependencies.prepare(
       clock: clock,
       hotKeys: keysClient,
-      speech: .listening(with: launchListener)
+      speech: .listening(with: launchListener),
+      frontmost: .reading(launchTracker)
     )
     let parent = HostedParent<Hosted.Delegate>()
     hostedParent = parent
@@ -284,6 +258,7 @@ final class AppState {
       store: features.scope(\.toast, action: \.toast),
       watchesOtherApps: !controlMode.isHermetic
     )
+    callouts = CalloutController(store: features.scope(\.callout, action: \.callout))
     var files = LaunchFiles(arguments: CommandLine.arguments, clientMode: clientMode)
     // The settings first, so that a --settings file that is there but is
     // not settings is one of the reasons `claim` refuses the launch.
@@ -337,6 +312,7 @@ final class AppState {
   init(
     sampleWithSettings settings: SensingSettings,
     showing suggestion: Suggestion? = nil,
+    lastCallout: CalloutRecord? = nil,
     clientMode: ModelClientMode = .live,
     clockMode: ClockMode = .system,
     speechAvailability: SpeechListener.Availability = .available(locale: "English (US)"),
@@ -360,10 +336,15 @@ final class AppState {
     (scriptedKeys, hotKeys) = (nil, .system())
     let sampleListener = SpeechListener(clock: sampleClock, input: speechInput)
     listener = sampleListener
+    let sampleTracker = FocusTracker(clock: sampleClock)
+    tracker = sampleTracker
     let parent = HostedParent<Hosted.Delegate>()
     hostedParent = parent
     features = HostedStore(
-      initialState: Hosted.State(toast: ToastFeature.State(suggestion: suggestion)),
+      initialState: Hosted.State(
+        toast: ToastFeature.State(suggestion: suggestion),
+        callout: CalloutFeature.State(lastCallout: lastCallout)
+      ),
       parent: parent,
       reducer: {
         Hosted(parent: parent)
@@ -373,6 +354,9 @@ final class AppState {
         // It announces as the app does, in a test's process too.
         $0.announcer = .liveValue
         $0.speech = .listening(with: sampleListener)
+        // A sample's tracker is never started, so it reads no window.
+        $0.frontmost = .reading(sampleTracker)
+        $0.screens = .liveValue
       }
     )
     toast = ToastController(
@@ -380,6 +364,7 @@ final class AppState {
       watchesOtherApps: false,
       showsPanel: false
     )
+    callouts = CalloutController(store: features.scope(\.callout, action: \.callout))
     // A fixed per-launch name, so a replay render reads the same every time.
     launchFiles = LaunchFiles(
       arguments: [],
@@ -419,6 +404,7 @@ final class AppState {
     reloadKeyHint()
     hostedParent.receive = { [weak self] delegate in self?.handle(delegate) }
     toast.start()
+    callouts.start()
     hotKeys.onEvent { [weak self] event in self?.handle(event) }
     registerPauseHotKey()
     registerPushToTalkHotKey()
@@ -437,8 +423,6 @@ final class AppState {
     // row whenever it starts.
     followLiveLists(in: journal)
     let clock = clock
-    let tracker = FocusTracker(clock: clock)
-    self.tracker = tracker
     let pipeline = SensingPipeline(
       settings: settings,
       journal: journal,
@@ -472,13 +456,7 @@ final class AppState {
       self?.send(.toast(.outlinedChanged(outlined)))
     }
     send(.toast(.talkBackKeyChanged(talkBackKey)))
-    screenObserver = NotificationCenter.default.addObserver(
-      forName: NSApplication.didChangeScreenParametersNotification,
-      object: nil,
-      queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.displayConfigurationChanged() }
-    }
+    send(.callout(.start))
     // Where a replay's clock starts, before anything runs on it and before
     // the line that says this lane is up.
     startReplayClock()
@@ -616,11 +594,7 @@ final class AppState {
     if let active = activeSuggestion {
       await respond(to: active.id, with: .expired)?.value
     }
-    callouts.dismiss()
-    stopCalloutWatch()
-    if let screenObserver {
-      NotificationCenter.default.removeObserver(screenObserver)
-    }
+    send(.callout(.stop))
     try? store.save(settings)
     await mentor?.stop()
     mentorTask?.cancel()
@@ -902,7 +876,7 @@ final class AppState {
       latestObservation = nil
       latestImage = nil
       latestFrameCleared = true
-      if !callouts.isVisible { lastCallout = nil }
+      send(.callout(.journalCleared))
       lastTranscript = nil
       await refreshJournalStats()
     } catch {
@@ -1037,6 +1011,8 @@ final class AppState {
     case .toast(.answered(let suggestion, let feedback)):
       handleAnswer(feedback, to: suggestion.id, onToast: suggestion)
     case .talkBack(let delegate):
+      handle(delegate)
+    case .callout(let delegate):
       handle(delegate)
     }
   }
@@ -1203,13 +1179,11 @@ final class AppState {
       arrival = .asked
     }
     send(.toast(.show(suggestion, exchange: exchange(for: suggestion.id), arrival: arrival)))
-    if isUp {
-      if !callouts.isVisible {
-        placeCallout(for: suggestion)
-      }
-      return
-    }
-    placeCallout(for: suggestion)
+    let readiness = CalloutFeature.Readiness(
+      showsCallouts: settings.mentor.showCallouts,
+      isHermetic: controlMode.isHermetic
+    )
+    send(.callout(.suggestionShown(suggestion, reshown: isUp, readiness)))
   }
 
   /// Everything that goes with the toast goes with it: the callout and a
@@ -1218,8 +1192,7 @@ final class AppState {
   /// If the toast was talked to, this is where the exchange ends and a
   /// suggestion held meanwhile may be shown.
   private func toastTakenDown() {
-    callouts.dismiss()
-    stopCalloutWatch()
+    send(.callout(.toastTakenDown))
     send(.talkBack(.toastTakenDown))
     cancelTalkBack()
     endHold()
@@ -1237,199 +1210,34 @@ final class AppState {
 
   // MARK: Callouts
 
-  /// Draws the callout when the suggestion points at a spot and the spot
-  /// still checks out, then re-checks once a second while it is up so a
-  /// window that moves, loses focus, or changes takes it down. Every
-  /// decision is `CalloutAnchor`'s; this gathers the live readings.
-  private func placeCallout(for suggestion: Suggestion) {
-    callouts.dismiss()
-    stopCalloutWatch()
-    guard let region = suggestion.region else { return }
-    guard settings.mentor.showCallouts else {
-      lastCallout = CalloutRecord(
-        at: clock.date,
-        suggestionID: suggestion.id,
-        region: region,
-        status: .notShown,
-        reason: "callouts are off in Settings"
-      )
+  /// What the callout delegates: the journal's copy of its frame, the toast
+  /// above it, and noting that it was drawn.
+  private func handle(_ delegate: CalloutFeature.Action.Delegate) {
+    switch delegate {
+    case .observationNeeded(let id, let watch):
+      lookUpObservation(id, for: watch)
+    case .drawn:
+      send(.toast(.raise))
+    case .firstDrawn(let suggestionID, let watch):
+      // In the turn it was drawn, as the watch goes on once it is noted.
+      Task.immediate {
+        await noteCalloutShown(suggestionID: suggestionID)
+        send(.callout(.shownNoted(watch: watch)))
+      }
+    }
+  }
+
+  /// Reads the observation from the journal in the turn it was asked for,
+  /// and hands it back.
+  private func lookUpObservation(_ id: Int64, for watch: CalloutFeature.Watch) {
+    guard let journal else {
+      send(.callout(.observationFound(nil, for: watch)))
       return
     }
-    // A hermetic run's windows are scripted (`ScriptedObservation`), so
-    // there is no real window on screen for a callout to point at.
-    guard !controlMode.isHermetic else {
-      lastCallout = CalloutRecord(
-        at: clock.date,
-        suggestionID: suggestion.id,
-        region: region,
-        status: .notShown,
-        reason: "a hermetic run draws no callout"
-      )
-      return
+    Task.immediate {
+      let observation = try? await journal.observation(id: id)
+      send(.callout(.observationFound(observation, for: watch)))
     }
-    calloutTask = Task { [weak self] in
-      guard let self else { return }
-      guard let observation = await self.observationForCallout(suggestion) else {
-        self.lastCallout = CalloutRecord(
-          at: self.clock.date,
-          suggestionID: suggestion.id,
-          region: region,
-          status: .notShown,
-          reason: "the frame is no longer in the journal"
-        )
-        return
-      }
-      var witness = CalloutWitness(region: region.rect, original: observation)
-      // A frame kept since the suggestion was made already says whether the text is still there.
-      if let latest = self.latestObservation, latest.id != observation.id {
-        guard witness.observe(latest) else {
-          self.lastCallout = CalloutRecord(
-            at: self.clock.date,
-            suggestionID: suggestion.id,
-            region: region,
-            status: .notShown,
-            reason: CalloutRejection.contentChanged.label
-          )
-          return
-        }
-      }
-      // Near duplicates of that frame since it was kept confirm the screen too,
-      // so a suggestion brought back on an untouched screen gets its callout.
-      if let lastNearDuplicateAt = self.lastNearDuplicateAt {
-        witness.noteDroppedCapture(at: lastNearDuplicateAt)
-      }
-      self.calloutWitness = witness
-      var shown = false
-      while !Task.isCancelled {
-        let result = await self.resolveAnchor(
-          region,
-          observation: observation,
-          confirmedAt: self.calloutWitness?.confirmedAt
-        )
-        guard !Task.isCancelled, self.activeSuggestion?.id == suggestion.id else { return }
-        switch result {
-        case .success(let placement):
-          if !shown || self.callouts.placement != placement {
-            self.callouts.show(placement, kind: NoteKind(suggestion.category))
-            self.send(.toast(.raise))
-          }
-          if self.lastCallout?.status != .shown || self.lastCallout?.suggestionID != suggestion.id
-            || self.lastCallout?.placement != placement
-          {
-            self.lastCallout = CalloutRecord(
-              at: self.clock.date,
-              suggestionID: suggestion.id,
-              region: region,
-              placement: placement,
-              status: .shown
-            )
-          }
-          if !shown {
-            shown = true
-            AppState.log.notice(
-              """
-              callout shown for suggestion \(suggestion.id) at \
-              \(Formatting.rect(placement.screenRect), privacy: .public)
-              """
-            )
-            if !suggestion.calloutShown {
-              await self.noteCalloutShown(suggestionID: suggestion.id)
-            }
-          }
-        case .failure(let rejection):
-          self.callouts.dismiss()
-          let record = CalloutRecord(
-            at: self.clock.date,
-            suggestionID: suggestion.id,
-            region: region,
-            status: shown ? .takenDown : .notShown,
-            reason: rejection.label
-          )
-          self.lastCallout = record
-          self.calloutWitness = nil
-          AppState.log.notice(
-            "callout for suggestion \(suggestion.id) \(record.summary, privacy: .public)"
-          )
-          return
-        }
-        try? await self.clock.sleep(for: .seconds(1))
-      }
-    }
-  }
-
-  private func stopCalloutWatch() {
-    calloutTask?.cancel()
-    calloutTask = nil
-    calloutWitness = nil
-  }
-
-  /// Every kept frame goes to the witness: one of the same window that no
-  /// longer shows the framed text in place takes the callout down.
-  private func checkCalloutContent(against latest: ActivityObservation) {
-    guard var witness = calloutWitness, let active = activeSuggestion, let region = active.region
-    else { return }
-    if witness.observe(latest) {
-      calloutWitness = witness
-      return
-    }
-    callouts.dismiss()
-    stopCalloutWatch()
-    let record = CalloutRecord(
-      at: clock.date,
-      suggestionID: active.id,
-      region: region,
-      status: .takenDown,
-      reason: CalloutRejection.contentChanged.label
-    )
-    lastCallout = record
-    AppState.log.notice("callout for suggestion \(active.id) \(record.summary, privacy: .public)")
-  }
-
-  /// A capture the pipeline dropped as a near duplicate confirms the screen
-  /// under the callout is unchanged, when the frame it duplicates is a witness.
-  private func noteCadence(_ status: CadenceStatus) {
-    defer { lastDroppedCount = status.droppedCount }
-    guard status.droppedCount > lastDroppedCount else { return }
-    let at = status.lastCaptureAt ?? clock.date
-    lastNearDuplicateAt = at
-    guard var witness = calloutWitness else { return }
-    witness.noteDroppedCapture(at: at)
-    calloutWitness = witness
-  }
-
-  /// The observation the suggestion was made from: the latest one when it
-  /// still is, otherwise the journal's copy.
-  private func observationForCallout(_ suggestion: Suggestion) async -> ActivityObservation? {
-    guard let id = suggestion.observationID else { return nil }
-    if let latest = latestObservation, latest.id == id { return latest }
-    return try? await journal?.observation(id: id)
-  }
-
-  private func resolveAnchor(
-    _ region: CalloutRegion,
-    observation: ActivityObservation,
-    confirmedAt: Date?
-  ) async -> Result<CalloutPlacement, CalloutRejection> {
-    let live = CalloutAnchor.Live(
-      frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-      focus: await tracker?.peekCurrent(),
-      displays: NSScreen.currentDisplays,
-      now: clock.date
-    )
-    return CalloutAnchor.resolve(region, for: observation, live: live, confirmedAt: confirmedAt)
-  }
-
-  private func displayConfigurationChanged() {
-    guard callouts.isVisible, let record = lastCallout else { return }
-    callouts.dismiss()
-    stopCalloutWatch()
-    lastCallout = CalloutRecord(
-      at: clock.date,
-      suggestionID: record.suggestionID,
-      region: record.region,
-      status: .takenDown,
-      reason: CalloutRejection.displayChanged.label
-    )
   }
 
   /// Persists that the callout was drawn, which the history's live list
@@ -1968,8 +1776,7 @@ final class AppState {
       latestObservation = observation
       latestImage = observation.frame.jpeg.flatMap(NSImage.init(data:))
       latestFrameCleared = false
-      lastNearDuplicateAt = nil
-      checkCalloutContent(against: observation)
+      send(.callout(.observationKept(observation)))
     case .focusChanged(let context):
       focus = context
     case .modeChanged(let newMode):
@@ -1983,7 +1790,7 @@ final class AppState {
       // The timeline's live list has it from the journal.
       break
     case .cadence(let status):
-      noteCadence(status)
+      send(.callout(.cadenceChanged(status)))
       if status != cadence { cadence = status }
     }
     if case .on = controlMode { controlEvents.append(event) }

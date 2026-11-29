@@ -7,17 +7,54 @@ import ComposableArchitecture
 /// the app can give.
 enum FeatureDependencies {
   /// Gives the features the app's own clock, the one `ClockMode` made, so a
-  /// replay's faster clock moves them too, and this launch's keyboard
-  /// shortcuts and speech: the system's, or a hermetic run's scripted ones.
+  /// replay's faster clock moves them too, this launch's keyboard shortcuts
+  /// and speech: the system's, or a hermetic run's scripted ones, and what
+  /// reads the window in front.
   ///
   /// Called once, at launch, before any feature reads a dependency.
-  static func prepare(clock: any AthinaClock, hotKeys: HotKeysClient, speech: SpeechClient) {
+  static func prepare(
+    clock: any AthinaClock,
+    hotKeys: HotKeysClient,
+    speech: SpeechClient,
+    frontmost: FrontmostClient
+  ) {
     prepareDependencies {
       $0.athinaClock = clock
       $0.hotKeys = hotKeys
       $0.speech = speech
+      $0.frontmost = frontmost
     }
   }
+}
+
+extension FrontmostClient {
+  /// The live value: the workspace's frontmost app, and a fresh read of its
+  /// window by `tracker`, which reads none until it is started.
+  static func reading(_ tracker: FocusTracker) -> FrontmostClient {
+    FrontmostClient(
+      processID: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+      focus: { await tracker.peekCurrent() }
+    )
+  }
+}
+
+extension ScreensClient: DependencyKey {
+  /// The displays `NSScreen` lists, and the system's notice of a change in
+  /// their configuration, heard on the main queue.
+  public static let liveValue = ScreensClient(
+    displays: { NSScreen.currentDisplays },
+    observe: { changed in
+      // The token is only handed back to the notification center.
+      nonisolated(unsafe) let observer = NotificationCenter.default.addObserver(
+        forName: NSApplication.didChangeScreenParametersNotification,
+        object: nil,
+        queue: .main
+      ) { _ in
+        MainActor.assumeIsolated { changed() }
+      }
+      return { NotificationCenter.default.removeObserver(observer) }
+    }
+  )
 }
 
 extension HotKeysClient {
