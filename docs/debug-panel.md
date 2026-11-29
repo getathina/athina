@@ -55,7 +55,7 @@ none, such as a journal just cleared, Screen Recording missing, or an excluded
 app in front (`EmptyFrame`); selecting an observation in the timeline shows
 that frame instead. After Delete Everything the panel names none of what it
 deleted: no gate decision or model call about a deleted row, no transcript, and
-no callout record unless that callout is still on screen (`debug-panel-cleared`).
+no callout record (`debug-panel-cleared`).
 Right: a live timeline of observations and
 events from the journal (suggestions and feedback included), or, under Model
 Calls, a scrolling log of every API call with prompt size, tokens, cost,

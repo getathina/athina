@@ -15,10 +15,12 @@ import Foundation
 ///
 /// Consent (`Consent`) outranks everything: until the person allows Athina to
 /// watch and send, every gate holds, whatever the mode, the key, or the
-/// settings say, and a suggestion finished after it is withdrawn is never shown.
+/// settings say, and a suggestion whose call was sent before a withdrawal is
+/// never shown, whether or not Allow came again.
 /// Pause holds everything that carries the screen the moment it is chosen,
 /// ahead of the mode, and work begun before a pause, a withdrawal or Delete
-/// Everything sends nothing more.
+/// Everything sends nothing more. Nothing of what Delete Everything deleted is
+/// sent or shown.
 public struct MentorScheduler: Equatable, Sendable {
   /// What the loop knows about the world when it asks a gate.
   public struct Conditions: Equatable, Sendable {
@@ -39,6 +41,12 @@ public struct MentorScheduler: Equatable, Sendable {
     /// The work being gated began, or its screen was captured, before the
     /// last pause, withdrawal or Delete Everything.
     public var interrupted: Bool
+    /// Consent was withdrawn after the work being gated began, whether or not
+    /// it was allowed again.
+    public var withdrawnSince: Bool
+    /// Delete Everything came after the work being gated began, or deleted
+    /// what it is about.
+    public var clearedSince: Bool
     /// Spend this hour as a fraction of the cap (1 or more means capped).
     public var spendFraction: Double
     /// How much slower the cadences currently run because of spend.
@@ -47,8 +55,8 @@ public struct MentorScheduler: Equatable, Sendable {
     public var nextHourStart: Date
 
     /// Creates conditions; by default nothing is in flight, nobody is
-    /// talking back, nothing is paused or interrupted, nothing is spent, and
-    /// cadences run at their settings.
+    /// talking back, nothing is paused, interrupted, withdrawn or cleared,
+    /// nothing is spent, and cadences run at their settings.
     public init(
       mode: SensingMode,
       consented: Bool,
@@ -57,6 +65,8 @@ public struct MentorScheduler: Equatable, Sendable {
       talkingBack: Bool = false,
       paused: Bool = false,
       interrupted: Bool = false,
+      withdrawnSince: Bool = false,
+      clearedSince: Bool = false,
       spendFraction: Double = 0,
       cadenceMultiplier: Double = 1,
       nextHourStart: Date
@@ -68,6 +78,8 @@ public struct MentorScheduler: Equatable, Sendable {
       self.talkingBack = talkingBack
       self.paused = paused
       self.interrupted = interrupted
+      self.withdrawnSince = withdrawnSince
+      self.clearedSince = clearedSince
       self.spendFraction = spendFraction
       self.cadenceMultiplier = cadenceMultiplier
       self.nextHourStart = nextHourStart
@@ -177,19 +189,26 @@ public struct MentorScheduler: Equatable, Sendable {
     case hold
     /// It waited out an exchange and describes a screen that is gone.
     case expired(age: TimeInterval)
-    /// Consent was withdrawn while it was being made, so it is never shown.
+    /// Consent was withdrawn after its work began, so it is never shown,
+    /// whether or not Allow came again.
     case withdrawn
     /// Athina is paused as it finishes, so it is never shown.
     case paused
+    /// Delete Everything came after its work began, so nothing is left of it
+    /// to show or to journal.
+    case cleared
   }
 
   /// Whether a follow-up question may go to the mentor tier.
   ///
   /// A held question is journaled with the reason and never sent; a waiting one
-  /// is asked once the call in flight returns.
+  /// is asked once the call in flight returns. A dropped one is neither sent
+  /// nor journaled.
   public enum FollowUpGate: Equatable, Sendable {
     case run
     case wait
+    /// Delete Everything deleted what it is about.
+    case drop
     case hold(Hold)
   }
 
@@ -329,9 +348,12 @@ public struct MentorScheduler: Equatable, Sendable {
   /// recording, the pending answer, and the answer on screen stay as they are;
   /// when that toast closes it is shown, unless it waited longer than
   /// `maxObservationAge`, in which case it expires unseen. One finished while
-  /// Athina is paused is never shown.
+  /// Athina is paused is never shown, nor is one whose work began before a
+  /// withdrawal or Delete Everything.
   public func publishGate(madeAt: Date, conditions: Conditions, now: Date) -> PublishGate {
+    if conditions.clearedSince { return .cleared }
     if MentorScheduler.callGate(consented: conditions.consented) != nil { return .withdrawn }
+    if conditions.withdrawnSince { return .withdrawn }
     if conditions.paused { return .paused }
     if conditions.talkingBack { return .hold }
     let age = now.timeIntervalSince(madeAt)
@@ -339,12 +361,21 @@ public struct MentorScheduler: Equatable, Sendable {
     return .show
   }
 
+  /// Whether a published suggestion may still go on screen as it reaches the
+  /// app, which can have withdrawn consent or paused since it was published.
+  public static func mayStillShow(consented: Bool, paused: Bool) -> Bool {
+    callGate(consented: consented) == nil && !paused
+  }
+
   // MARK: Follow-up gate
 
   /// The user asked, so there is no debounce and no context question: only
   /// what blocks every tier (off, paused, idle, excluded, no key, the spend
   /// cap) holds it, and a call already in flight makes it wait its turn.
+  ///
+  /// One about what Delete Everything deleted is dropped.
   public func followUpGate(conditions: Conditions) -> FollowUpGate {
+    if conditions.clearedSince { return .drop }
     if let hold = availabilityHold(conditions: conditions) { return .hold(hold) }
     if conditions.callInFlight { return .wait }
     return .run
@@ -365,8 +396,9 @@ public struct MentorScheduler: Equatable, Sendable {
   /// when it may go, otherwise why not.
   ///
   /// Test Connection carries no screen, so consent alone decides it. Every
-  /// other request is also held while paused, and when it was begun before
-  /// the last pause, withdrawal or Delete Everything.
+  /// other request is also held while paused, when it was begun before the
+  /// last pause, withdrawal or Delete Everything, and when it is about what
+  /// Delete Everything deleted.
   public static func callGate(for tier: ModelTier, conditions: Conditions) -> Hold? {
     if let hold = callGate(consented: conditions.consented) { return hold }
     return tier == .test ? nil : screenHold(conditions: conditions)
@@ -376,7 +408,7 @@ public struct MentorScheduler: Equatable, Sendable {
   /// caught up with.
   private static func screenHold(conditions: Conditions) -> Hold? {
     if conditions.paused { return .paused }
-    if conditions.interrupted { return .interrupted }
+    if conditions.interrupted || conditions.clearedSince { return .interrupted }
     return nil
   }
 
@@ -384,6 +416,30 @@ public struct MentorScheduler: Equatable, Sendable {
   /// the spend multiplier, or nil when none has run yet.
   public func nextMentorAllowed(multiplier: Double) -> Date? {
     lastMentorAt?.addingTimeInterval(settings.mentorMinInterval * max(1, multiplier))
+  }
+
+  // MARK: What a request may carry
+
+  /// The recent events a request may carry, of `newestFirst` as the journal
+  /// reads them: none journaled during a pause, which runs from its event to
+  /// the resume or to the next launch.
+  static func eventsToSend(_ newestFirst: [JournalEvent]) -> [JournalEvent] {
+    let oldestFirst = Array(newestFirst.reversed())
+    // A resume with no pause before it ends one that began earlier.
+    var paused = oldestFirst.first { $0.kind == .paused || $0.kind == .resumed }?.kind == .resumed
+    var sendable: [JournalEvent] = []
+    for event in oldestFirst {
+      if event.kind == .resumed || event.kind == .started { paused = false }
+      if !paused { sendable.append(event) }
+      if event.kind == .paused { paused = true }
+    }
+    return sendable.reversed()
+  }
+
+  /// The exchange a follow-up may carry, of `exchange`: no question that was
+  /// held for a pause.
+  static func exchangeToSend(_ exchange: [FollowUp]) -> [FollowUp] {
+    exchange.filter { $0.error != Hold.paused.label }
   }
 
   // MARK: Refresh gate

@@ -110,10 +110,12 @@ public final class FocusTracker: FocusTracking {
     }
   }
 
-  /// Stops following app activations and removes the current app's
-  /// Accessibility observer.
+  /// Stops following app activations, removes the current app's Accessibility
+  /// observer and forgets the app, so nothing is read of it until `start()`.
   public func stop() {
     isRunning = false
+    current = nil
+    lastContext = nil
     if let workspaceToken {
       NSWorkspace.shared.notificationCenter.removeObserver(workspaceToken)
     }
@@ -148,6 +150,8 @@ public final class FocusTracker: FocusTracking {
   // MARK: Observers
 
   private func attach(to app: RunningApp, kind: FocusChangeKind) {
+    // An activation sent just before `stop()` can land after it.
+    guard isRunning else { return }
     current = app
     detachObserver()
     let excluded = ExcludedApps.matches(bundleID: app.bundleID, excluded: excludedBundleIDs)

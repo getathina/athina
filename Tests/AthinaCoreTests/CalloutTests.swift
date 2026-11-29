@@ -271,7 +271,14 @@ import Testing
     #expect(CalloutAnchor.contentStillMatches(region: blank, original: original, latest: scrolled))
   }
 
+  @Test(arguments: SensingMode.allCases)
+  func noCalloutIsCheckedUnlessWatching(mode: SensingMode) {
+    let watching: Set<SensingMode> = [.watching, .accessibilityOnly, .screenOnly]
+    #expect(CalloutAnchor.refusal(in: mode) == (watching.contains(mode) ? nil : .notWatching))
+  }
+
   @Test func rejectionLabelsRead() {
+    #expect(CalloutRejection.notWatching.label == "not watching")
     #expect(CalloutRejection.stale(age: 130.4).label == "screen not confirmed for 130s")
     #expect(CalloutRejection.windowMoved.label == "window moved")
   }

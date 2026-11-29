@@ -226,6 +226,9 @@ final class ToastController {
   /// The note on screen, if any.
   var note: String? { model.note }
 
+  /// The suggestion on the toast, if any.
+  var suggestion: Suggestion? { model.suggestion }
+
   /// Clears the note when its countdown runs out, unless the countdown was
   /// held or run again meanwhile.
   private func waitOutNote() {

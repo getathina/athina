@@ -365,6 +365,17 @@ public struct ModelCallRecord: Codable, Equatable, Sendable, Identifiable {
     self.replayed = replayed
     self.provider = provider
   }
+
+  /// The call with only what is needed to count what it cost, which is all
+  /// Delete Everything leaves of one under way.
+  var withoutContent: ModelCallRecord {
+    var record = self
+    record.promptCharacters = 0
+    record.imageBytes = 0
+    record.outcome = .error
+    record.detail = "the journal was cleared during the call"
+    return record
+  }
 }
 
 /// Live state of the mentor loop, for the menu and the debug panel.

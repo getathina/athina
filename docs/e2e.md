@@ -409,7 +409,8 @@ a near duplicate. The frame is the text drawn a line at a time, and its
 recognised text is those lines, each where it was drawn, so no screen is read
 and no text recognition runs. `observe idle=true` and `idle=false` stand in
 for the keyboard and mouse going quiet past the idle threshold and coming
-back. The debug panel's Latest frame shows each scripted frame as it shows a
+back. While paused or idle a scripted window is not sensed at all, so it
+journals no switch. The debug panel's Latest frame shows each scripted frame as it shows a
 real one. A suggestion's callout needs a real window to point at, so a
 hermetic run draws none and says so in the debug panel.
 

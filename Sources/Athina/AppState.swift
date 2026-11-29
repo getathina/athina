@@ -862,15 +862,18 @@ final class AppState {
 
   func clearJournal() async {
     do {
+      takeDownDeleted()
       await mentor?.journalWillClear()
       await mentor?.resetUnderstanding()
       // The live lists empty themselves as the journal does.
       try await pipeline?.clearJournal()
       await mentor?.journalCleared()
+      // Again, for what came up while the deletion was under way.
+      takeDownDeleted()
       latestObservation = nil
       latestImage = nil
       latestFrameCleared = true
-      if !callouts.isVisible { lastCallout = nil }
+      lastCallout = nil
       lastTranscript = nil
       await refreshJournalStats()
     } catch {
@@ -1160,6 +1163,13 @@ final class AppState {
     endHold()
   }
 
+  /// Takes the toast down for Delete Everything, journaling nothing about
+  /// the suggestion it deletes.
+  private func takeDownDeleted() {
+    cancelToastExpiry()
+    takeDown()
+  }
+
   /// Tells the loop no talked-to toast is up, so a suggestion held for it
   /// is shown if still fresh; while pausing it expires instead.
   private func endHold() {
@@ -1269,7 +1279,9 @@ final class AppState {
     }
     calloutTask = Task { [weak self] in
       guard let self else { return }
-      guard let observation = await self.observationForCallout(suggestion) else {
+      let found = await self.observationForCallout(suggestion)
+      guard !Task.isCancelled else { return }
+      guard let observation = found else {
         self.lastCallout = CalloutRecord(
           at: self.clock.date,
           suggestionID: suggestion.id,
@@ -1410,6 +1422,10 @@ final class AppState {
     observation: ActivityObservation,
     confirmedAt: Date?
   ) async -> Result<CalloutPlacement, CalloutRejection> {
+    // A pause holds from the moment it is asked for, before the mode it
+    // brings arrives.
+    let sensing = isPaused ? SensingMode.paused : mode
+    if let refusal = CalloutAnchor.refusal(in: sensing) { return .failure(refusal) }
     let live = CalloutAnchor.Live(
       frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
       focus: await tracker?.peekWindow(),
@@ -1731,7 +1747,8 @@ final class AppState {
   /// Ends the exchange: the recording is dropped, a transcript still being
   /// finalized is ignored, and a question waiting its turn is withdrawn.
   ///
-  /// A follow-up call already in flight completes and its answer is journaled.
+  /// A follow-up call already in flight completes and its answer is journaled,
+  /// unless Delete Everything came meanwhile.
   /// A recording cut short counts as nothing heard.
   private func cancelTalkBack() {
     listeningLimitTask?.cancel()
@@ -1811,6 +1828,8 @@ final class AppState {
         return
       }
       guard let followUp = await mentor.askFollowUp(about: suggestion, question: question) else {
+        // Dropped unasked, as a question about a deleted suggestion is.
+        if talkBack == .thinking(question: question) { setTalkBack(.idle) }
         return
       }
       guard presses == press, activeSuggestion?.id == suggestion.id,
@@ -2116,7 +2135,11 @@ final class AppState {
       if status != mentorStatus { mentorStatus = status }
       syncTalkBack(with: status)
     case .suggestion(let suggestion):
-      show(suggestion, autoExpires: true)
+      if MentorScheduler.mayStillShow(consented: settings.hasConsent, paused: isPaused) {
+        show(suggestion, autoExpires: true)
+      } else {
+        respond(to: suggestion.id, with: .expiredUnseen)
+      }
     case .followUp(let followUp):
       if activeSuggestion?.id == followUp.suggestionID {
         toast.setExchange(
