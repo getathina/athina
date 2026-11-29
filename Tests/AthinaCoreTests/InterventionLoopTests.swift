@@ -216,6 +216,8 @@ struct InterventionLoopTests {
     )
     #expect(followUp.answer == nil)
     #expect(followUp.error == "paused")
+    #expect(followUp.failure == .held(.paused))
+    #expect(followUp.provider == .anthropic)
     #expect(await h.client.sent.count == 1)
     #expect(try await h.journal.followUps(suggestionID: suggestion.id) == [followUp])
     #expect(try await h.journal.recentEvents(limit: 1).first?.detail == "\"why\" (paused)")
@@ -232,22 +234,70 @@ struct InterventionLoopTests {
     )
     let failed = try #require(await h.askFollowUp(about: suggestion, question: "why"))
     #expect(failed.error == "overloaded_error (HTTP 529): Overloaded")
+    #expect(
+      failed.failure == .failed(.api(status: 529, type: "overloaded_error", message: "Overloaded"))
+    )
     #expect(try await h.journal.recentModelCalls(limit: 1).first?.outcome == .error)
 
     await h.client.enqueue(json: "not json")
     let garbage = try #require(await h.askFollowUp(about: suggestion, question: "again"))
     #expect(garbage.error == "could not parse the follow-up reply")
+    #expect(garbage.failure == .unparseable)
 
     await h.client.enqueue(json: #"{"answer": " \n "}"#)
     let empty = try #require(await h.askFollowUp(about: suggestion, question: "once more"))
     #expect(empty.answer == nil)
     #expect(empty.error == "the follow-up reply had an empty answer")
+    #expect(empty.failure == .emptyAnswer)
     #expect(try await h.journal.recentModelCalls(limit: 1).first?.outcome == .error)
     #expect(
       try await h.journal.recentEvents(limit: 1).first?.detail
         == "\"once more\" (the follow-up reply had an empty answer)"
     )
     #expect(try await h.journal.followUps(suggestionID: suggestion.id).count == 3)
+  }
+
+  /// What the loop journals for a follow-up it could not answer is what
+  /// `UserFacing` reads back as a sentence, so the person never reads the
+  /// code's own text in the toast or the Suggestions window.
+  @Test func aFollowUpTheLoopCouldNotAnswerReadsAsItsSentence() async throws {
+    let h = try await MentorLoopTests.Harness()
+    await h.client.enqueue(json: Self.no)
+    await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
+    let suggestion = try await journaledSuggestion(h)
+    let couldNotRead = "Athina could not read the answer. Try asking again."
+
+    await h.client.enqueue(
+      .success(
+        MessagesResponse(
+          id: "msg_refused",
+          model: "scripted",
+          stopReason: "refusal",
+          content: [],
+          usage: Usage(inputTokens: 100, outputTokens: 0)
+        )
+      )
+    )
+    let refused = try #require(await h.askFollowUp(about: suggestion, question: "why"))
+    #expect(refused.error == "the API declined this request")
+    #expect(refused.failure == .declined)
+    #expect(refused.provider == .anthropic)
+    #expect(
+      UserFacing.followUpError(try #require(refused.error), provider: .anthropic)
+        == "Anthropic declined to answer this question."
+    )
+
+    await h.client.enqueue(json: "not json")
+    let garbage = try #require(await h.askFollowUp(about: suggestion, question: "again"))
+    #expect(
+      UserFacing.followUpError(try #require(garbage.error), provider: .anthropic) == couldNotRead
+    )
+
+    await h.client.enqueue(json: #"{"answer": " \n "}"#)
+    let empty = try #require(await h.askFollowUp(about: suggestion, question: "once more"))
+    #expect(
+      UserFacing.followUpError(try #require(empty.error), provider: .anthropic) == couldNotRead
+    )
   }
 
   private func isSuggestion(_ event: MentorEvent) -> Bool {

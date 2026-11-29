@@ -89,7 +89,7 @@ public struct MentorScheduler: Equatable, Sendable {
   }
 
   /// Why triage did not run for an observation.
-  public enum Hold: Equatable, Sendable {
+  public enum Hold: Codable, Equatable, Sendable {
     /// The person has not allowed Athina to watch and send, or withdrew it.
     case noConsent
     case disabled

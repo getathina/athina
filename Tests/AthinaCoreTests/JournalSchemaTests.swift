@@ -335,6 +335,49 @@ import Testing
     )
   }
 
+  /// A follow-up an older build journaled, with its failure only as text,
+  /// opens with no kind or provider and still reads as its sentence, and the
+  /// same journal then keeps both for a new one.
+  @Test func aFollowUpFromBeforeTheFailureKindReadsFromItsText() async throws {
+    let url = temporaryURL()
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(),
+      withIntermediateDirectories: true
+    )
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    try await DatabaseQueue(path: url.path).write { db in
+      try db.execute(sql: Self.oldestTables)
+      try db.execute(
+        sql: """
+          INSERT INTO follow_ups (suggestion_id, timestamp, question, answer, error, model,
+              prompt_version)
+          VALUES (1, 1700000000, 'why', NULL, 'the API declined this request', 'm', 5)
+          """
+      )
+    }
+    let upgraded = try Journal(url: url)
+    let old = try #require(try await upgraded.followUps(suggestionID: 1).first)
+    #expect(old.error == "the API declined this request")
+    #expect(old.failure == nil)
+    #expect(old.provider == nil)
+    #expect(
+      UserFacing.followUpError(old, provider: .openAI)
+        == "OpenAI declined to answer this question."
+    )
+
+    var new = FollowUp(
+      suggestionID: 1,
+      timestamp: Date(timeIntervalSince1970: 1_700_000_100),
+      question: "again",
+      model: "m",
+      promptVersion: 5,
+      provider: .anthropic
+    )
+    new.fail(.declined)
+    let stored = try await upgraded.record(new)
+    #expect(try await upgraded.followUps(suggestionID: 1) == [old, stored])
+  }
+
   /// An observation as the previous release writes it, with no block count,
   /// at `time` and with `blocks` text blocks.
   private func insertAsThePreviousRelease(time: Double, blocks: Int, _ db: Database) throws {

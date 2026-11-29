@@ -76,8 +76,33 @@ public enum UserFacing {
     }
   }
 
+  /// Why a follow-up has no answer, as the person reads it, from its
+  /// failure's kind.
+  ///
+  /// A row journaled before the kind and provider were kept is read from its
+  /// error text instead.
+  ///
+  /// - Parameters:
+  ///   - followUp: The unanswered exchange.
+  ///   - provider: The provider in force, named when the exchange does not
+  ///     say which provider its question was for.
+  /// - Returns: The sentence the toast and the Suggestions window show.
+  public static func followUpError(_ followUp: FollowUp, provider: ModelProvider) -> String {
+    let provider = followUp.provider ?? provider
+    guard let failure = followUp.failure else {
+      return followUpError(followUp.error ?? "unknown error", provider: provider)
+    }
+    switch failure {
+    case .held(let hold): return sentence(for: hold)
+    case .failed(let error): return sentence(for: error, provider: provider)
+    case .declined: return declinedSentence(provider: provider)
+    case .emptyAnswer, .unparseable: return couldNotReadSentence
+    }
+  }
+
   /// A follow-up's journaled error, which is a hold's label or a call's
-  /// error text (`MentorLoop`), as the person reads it.
+  /// error text (`MentorLoop`), as the person reads it: how a row journaled
+  /// before the failure's kind was kept is read.
   ///
   /// Text this cannot place is shown as it is.
   ///
@@ -89,14 +114,20 @@ public enum UserFacing {
     if let sentence = holdSentence(forLabel: raw) { return sentence }
     if let error = clientError(from: raw) { return sentence(for: error, provider: provider) }
     switch raw {
-    case "the API declined this request":
-      return "\(provider.name) declined to answer this question."
-    case "the follow-up reply had an empty answer", "could not parse the follow-up reply":
-      return "Athina could not read the answer. Try asking again."
+    case FollowUp.ErrorText.declined:
+      return declinedSentence(provider: provider)
+    case FollowUp.ErrorText.emptyAnswer, FollowUp.ErrorText.unparseable:
+      return couldNotReadSentence
     default:
       return raw
     }
   }
+
+  private static func declinedSentence(provider: ModelProvider) -> String {
+    "\(provider.name) declined to answer this question."
+  }
+
+  private static let couldNotReadSentence = "Athina could not read the answer. Try asking again."
 
   /// The line that confirms Not Now or Never for This, saying what it did and
   /// until when, so its consequence is never only in a tooltip.

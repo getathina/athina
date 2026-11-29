@@ -301,13 +301,21 @@ public struct FollowUp: Codable, Equatable, Sendable, Identifiable {
   /// Nil when the call did not produce one; `error` then says why.
   public var answer: String?
   /// Why there is no answer: the hold that kept the question from being sent,
-  /// or how the call failed; nil when it was answered.
+  /// or how the call failed; nil when it was answered. It is `failure`'s text,
+  /// and it reaches the model's history of the exchange.
   public var error: String?
+  /// Why there is no answer, as data `UserFacing` reads: nil when it was
+  /// answered, or on a row journaled before the kind was kept, which only
+  /// `error` explains.
+  public var failure: Failure?
   /// The model id that answered, or the one the settings named when no reply
   /// came.
   public var model: String
   /// `MentorPrompts.version` when the question was asked.
   public var promptVersion: Int
+  /// The provider the question was for, which its failure names; nil on a
+  /// row journaled before it was kept.
+  public var provider: ModelProvider?
 
   /// Creates an exchange, with an id of 0 until the journal stores it.
   public init(
@@ -317,8 +325,10 @@ public struct FollowUp: Codable, Equatable, Sendable, Identifiable {
     question: String,
     answer: String? = nil,
     error: String? = nil,
+    failure: Failure? = nil,
     model: String,
-    promptVersion: Int
+    promptVersion: Int,
+    provider: ModelProvider? = nil
   ) {
     self.id = id
     self.suggestionID = suggestionID
@@ -326,7 +336,72 @@ public struct FollowUp: Codable, Equatable, Sendable, Identifiable {
     self.question = question
     self.answer = answer
     self.error = error
+    self.failure = failure
     self.model = model
     self.promptVersion = promptVersion
+    self.provider = provider
+  }
+
+  /// Why a follow-up has no answer.
+  ///
+  /// The journal stores it as JSON in the form its case names give, so a
+  /// renamed case or associated value is a change to stored data.
+  public enum Failure: Codable, Equatable, Sendable {
+    /// A hold kept the question from being sent.
+    case held(MentorScheduler.Hold)
+    /// The call failed, in the client's own words.
+    case failed(ClaudeClientError)
+    /// The API declined to answer.
+    case declined
+    /// The reply decoded with nothing in its answer.
+    case emptyAnswer
+    /// The reply did not decode.
+    case unparseable
+
+    /// What the follow-up journals as its `error`.
+    public var text: String {
+      switch self {
+      case .held(let hold): hold.label
+      case .failed(let error): error.description
+      case .declined: ErrorText.declined
+      case .emptyAnswer: ErrorText.emptyAnswer
+      case .unparseable: ErrorText.unparseable
+      }
+    }
+  }
+
+  /// Marks the exchange unanswered for `failure`, with its text as `error`.
+  public mutating func fail(_ failure: Failure) {
+    self.failure = failure
+    error = failure.text
+  }
+}
+
+extension FollowUp {
+  /// What the loop journals as `error` when a follow-up's call left no
+  /// answer, which `UserFacing.followUpError` reads back.
+  ///
+  /// The stored text also reaches the model's history of the exchange, so it
+  /// never changes.
+  enum ErrorText {
+    /// What the call log calls a follow-up's reply.
+    static let reply = "follow-up"
+    /// The API declined to answer.
+    static let declined = NoVerdict.declined
+    /// The reply decoded with nothing in its answer.
+    static let emptyAnswer = "the follow-up reply had an empty answer"
+    /// The reply did not decode.
+    static let unparseable = NoVerdict.unparseable(reply: reply)
+  }
+}
+
+extension FollowUp.Failure {
+  /// What left a follow-up's call no answer, whose text is the call's summary.
+  init(_ none: NoVerdict) {
+    switch none.cause {
+    case .failed(let error): self = .failed(error)
+    case .declined: self = .declined
+    case .unparseable: self = .unparseable
+    }
   }
 }

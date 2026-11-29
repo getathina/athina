@@ -559,6 +559,68 @@ import Testing
     #expect(try await journal.suggestion(id: plain.id)?.region == nil)
   }
 
+  /// Every kind of failure, and the provider the question was for, come back
+  /// from the journal as they were written, beside the text.
+  @Test(arguments: [
+    FollowUp.Failure.held(.paused),
+    .held(.spendCapReached(until: Date(timeIntervalSince1970: 1_700_003_600))),
+    .failed(.api(status: 529, type: "overloaded_error", message: "Overloaded")),
+    .failed(.transport("timed out")),
+    .declined,
+    .emptyAnswer,
+    .unparseable,
+  ])
+  func aFollowUpsFailureRoundTripsWithItsProvider(failure: FollowUp.Failure) async throws {
+    let journal = try Journal.inMemory()
+    var followUp = FollowUp(
+      suggestionID: 1,
+      timestamp: t0,
+      question: "why",
+      model: "m",
+      promptVersion: 5,
+      provider: .openAI
+    )
+    followUp.fail(failure)
+    #expect(followUp.error == failure.text)
+    let stored = try await journal.record(followUp)
+    #expect(try await journal.followUps(suggestionID: 1) == [stored])
+    #expect(try await journal.recentFollowUps(limit: 1).first?.failure == failure)
+    #expect(try await journal.recentFollowUps(limit: 1).first?.provider == .openAI)
+  }
+
+  /// The failure is stored in a form a renamed case would break, so a test
+  /// fails before any journal does.
+  @Test func aFollowUpsFailureIsStoredInAFixedForm() async throws {
+    let journal = try Journal.inMemory()
+    for failure in [
+      FollowUp.Failure.held(.noAPIKey), .failed(.transport("timed out")), .declined,
+    ] {
+      var followUp = FollowUp(
+        suggestionID: 1,
+        timestamp: t0,
+        question: "why",
+        model: "m",
+        promptVersion: 5,
+        provider: .anthropic
+      )
+      followUp.fail(failure)
+      try await journal.record(followUp)
+    }
+    #expect(
+      try await journal.readOnlyRows(
+        "SELECT error, failure_json, provider FROM follow_ups ORDER BY id"
+      ) == [
+        ["no API key", #"{"held":{"_0":{"noAPIKey":{}}}}"#, "anthropic"],
+        [
+          "network: timed out",
+          #"{"failed":{"_0":{"kind":"transport","message":"timed out"}}}"#,
+          "anthropic",
+        ],
+        ["the API declined this request", #"{"declined":{}}"#, "anthropic"],
+      ]
+    )
+  }
+
   @Test func followUpsRoundTripInOrder() async throws {
     let journal = try Journal.inMemory()
     let s = try await journal.record(suggestion())

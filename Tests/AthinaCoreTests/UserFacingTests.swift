@@ -198,6 +198,69 @@ import Testing
     #expect(UserFacing.followUpError("something new", provider: .anthropic) == "something new")
   }
 
+  /// A follow-up that failed for `failure` when its question was for
+  /// `provider`.
+  private func followUp(
+    failing failure: FollowUp.Failure,
+    for provider: ModelProvider?
+  ) -> FollowUp {
+    var followUp = FollowUp(
+      suggestionID: 1,
+      timestamp: Date(timeIntervalSince1970: 1_700_000_000),
+      question: "why",
+      model: "m",
+      promptVersion: 1,
+      provider: provider
+    )
+    followUp.fail(failure)
+    return followUp
+  }
+
+  /// The kind says which sentence, and the provider the question was for is
+  /// the one named, whichever is in force now.
+  @Test(arguments: ModelProvider.allCases)
+  func aFollowUpsFailureReadsFromItsKind(asked: ModelProvider) {
+    let now: ModelProvider = asked == .anthropic ? .openAI : .anthropic
+    let couldNotRead = "Athina could not read the answer. Try asking again."
+    let until = Date(timeIntervalSince1970: 1_790_000_000)
+    let expected: [(FollowUp.Failure, String)] =
+      Self.errors.map { (.failed($0), UserFacing.sentence(for: $0, provider: asked)) }
+      + [
+        (.held(.paused), UserFacing.sentence(for: MentorScheduler.Hold.paused)),
+        (.held(.noAPIKey), UserFacing.sentence(for: MentorScheduler.Hold.noAPIKey)),
+        (
+          .held(.spendCapReached(until: until)),
+          UserFacing.sentence(for: MentorScheduler.Hold.spendCapReached(until: until))
+        ),
+        (.declined, "\(asked.name) declined to answer this question."),
+        (.emptyAnswer, couldNotRead),
+        (.unparseable, couldNotRead),
+      ]
+    for (failure, sentence) in expected {
+      let entry = followUp(failing: failure, for: asked)
+      #expect(UserFacing.followUpError(entry, provider: now) == sentence)
+      // A row journaled before the kind was kept reads the same from its text.
+      #expect(UserFacing.followUpError(entry.error ?? "", provider: asked) == sentence)
+    }
+  }
+
+  /// A row journaled before the kind and provider were kept is read from its
+  /// text, naming the provider in force.
+  @Test func aFollowUpWithoutAKindReadsFromItsText() {
+    let old = FollowUp(
+      suggestionID: 1,
+      timestamp: Date(timeIntervalSince1970: 1_700_000_000),
+      question: "why",
+      error: "the API declined this request",
+      model: "m",
+      promptVersion: 1
+    )
+    #expect(
+      UserFacing.followUpError(old, provider: .openCode)
+        == "OpenCode declined to answer this question."
+    )
+  }
+
   @Test func notNowAndNeverSayWhatTheyDid() {
     #expect(
       UserFacing.confirmation(of: .notNow, category: .shortcut, appName: "Xcode", until: "3:23 PM")
