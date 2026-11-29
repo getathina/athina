@@ -273,6 +273,7 @@ final class AppState {
       compiledIn: ControlAvailability.compiledIn
     )
     (clock, clockControl) = clockMode.makeClock()
+    FeatureDependencies.prepare(clock: clock)
     // A hermetic run listens to no click outside its own windows and to
     // no microphone; the control API stands in for both.
     toast = ToastController(clock: clock, watchesOtherApps: !controlMode.isHermetic)
