@@ -20,6 +20,12 @@ final class ControlTestHost: ControlHost {
   var advanceRefusal: String?
   var advanced: [TimeInterval] = []
   var controlClock: (now: Date, movedAhead: TimeInterval) = (Date(timeIntervalSince1970: 0), 0)
+  var fileChooserIsUp = false
+  /// How many looks see no file chooser before one comes up on its own, as
+  /// one does a moment after the click that opens it; nil when none does.
+  var fileChooserComesUpAfter: Int?
+  private(set) var fileChooserLooks = 0
+  var chosenFiles: [URL] = []
 
   var controlSettings = ControlValue.null
   func controlCapture(_ window: NSWindow) async throws -> ControlCapture {
@@ -49,6 +55,18 @@ final class ControlTestHost: ControlHost {
     return nil
   }
   func controlOpenLink(_ url: URL) -> Bool { false }
+  var controlFileChooserIsUp: Bool {
+    fileChooserLooks += 1
+    if let after = fileChooserComesUpAfter, fileChooserLooks > after { fileChooserIsUp = true }
+    return fileChooserIsUp
+  }
+  func controlChooseFile(_ url: URL) -> Bool {
+    guard fileChooserIsUp else { return false }
+    fileChooserIsUp = false
+    fileChooserComesUpAfter = nil
+    chosenFiles.append(url)
+    return true
+  }
 
   /// Answers one request as the app would.
   func handle(_ command: String, _ arguments: [String: ControlValue] = [:]) async -> ControlReply {

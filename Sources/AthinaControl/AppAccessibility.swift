@@ -97,17 +97,58 @@ struct AppAccessibility {
   }
 
   /// Every control matching the query, in tree order.
+  ///
+  /// A popover is a window of its own, which AppKit makes a child of the
+  /// window it is shown from, and what it holds is found under that window's
+  /// title: in that window's tree, or, when accessibility lists the popover
+  /// as a window of its own instead, there.
   static func nodes(_ query: Query) -> [Node] {
     let app = AXUIElementCreateApplication(getpid())
     let axWindows = (value(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
     var found: [Node] = []
-    for window in windows(titled: query.window) {
+    var walked: Set<ObjectIdentifier> = []
+    let visit = { (node: Node) in
+      walked.insert(ObjectIdentifier(node.window))
+      if query.matches(node) { found.append(node) }
+    }
+    let titled = windows(titled: query.window)
+    for window in titled {
       guard let root = axWindows.first(where: { matches($0, window) }) else { continue }
-      walk(root, in: window, titled: window.title, chrome: false, clips: [], depth: 0) { node in
-        if query.matches(node) { found.append(node) }
+      walk(root, in: window, titled: window.title, chrome: false, clips: [], depth: 0, visit: visit)
+    }
+    for window in titled {
+      for popover in window.childWindows ?? []
+      where popover.isVisible && !walked.contains(ObjectIdentifier(popover)) {
+        guard let root = axWindows.first(where: { matches($0, popover) }) else { continue }
+        walk(
+          root,
+          in: popover,
+          titled: window.title,
+          chrome: false,
+          clips: [],
+          depth: 0,
+          visit: visit
+        )
       }
     }
     return found
+  }
+
+  /// The popover shown from `window`, which takes the keys typed into
+  /// `window` while it is up, or nil when none is: one of its child windows,
+  /// or the window of a popover in its tree.
+  static func popover(shownFrom window: NSWindow) -> NSWindow? {
+    if let child = window.childWindows?.last(where: \.isVisible) { return child }
+    let app = AXUIElementCreateApplication(getpid())
+    let axWindows = (value(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+    guard let root = axWindows.first(where: { matches($0, window) }) else { return nil }
+    var popover: NSWindow?
+    walk(root, in: window, titled: window.title, chrome: false, clips: [], depth: 0) { node in
+      if popover == nil, node.role == "AXPopover", node.window !== window {
+        popover = node.window
+      }
+    }
+    return popover
   }
 
   /// The accessibility window for an AppKit window: same title, same frame.
@@ -123,7 +164,10 @@ struct AppAccessibility {
   ///
   /// A sheet shows in the tree of the window it is attached to, under the title
   /// a request names, but is a window of its own: what it holds is judged
-  /// against the sheet, and a click on it posted there.
+  /// against the sheet, and a click on it posted there. A popover in the tree
+  /// of the window it is shown from is judged against, and clicked in, its
+  /// own window the same way, and since it is drawn over that window, no
+  /// scroll area or toolbar of it holds what the popover holds.
   private static func walk(
     _ element: AXUIElement,
     in window: NSWindow,
@@ -135,9 +179,15 @@ struct AppAccessibility {
   ) {
     guard depth < 48 else { return }
     let role = string(element, kAXRoleAttribute)
-    let window = role == "AXSheet" ? window.attachedSheet ?? window : window
-    let subrole = string(element, kAXSubroleAttribute)
     let frame = frame(of: element)
+    let window =
+      switch role {
+      case "AXSheet": window.attachedSheet ?? window
+      case "AXPopover": popoverWindow(at: frame, shownFrom: window) ?? window
+      default: window
+      }
+    let (chrome, clips) = role == "AXPopover" ? (false, []) : (chrome, clips)
+    let subrole = string(element, kAXSubroleAttribute)
     let inChrome = chrome || role == "AXToolbar" || windowButtons.contains(subrole)
     visit(
       Node(
@@ -167,6 +217,20 @@ struct AppAccessibility {
         depth: depth + 1,
         visit: visit
       )
+    }
+  }
+
+  /// The window that draws a popover shown from `window`, at the frame
+  /// accessibility gives it.
+  ///
+  /// It is the app's other window on screen that holds the popover's
+  /// middle, looked for among the child windows of `window` first, since
+  /// that is where AppKit puts a popover.
+  private static func popoverWindow(at frame: CGRect, shownFrom window: NSWindow) -> NSWindow? {
+    let middle = CGPoint(x: frame.midX, y: frame.midY)
+    return ((window.childWindows ?? []) + NSApp.windows).first { candidate in
+      candidate !== window && candidate.isVisible
+        && globalFrame(of: candidate.frame).contains(middle)
     }
   }
 

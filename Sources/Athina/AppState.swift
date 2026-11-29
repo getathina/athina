@@ -214,6 +214,10 @@ final class AppState {
   /// The events handled so far, for the control API's `wait-event`; kept
   /// only while it is served.
   @ObservationIgnored private(set) var controlEvents = ControlEventLog()
+  /// What to do with the file picked in the file chooser a hermetic run has
+  /// up in place of the system's, until the control API's `choose-file`
+  /// picks one; nil while none is up.
+  @ObservationIgnored private var scriptedFileChoice: ((URL) -> Void)?
 
   private let store: SettingsStore
   private let keyStore: any KeyStore
@@ -677,6 +681,24 @@ final class AppState {
   /// which opens no microphone; false when it is not listening.
   func hear(_ words: String) -> Bool {
     listener.hear(words)
+  }
+
+  /// Puts up a hermetic run's file chooser, which shows nothing in place of
+  /// the system's: `choose` gets the file picked in it (`chooseFile`).
+  func openScriptedFileChooser(_ choose: @escaping (URL) -> Void) {
+    scriptedFileChoice = choose
+  }
+
+  /// Whether a hermetic run's file chooser is up, waiting for a pick.
+  var scriptedFileChooserIsUp: Bool { scriptedFileChoice != nil }
+
+  /// Picks `url` in the file chooser a hermetic run has up, which closes it
+  /// (the control API's `choose-file`); false when none is up.
+  func chooseFile(_ url: URL) -> Bool {
+    guard let choose = scriptedFileChoice else { return false }
+    scriptedFileChoice = nil
+    choose(url)
+    return true
   }
 
   /// What a hermetic run's sensing is shown next, in place of the screen

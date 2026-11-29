@@ -456,6 +456,9 @@ struct PrivacySettings: View {
   private var undoManager
 
   @State private var showAdd = false
+  @State private var choosingApp = false
+  /// Why the app last picked in the file chooser was not excluded.
+  @State private var choiceProblem: String?
   @State private var removals = RemovalUndo<String>()
   @State private var pauseRefusal: String?
 
@@ -537,17 +540,26 @@ struct PrivacySettings: View {
       Section(
         content: {
           HStack {
-            Button("Add App…") { showAdd = true }
-              .popover(isPresented: $showAdd, arrowEdge: .bottom) {
-                AddExcludedAppPopover(existing: state.settings.excludedBundleIDs) { id in
-                  state.settings.excludedBundleIDs.append(id)
-                }
-              }
+            Button("Add App…") {
+              choiceProblem = nil
+              showAdd = true
+            }
+            .accessibilityIdentifier("privacy.addApp")
+            .popover(isPresented: $showAdd, arrowEdge: .bottom) {
+              AddExcludedAppPopover(
+                existing: state.settings.excludedBundleIDs,
+                onChooseApplication: { choosingApp = true },
+                onAdd: { id in state.settings.excludedBundleIDs.append(id) }
+              )
+            }
             Spacer()
             Button("Restore Defaults") {
               state.settings.excludedBundleIDs = ExcludedApps.defaults
             }
             .disabled(state.settings.excludedBundleIDs == ExcludedApps.defaults)
+          }
+          if let choiceProblem {
+            StatusLabel(choiceProblem, kind: .warning)
           }
           let excluded = state.settings.excludedBundleIDs
           let installed = excluded.filter(ExcludedAppRow.isInstalled)
@@ -598,9 +610,30 @@ struct PrivacySettings: View {
       JournalSection()
       RequiredPermissionsSection()
     }
+    .applicationChooser(
+      isPresented: $choosingApp,
+      confirmation: "Exclude",
+      onChoose: exclude(appAt:)
+    )
     .task {
       await state.refreshJournalStats()
     }
+  }
+
+  /// Excludes the app picked in the file chooser by its bundle identifier, or
+  /// says why it cannot be.
+  private func exclude(appAt url: URL) {
+    guard let id = Bundle(url: url)?.bundleIdentifier else {
+      let problem = """
+        \(ExcludedAppRow.name(ofAppAt: url)) has no bundle identifier, so Athina can't tell \
+        when it is in front, and can't exclude it.
+        """
+      choiceProblem = problem
+      Announce.post(problem)
+      return
+    }
+    choiceProblem = nil
+    state.settings.excludedBundleIDs.append(id)
   }
 
   private func excludedRow(_ id: String) -> some View {
@@ -683,7 +716,7 @@ private struct ExcludedAppRow: View {
 
   var body: some View {
     let url = appURL
-    let name = url.map(appName) ?? bundleID
+    let name = url.map(Self.name(ofAppAt:)) ?? bundleID
     LabeledContent(
       content: {
         RemoveButton(itemName: name) { onRemove(name) }
@@ -691,7 +724,7 @@ private struct ExcludedAppRow: View {
       label: {
         Label(
           title: {
-            Text(url.map(appName) ?? bundleID)
+            Text(name)
             Text(url == nil ? "Not installed" : bundleID)
           },
           icon: {
@@ -712,7 +745,8 @@ private struct ExcludedAppRow: View {
     )
   }
 
-  private func appName(_ url: URL) -> String {
+  /// The name the Finder shows for the app at `url`, without its extension.
+  static func name(ofAppAt url: URL) -> String {
     FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
   }
 }
@@ -859,8 +893,13 @@ struct UndoRemovalRow<Item: Equatable>: View {
   }
 }
 
+/// Where an app joins the excluded apps: picked from the apps on the Mac or
+/// those running, or named by the bundle identifier typed under its label.
 private struct AddExcludedAppPopover: View {
   let existing: [String]
+  /// Asks for the system's file chooser, which picks from the apps on the
+  /// Mac, once the popover has closed for it.
+  let onChooseApplication: () -> Void
   let onAdd: (String) -> Void
 
   @Environment(\.dismiss)
@@ -881,25 +920,40 @@ private struct AddExcludedAppPopover: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 16) {
       Text("Exclude an App")
         .font(.headline)
-      Menu("Choose a Running App") {
-        ForEach(runningApps, id: \.id) { app in
-          Button(app.name) { bundleID = app.id }
+      VStack(alignment: .leading, spacing: 8) {
+        Button("Choose Application…") {
+          dismiss()
+          onChooseApplication()
         }
+        .accessibilityIdentifier("addApp.chooseApplication")
+        Menu("Choose a Running App") {
+          ForEach(runningApps, id: \.id) { app in
+            Button(app.name) { bundleID = app.id }
+          }
+        }
+        .fixedSize()
+        .accessibilityIdentifier("addApp.runningApps")
       }
-      .fixedSize()
-      TextField("Bundle identifier", text: $bundleID, prompt: Text("com.example.App"))
-        .textFieldStyle(.roundedBorder)
-        .onSubmit(add)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("Bundle identifier")
+        TextField("Bundle identifier", text: $bundleID, prompt: Text("com.example.App"))
+          .textFieldStyle(.roundedBorder)
+          .onSubmit(add)
+          .accessibilityLabel("Bundle identifier")
+          .accessibilityIdentifier("addApp.bundleID")
+      }
       HStack {
         Spacer()
         Button("Cancel") { dismiss() }
           .keyboardShortcut(.cancelAction)
+          .accessibilityIdentifier("addApp.cancel")
         Button("Add", action: add)
           .keyboardShortcut(.defaultAction)
           .disabled(bundleID.trimmingCharacters(in: .whitespaces).isEmpty)
+          .accessibilityIdentifier("addApp.add")
       }
     }
     .padding()
