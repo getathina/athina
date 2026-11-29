@@ -357,6 +357,7 @@
       }
       let bar = watch.barTally
       check("the bar was looked at during the run", true, bar.looks > 0)
+      check("looks at the bar during the run that failed", 0, bar.failed)
       check("looks during the run that found an Athina item in the menu bar", 0, bar.found)
       check("looks at the bar that saw any app's item in it", true, bar.sawAnyItem > 0)
     }
