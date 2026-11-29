@@ -65,6 +65,22 @@ enum StatusTint {
   }
 }
 
+extension View {
+  /// Sets text a person must read to decide in the primary label color, as
+  /// docs/design.md "Status is never color alone" asks: a Form footer or a
+  /// description is secondary by default, which is kept for hints.
+  func mustRead() -> some View {
+    foregroundStyle(.primary)
+  }
+}
+
+extension Text {
+  /// `View.mustRead()` that stays a `Text`, for a place that takes one.
+  func mustRead() -> Text {
+    foregroundStyle(.primary)
+  }
+}
+
 /// A one-line status message: a multicolor system symbol carries the kind,
 /// and the words stay in the primary label color, so a message reads at full
 /// contrast in both appearances and never depends on color alone.
