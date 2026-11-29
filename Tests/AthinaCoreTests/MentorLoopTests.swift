@@ -496,7 +496,7 @@ struct MentorLoopTests {
     #expect(status.availability == .noAPIKey)
     #expect(status.lastGate?.hold == .noAPIKey)
 
-    try h.keyStore.save("sk-ant-new")
+    try h.keyStore.save("sk-ant-new", for: .anthropic)
     await h.apiKeyChanged()
     #expect(await h.currentStatus().availability == .ready)
     await h.observe(

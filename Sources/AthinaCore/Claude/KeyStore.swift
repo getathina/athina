@@ -14,13 +14,6 @@ public protocol KeyStore: Sendable {
 }
 
 extension KeyStore {
-  /// The Anthropic key.
-  public func load() throws -> String? { try load(for: .anthropic) }
-  /// Saves `key` as the Anthropic key.
-  public func save(_ key: String) throws { try save(key, for: .anthropic) }
-  /// Deletes the Anthropic key.
-  public func delete() throws { try delete(for: .anthropic) }
-
   /// `load(for:)` on a background queue.
   ///
   /// The keychain can block on its own prompt for as long as the user takes to
