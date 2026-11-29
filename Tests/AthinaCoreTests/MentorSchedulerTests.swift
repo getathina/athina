@@ -285,6 +285,25 @@ enum Fixtures {
     )
   }
 
+  /// Off means off: suggestions turned off while triage was on the network
+  /// hold the mentor tier, however keen triage was, and one turned off while
+  /// the mentor tier was on the network keeps its suggestion off the screen,
+  /// held for a talked-to toast or not.
+  @Test func suggestionsTurnedOffHoldTheMentorTierAndTheSuggestionItMade() {
+    var disabled = settings
+    disabled.enabled = false
+    let off = MentorScheduler(settings: disabled)
+    let yes = TriageVerdict(worthALook: true, reason: "repeated manual steps")
+    #expect(
+      off.mentorGate(triage: yes, context: .notEnforced, conditions: conditions(), now: t0)
+        == .hold(.unavailable(.disabled))
+    )
+    #expect(off.publishGate(madeAt: t0, conditions: conditions(), now: t0) == .disabled)
+    #expect(
+      off.publishGate(madeAt: t0, conditions: conditions(talkingBack: true), now: t0) == .disabled
+    )
+  }
+
   // MARK: Mentorship contexts
 
   private var contexts: [MentorshipContext] {

@@ -885,7 +885,7 @@ public actor MentorLoop {
       heldSuggestion = suggestion
       MentorLoop.log.notice("suggestion \(suggestion.id) held while the user talks back")
       if let older { await expireUnseen(older, now: now) }
-    case .expired, .withdrawn, .paused:
+    case .expired, .withdrawn, .paused, .disabled:
       await expireUnseen(suggestion, now: now)
     case .cleared:
       break

@@ -464,6 +464,29 @@ struct MentorLoopTests {
     #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
   }
 
+  /// Off means off: suggestions turned off while triage is on the network
+  /// stop the mentor call it would have led to.
+  @Test func turningSuggestionsOffDuringTriageStopsTheMentorCall() async throws {
+    let h = try await Harness()
+    await h.client.setDelay(.milliseconds(400))
+    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueue(json: Self.suggestion())
+    h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
+    await h.clock.waitForSleepers()
+    #expect(await h.currentStatus().inFlight == .triage)
+
+    var off = MentorSettings()
+    off.enabled = false
+    await h.updateSettings(off)
+    // A mentor call made regardless answers at once rather than on the clock.
+    await h.client.setDelay(.zero)
+    h.clock.advance(by: .milliseconds(400))
+    // The refresh gate runs last for an observation, whatever the tiers did.
+    await h.waitUntil { $0.inFlight == nil && $0.lastRefreshHold != nil }
+    #expect(await h.currentStatus().lastMentorHold?.hold == .unavailable(.disabled))
+    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+  }
+
   @Test func nothingIsSentWithoutAKeyAndKeyChangesAreNoticed() async throws {
     let h = try await Harness(key: nil)
     await h.client.enqueue(json: Self.no)

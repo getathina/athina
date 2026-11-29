@@ -153,8 +153,9 @@ public struct MentorScheduler: Equatable, Sendable {
   public enum MentorHold: Equatable, Sendable {
     /// Consent was withdrawn while triage ran.
     case noConsent
-    /// Athina was paused while triage ran, or what triage read came before a
-    /// pause, a withdrawal or Delete Everything.
+    /// Suggestions were turned off or Athina was paused while triage ran, or
+    /// what triage read came before a pause, a withdrawal or Delete
+    /// Everything.
     case unavailable(Hold)
     /// Triage placed the activity outside every declared context.
     case outOfContext(ContextExclusion)
@@ -238,6 +239,8 @@ public struct MentorScheduler: Equatable, Sendable {
     case withdrawn
     /// Athina is paused as it finishes, so it is never shown.
     case paused
+    /// Suggestions are off in Settings as it finishes, so it is never shown.
+    case disabled
     /// Delete Everything came after its work began, so nothing is left of it
     /// to show or to journal.
     case cleared
@@ -354,8 +357,10 @@ public struct MentorScheduler: Equatable, Sendable {
 
   /// The single yes-or-no between triage and the mentor tier.
   ///
-  /// The context placement is checked first: while the user enforces contexts,
-  /// an activity outside them can never produce a suggestion, whatever else
+  /// Consent, suggestions being on, and the screen holds are asked again, as
+  /// every tier asks them, since any can change while triage runs. The
+  /// context placement is checked next: while the user enforces contexts, an
+  /// activity outside them can never produce a suggestion, whatever else
   /// triage thought of it.
   public func mentorGate(
     triage: TriageVerdict,
@@ -364,6 +369,7 @@ public struct MentorScheduler: Equatable, Sendable {
     now: Date
   ) -> MentorGate {
     if MentorScheduler.callGate(consented: conditions.consented) != nil { return .hold(.noConsent) }
+    guard settings.enabled else { return .hold(.unavailable(.disabled)) }
     if let hold = MentorScheduler.screenHold(conditions: conditions) {
       return .hold(.unavailable(hold))
     }
@@ -420,13 +426,14 @@ public struct MentorScheduler: Equatable, Sendable {
   /// recording, the pending answer, and the answer on screen stay as they are;
   /// when that toast closes it is shown, unless it waited longer than
   /// `maxObservationAge`, in which case it expires unseen. One finished while
-  /// Athina is paused is never shown, nor is one whose work began before a
-  /// withdrawal or Delete Everything.
+  /// Athina is paused or its suggestions are off is never shown, nor is one
+  /// whose work began before a withdrawal or Delete Everything.
   public func publishGate(madeAt: Date, conditions: Conditions, now: Date) -> PublishGate {
     if conditions.clearedSince { return .cleared }
     if MentorScheduler.callGate(consented: conditions.consented) != nil { return .withdrawn }
     if conditions.withdrawnSince { return .withdrawn }
     if conditions.paused { return .paused }
+    guard settings.enabled else { return .disabled }
     if conditions.talkingBack { return .hold }
     let age = now.timeIntervalSince(madeAt)
     if age > MentorScheduler.maxObservationAge { return .expired(age: age) }
