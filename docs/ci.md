@@ -620,9 +620,9 @@ checkpoint fails until approved. The job, from a clean runner to the answer,
 takes about four minutes with the build cache, so it runs on every push to a
 pull request, comparing nothing below a stack's top (see [Stacked pull
 requests](#stacked-pull-requests)). On the runner, whose display is 1024 by 768, it hides the Dock
-first, through System Events: with it showing, the tallest Settings panes are taller than the room
-left, macOS cuts the Settings window off above their end, and their last rows
-cannot be scrolled into view.
+first, through System Events: with it showing, the room left is less than the tallest Settings
+panes need, so they shrink to fit it and every checkpoint of them would be a picture of a shorter
+window than its baseline.
 
 It launches the app through LaunchServices (`run --launch open`) rather than
 under `sandbox-exec`: the runner image grants Accessibility to the job's

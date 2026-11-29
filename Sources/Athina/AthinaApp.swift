@@ -97,6 +97,7 @@ struct AthinaApp: App {
     Settings {
       SettingsView()
         .environment(state)
+        .readsWindowRoom()
     }
     .defaultLaunchBehavior(
       LaunchArguments.windowToOpen == WindowID.settings ? .presented : .suppressed

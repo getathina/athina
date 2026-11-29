@@ -43,4 +43,25 @@ import Testing
     #expect(WindowFit.height(ideal: permissionsPage, room: -40) == WindowFit.minimumHeight)
     #expect(WindowFit.height(ideal: 150, room: 60) == 150)
   }
+
+  /// The Settings window's title bar and toolbar, and the height of its
+  /// tallest panes.
+  let settingsChrome: CGFloat = 88
+  let tallPane: CGFloat = 640
+
+  /// On a 1024 by 768 display with the Dock showing, a tall Settings pane
+  /// takes the room the screen leaves, so the window ends at the screen's
+  /// visible bottom edge and the pane's form scrolls its last rows into view.
+  @Test func aTallSettingsPaneFitsASmallDisplayWithTheDockShowing() {
+    let visible: CGFloat = 674
+    let pane = WindowFit.height(ideal: tallPane, room: visible - settingsChrome)
+    #expect(pane == 586)
+    #expect(pane + settingsChrome == visible)
+  }
+
+  /// With the Dock hidden, the same display has room for the whole pane.
+  @Test func aTallSettingsPaneKeepsItsHeightWhereItFits() {
+    let visible: CGFloat = 744
+    #expect(WindowFit.height(ideal: tallPane, room: visible - settingsChrome) == tallPane)
+  }
 }
