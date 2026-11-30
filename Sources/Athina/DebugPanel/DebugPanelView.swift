@@ -519,6 +519,8 @@ private struct FrameImageView: View {
   let image: NSImage?
   let showBoxes: Bool
 
+  @Environment(\.displayScale) private var displayScale
+
   var body: some View {
     GeometryReader { geometry in
       let frameSize = CGSize(width: observation.frame.width, height: observation.frame.height)
@@ -541,26 +543,38 @@ private struct FrameImageView: View {
             }
         }
         if showBoxes {
+          let scale = fitted.width / max(1, frameSize.width)
+          let boxes = observation.textBlocks.map { block in
+            OCRBox(
+              around: block.imageRect.applying(CGAffineTransform(scaleX: scale, y: scale)),
+              pixelsPerPoint: displayScale
+            )
+          }
           Canvas { context, _ in
-            let scale = fitted.width / max(1, frameSize.width)
-            for block in observation.textBlocks {
-              let rect = CGRect(
-                x: block.imageRect.origin.x * scale,
-                y: block.imageRect.origin.y * scale,
-                width: block.imageRect.width * scale,
-                height: block.imageRect.height * scale
+            for box in boxes {
+              context.fill(Path(box.area), with: .color(.yellow.opacity(0.12)))
+              context.fill(
+                box.outline,
+                with: .color(.yellow.opacity(0.9)),
+                style: FillStyle(eoFill: true)
               )
-              let path = Path(roundedRect: rect, cornerRadius: 1.5)
-              context.fill(path, with: .color(.yellow.opacity(0.12)))
-              context.stroke(path, with: .color(.yellow.opacity(0.9)), lineWidth: 1)
             }
           }
           .frame(width: fitted.width, height: fitted.height)
           .allowsHitTesting(false)
         }
       }
-      .frame(width: geometry.size.width, height: geometry.size.height)
+      // Centred on a pixel boundary, so boxes on whole pixels of the frame are on whole
+      // pixels of the window too.
+      .padding(.leading, centringInset(fitted.width, in: geometry.size.width))
+      .padding(.top, centringInset(fitted.height, in: geometry.size.height))
+      .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
     }
+  }
+
+  /// Half the room `length` leaves in `room`, down to a pixel boundary.
+  private func centringInset(_ length: CGFloat, in room: CGFloat) -> CGFloat {
+    ((room - length) / 2).onPixelBoundary(.down, atScale: displayScale)
   }
 
   private func fit(_ size: CGSize, in bounds: CGSize) -> CGSize {
