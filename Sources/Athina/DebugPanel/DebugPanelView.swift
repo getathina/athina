@@ -1105,6 +1105,7 @@ private struct TalkBackField: View {
         .frame(width: 78, alignment: .trailing)
       TextField("Type a reply", text: $text)
         .textFieldStyle(.roundedBorder)
+        .heldToItsIdealHeight()
         .onSubmit(send)
         .accessibilityLabel("Talk back")
       Button("Send", action: send)
@@ -1125,6 +1126,20 @@ private struct TalkBackField: View {
     guard canSend else { return }
     state.talkBack(typed: text)
     text = ""
+  }
+}
+
+extension View {
+  /// Lays a text field out at its ideal height, the one its font gives it, on every pass.
+  ///
+  /// These rows set their fields in the callout font, whose rounded field is
+  /// 23 points tall. Now and then SwiftUI's first measure of a new field gives
+  /// 24, the height of a field in the default font, and the field keeps that
+  /// height for good while it reports 23 itself: on the CI runner, in 4 of 720
+  /// windows, so two renders of the debug panel disagreed by a pixel from the
+  /// Talk back field down. Held to its ideal height, it took 23 in all of 660.
+  fileprivate func heldToItsIdealHeight() -> some View {
+    fixedSize(horizontal: false, vertical: true)
   }
 }
 
@@ -1152,6 +1167,7 @@ private struct ClockAdvanceField: View {
           .frame(width: 78, alignment: .trailing)
         TextField("15m, 2h, or 1d", text: $text)
           .textFieldStyle(.roundedBorder)
+          .heldToItsIdealHeight()
           .onSubmit(advance)
           .onChange(of: text) { refusal = nil }
           .accessibilityLabel("Advance clock")
