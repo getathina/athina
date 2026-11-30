@@ -167,13 +167,49 @@ private struct HeldCapture {
   ///
   /// A stop can itself wait on what is held, so each is begun at once and
   /// finishes only after the release.
-  func interrupt(by stop: Stop) async throws {
+  ///
+  /// With `late`, the loop takes the stop up only once the clock is at that
+  /// time, as on a busy Mac: the accessibility actor is held, so the stop's
+  /// calls to the tracker wait while the loop runs on to `late`, and this
+  /// returns once the loop has taken the stop up. The stop must call the
+  /// tracker, and neither the step held nor a capture due on the way may
+  /// read it.
+  func interrupt(by stop: Stop, takenUpAt late: TimeInterval? = nil) async throws {
     let allowed = run.settings
     var withdrawn = allowed
     withdrawn.withdrawConsent(at: run.clock.date)
+    let tracker = late == nil ? nil : await AXActor.holdStill()
     let begun = await pipeline.begin(stop, allowed: allowed, withdrawn: withdrawn)
     await run.turn { release() }
+    if let late, let tracker {
+      await run.advance(to: late)
+      await run.turn { tracker.release() }
+    }
     for task in begun { try await task.value }
+  }
+
+  /// Expects nothing of the held frame kept or published, and, when sensing
+  /// carries on after `stop`, the next frame, captured at 1, kept and
+  /// published.
+  func expectOnlyTheNextFrameKept(after stop: Stop) async throws {
+    #expect(try await run.observations().isEmpty)
+    #expect(try await run.journal.stats().thumbnailCount == 0)
+
+    var expected: [TimeInterval] = []
+    if stop.carriesOn {
+      run.elapse(to: 1)
+      await pipeline.captureNow()
+      _ = await run.nextObservation()
+      // An Allow also makes a capture due by then, so either may be the one
+      // that keeps the frame; the other drops it as a duplicate.
+      expected = [1]
+    }
+    #expect(try await run.kept().map(\.at) == expected)
+    await run.end()
+    let published = await run.publishedObservations()
+    #expect(
+      published.map { $0.timestamp.timeIntervalSince(SensingTestClock.start) } == expected
+    )
   }
 }
 
@@ -242,27 +278,22 @@ extension InFlightWorkTests {
       stop: Stop
     ) async throws {
       let held = try await HeldCapture(at: step)
-      let run = held.run
       try await held.interrupt(by: stop)
-      #expect(try await run.observations().isEmpty)
-      #expect(try await run.journal.stats().thumbnailCount == 0)
+      try await held.expectOnlyTheNextFrameKept(after: stop)
+    }
 
-      var expected: [TimeInterval] = []
-      if stop.carriesOn {
-        run.elapse(to: 1)
-        await held.pipeline.captureNow()
-        _ = await run.nextCadence { $0.keptCount + $0.droppedCount > 0 }
-        // An Allow also makes a capture due by then, so either may be the one
-        // that keeps the frame; the other drops it as a duplicate.
-        expected = [1]
-      }
-      #expect(try await run.kept().map(\.at) == expected)
-      await run.end()
-      let published = await run.publishedObservations()
-      #expect(
-        published.map { $0.timestamp.timeIntervalSince(SensingTestClock.start) }
-          == expected
-      )
+    /// The same with a stop the loop takes up late.
+    ///
+    /// The loop takes it up only once the clock has moved on, as on a busy
+    /// Mac. Delete Everything never calls the tracker, so it cannot be held
+    /// there.
+    @Test(arguments: [Stop.pause, .pauseThenResume, .withdrawal, .withdrawalThenAllow])
+    fileprivate func aFrameInFlightIsNeitherSavedNorPublishedWhenTheStopIsTakenUpLate(
+      stop: Stop
+    ) async throws {
+      let held = try await HeldCapture(at: .recognition)
+      try await held.interrupt(by: stop, takenUpAt: 1)
+      try await held.expectOnlyTheNextFrameKept(after: stop)
     }
 
     @Test(arguments: [Stop.pause, .pauseThenResume])
