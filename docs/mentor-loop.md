@@ -136,8 +136,8 @@ every question has an answer of its own type among its own options. Without a
 TypeSafe key nothing is triaged: triage and the understanding's own refresh
 hold (`MentorScheduler.triageKeyHold`), the menu offers Add TypeSafe Key…, and
 only a question about a suggestion already made still goes out. Test
-Connection asks the provider in force's first model (Claude Haiku 4.5, GPT-6
-Luna) to prove its key, and asks Jev one tiny question to prove TypeSafe's.
+Connection asks the provider in force's cheapest model (Claude Haiku 4.5 at
+Anthropic, GPT-6 Luna at OpenAI and OpenCode) to prove its key, and asks Jev one tiny question to prove TypeSafe's.
 
 Every call is built once, in the Messages API's terms, and `LiveModelClient`
 sends it to the provider in force. `AnthropicClient` posts it as it is.

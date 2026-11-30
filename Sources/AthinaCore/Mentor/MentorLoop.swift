@@ -457,7 +457,7 @@ public actor MentorLoop {
     }
   }
 
-  /// One tiny request to the provider in force, on its first model.
+  /// One tiny request to the provider in force, on its cheapest model.
   ///
   /// Returns the model that answered, or the API's own error message. Counted
   /// as spend like any other call.

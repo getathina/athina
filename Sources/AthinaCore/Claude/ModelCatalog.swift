@@ -116,7 +116,7 @@ public enum ModelCatalog {
 
   // MARK: OpenCode Zen
 
-  /// Claude Haiku 4.5 at OpenCode Zen, which Test Connection asks there.
+  /// Claude Haiku 4.5 at OpenCode Zen.
   public static let zenHaiku45 = ClaudeModel(
     id: "claude-haiku-4-5",
     displayName: "Claude Haiku 4.5",

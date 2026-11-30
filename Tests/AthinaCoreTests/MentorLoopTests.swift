@@ -585,7 +585,7 @@ struct MentorLoopTests {
     #expect(await h.client.judged.first?.route == CallRoute(.typeSafe, key: "ts-new"))
   }
 
-  /// Test Connection asks the provider in force on its first model, and
+  /// Test Connection asks the provider in force on its cheapest model, and
   /// TypeSafe's Jev a question of its own, each with its own key.
   @Test func eachKeyHasItsOwnTestConnection() async throws {
     let h = try await Harness()

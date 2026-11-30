@@ -182,10 +182,10 @@ struct ProviderSection: View {
   static func footer(for provider: ModelProvider) -> String {
     var text =
       """
-      Everything Athina asks is billed to your own account with \(provider.name), with the key \
-      you add here, and choosing a provider that sends to another company asks for your \
-      consent again. The key is kept safely on this Mac, shown to no one, and sent only to \
-      \(provider.name), and nothing is sent until one is saved.
+      Everything Athina asks, except the first look, is billed to your own account with \
+      \(provider.name), with the key you add here, and choosing a provider that sends to \
+      another company asks for your consent again. The key is kept safely on this Mac, shown \
+      to no one, and sent only to \(provider.name), and nothing is sent until one is saved.
       """
     if provider == .openCode {
       text += " OpenCode passes what it is asked to Anthropic or OpenAI, whichever makes the model."
