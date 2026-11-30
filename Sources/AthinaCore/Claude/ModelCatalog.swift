@@ -192,11 +192,14 @@ public enum ModelCatalog {
     }
   }
 
-  /// The model Test Connection asks at `provider`: the first it lists, Claude
-  /// Haiku 4.5 or GPT-6 Luna, a cheap one, since the call only proves the key
-  /// works.
+  /// The model Test Connection asks at `provider`: the cheapest it lists at
+  /// the default prices, since the call only proves the key works.
   public static func connectionTestModel(for provider: ModelProvider) -> ClaudeModel {
-    models(for: provider)[0]
+    func rate(_ model: ClaudeModel) -> Double {
+      guard let price = PriceTable.defaults.price(for: model.priceKey) else { return .infinity }
+      return price.inputPerMillion + price.outputPerMillion
+    }
+    return models(for: provider).sorted { rate($0) < rate($1) }[0]
   }
 
   /// The models `provider` offers for `tier`.

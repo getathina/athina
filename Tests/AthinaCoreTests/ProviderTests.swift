@@ -195,8 +195,26 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     #expect(settings.mentorEffort == .medium)
     settings.provider = .openCode
     #expect(settings.triageModelInfo == ModelCatalog.jev)
-    #expect(settings.model(for: .test).id == "claude-haiku-4-5")
+    #expect(settings.model(for: .test).id == "gpt-6-luna")
     #expect(settings.mentorModelInfo.api == .messages)
+  }
+
+  /// Test Connection asks each provider's lowest-priced model, by the
+  /// providers' published rates: Claude Haiku 4.5 at $1/$5 at Anthropic,
+  /// GPT-6 Luna at $0.10/$0.50 at OpenAI and at OpenCode Zen, whose Claude
+  /// Haiku 4.5 costs ten times as much, and Jev at TypeSafe.
+  @Test func testConnectionAsksEachProvidersCheapestModel() {
+    let expected: [ModelProvider: (id: String, provider: ModelProvider)] = [
+      .anthropic: ("claude-haiku-4-5-20251001", .anthropic),
+      .openAI: ("gpt-6-luna", .openAI),
+      .openCode: ("gpt-6-luna", .openCode),
+      .typeSafe: ("jev-1.14.0", .typeSafe),
+    ]
+    for provider in ModelProvider.allCases {
+      let model = ModelCatalog.connectionTestModel(for: provider)
+      #expect(model.id == expected[provider]?.id, "\(provider)")
+      #expect(model.provider == expected[provider]?.provider, "\(provider)")
+    }
   }
 
   @Test func aModelTheProviderDoesNotOfferFallsBackToItsDefault() {
@@ -573,7 +591,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     )
     let sent = try #require(await h.client.sent.first)
     #expect(sent.route == CallRoute(.openCode, key: "zen-key"))
-    #expect(sent.request.model == "claude-haiku-4-5")
+    #expect(sent.request.model == "gpt-6-luna")
   }
 
   /// A key store that holds each read of one provider's key until the test

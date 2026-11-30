@@ -243,7 +243,7 @@ public struct MentorSettings: SettingsSection, Equatable, Sendable {
   public var understandingModelInfo: ClaudeModel { model(for: .understanding) }
 
   /// The catalog entry for the model that makes the calls of `tier`: Jev
-  /// for triage, the provider in force's first model for Test Connection,
+  /// for triage, the provider in force's cheapest model for Test Connection,
   /// and otherwise the provider in force's choice, or its default when the id
   /// is not in the catalog.
   public func model(for tier: ModelTier) -> ClaudeModel {

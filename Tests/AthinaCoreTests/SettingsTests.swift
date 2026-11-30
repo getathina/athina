@@ -97,6 +97,44 @@ import Testing
     #expect(store.load().showDebugPanel == true)
   }
 
+  /// Reading a settings file runs both of its migrations.
+  ///
+  /// An Anthropic mentor still on Claude Opus 5 moves to Claude Opus 5.5, and
+  /// excluded apps saved under the first defaults gain the password managers
+  /// added since, keeping every app the person chose. A file that needs
+  /// neither is left exactly as it is.
+  @Test func aFileNeedingBothMigrationsGetsBothAndOneNeedingNeitherIsUnchanged() throws {
+    let older = Data(
+      #"""
+      {
+        "mentor": {"provider": "anthropic", "mentorModel": "claude-opus-5"},
+        "excludedBundleIDs": ["com.example.Secret", "com.1password.1password"],
+        "excludedDefaultsVersion": 0
+      }
+      """#.utf8
+    )
+    let settings = try SensingSettings(json: older)
+    #expect(settings.mentor.mentorModel == "claude-opus-5-5")
+    #expect(settings.mentor.movedMentorToOpus55)
+    #expect(
+      settings.excludedBundleIDs.starts(with: ["com.example.Secret", "com.1password.1password"])
+    )
+    #expect(settings.excludedBundleIDs.contains("com.automicvault"))
+    #expect(settings.excludedBundleIDs.contains("me.proton.pass.electron"))
+    #expect(settings.excludedDefaultsVersion == ExcludedApps.defaultsVersion)
+
+    let current: JSONValue = .object([
+      "mentor": .object([
+        "provider": .string("anthropic"),
+        "mentorModel": .string("claude-opus-5"),
+        "movedMentorToOpus55": .bool(true),
+      ]),
+      "excludedBundleIDs": .array([.string("com.example.Secret")]),
+      "excludedDefaultsVersion": .number(Double(ExcludedApps.defaultsVersion)),
+    ])
+    #expect(SensingSettings.migrated(current) == current)
+  }
+
   @Test func validationClampsOutOfRangeValues() throws {
     let data = Data(
       #"{"floorInterval": -5, "hashDistanceThreshold": 999, "maxFrameDimension": 10}"#.utf8
