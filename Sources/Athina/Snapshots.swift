@@ -335,6 +335,10 @@ enum Snapshots {
   }
 
   static func render(to directory: URL) async throws {
+    if let windows = OCRBoxProbe.windows {  // PROBE
+      try await OCRBoxProbe.run(windows: windows, into: directory)
+      return
+    }
     let shardArgument = LaunchArgument(shardFlag, in: CommandLine.arguments)
     var shard: SnapshotShard?
     if shardArgument.isPresent {
@@ -480,7 +484,7 @@ enum Snapshots {
   ///
   /// A first capture that is already `earlier`, the picture the last window
   /// settled on, is settled and agrees with it, so it is kept at once.
-  private static func renderInWindow(
+  static func renderInWindow(  // PROBE: was private
     _ view: some View,
     size: CGSize,
     appearance: NSAppearance.Name,

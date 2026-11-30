@@ -520,6 +520,7 @@ private struct FrameImageView: View {
   let showBoxes: Bool
 
   @Environment(\.displayScale) private var displayScale
+  @Environment(\.ocrProbeTag) private var probeTag  // PROBE
 
   var body: some View {
     GeometryReader { geometry in
@@ -550,6 +551,12 @@ private struct FrameImageView: View {
               pixelsPerPoint: displayScale
             )
           }
+          let _ = OCRBoxProbe.record(  // PROBE
+            probeTag,
+            geometry: geometry.frame(in: .global),
+            fitted: fitted,
+            boxes: boxes.map(\.area)
+          )
           Canvas { context, _ in
             for box in boxes {
               context.fill(Path(box.area), with: .color(.yellow.opacity(0.12)))
@@ -562,6 +569,9 @@ private struct FrameImageView: View {
           }
           .frame(width: fitted.width, height: fitted.height)
           .allowsHitTesting(false)
+          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {  // PROBE
+            OCRBoxProbe.recordCanvas(probeTag, $0)
+          }
         }
       }
       // Centred on a pixel boundary, so boxes on whole pixels of the frame are on whole

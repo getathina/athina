@@ -1,0 +1,46 @@
+name: OCR box probe
+
+# TEMPORARY, never merged (issue #128): renders the debug panel's snapshots in
+# many windows and processes through `--snapshot`'s window-server path, and
+# logs every window's OCR box geometry and the pixels drawn at each box edge.
+on:
+  pull_request:
+
+concurrency:
+  group: ocr-probe-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/select-xcode
+      - uses: ./.github/actions/swiftpm-cache
+        with:
+          name: snapshots
+      - name: Build app bundle
+        run: scripts/bundle.sh release
+      - name: Probe
+        timeout-minutes: 50
+        env:
+          PROCESSES: 12
+          WINDOWS: 32
+        run: |
+          mkdir -p build/ocr-probe
+          for i in $(seq -w 1 "$PROCESSES"); do
+            TZ=UTC ATHINA_OCR_PROBE_WINDOWS="$WINDOWS" build/Athina.app/Contents/MacOS/Athina \
+              --snapshot "build/ocr-probe/p$i" \
+              -AppleLocale en_US -AppleLanguages '(en-US)' -AppleICUForce24HourTime NO -AppleShowScrollBars Always \
+              > "build/ocr-probe/p$i.log" 2>&1 || echo "process $i failed: $?"
+            echo "== process $i"
+            grep '^probe:' "build/ocr-probe/p$i.log" || tail -n 20 "build/ocr-probe/p$i.log"
+          done
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ocr-probe
+          path: build/ocr-probe
+          if-no-files-found: ignore
