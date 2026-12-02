@@ -8,8 +8,6 @@ import Testing
 /// suggestion, and a follow-up question as a journaled, priced model call.
 @Suite(.timeLimit(.minutes(1)))
 struct InterventionLoopTests {
-  private static let yes = #"{"worth_a_look": true, "reason": "Repeated manual runs"}"#
-  private static let no = #"{"worth_a_look": false, "reason": "Reading docs"}"#
 
   private static func suggestion(region: String) -> String {
     #"""
@@ -46,7 +44,7 @@ struct InterventionLoopTests {
 
   @Test func aRegionInsideTheFrameReachesTheSuggestionAndTheJournal() async throws {
     let h = try await MentorLoopTests.Harness()
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: Self.inside), model: "claude-opus-5")
     let latest = try await h.journal.record(
       Fixtures.observation(at: h.clock.date, jpeg: Data(repeating: 1, count: 40))
@@ -73,7 +71,7 @@ struct InterventionLoopTests {
 
   @Test func aRegionOutsideTheFrameIsDroppedFromTheSuggestion() async throws {
     let h = try await MentorLoopTests.Harness()
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: Self.outside))
     await h.observe(
       Fixtures.observation(id: 1, at: h.clock.date, jpeg: Data(repeating: 1, count: 40)),
@@ -92,7 +90,7 @@ struct InterventionLoopTests {
     var settings = MentorSettings()
     settings.sendThumbnail = false
     let h = try await MentorLoopTests.Harness(settings: settings)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: Self.inside))
     await h.observe(
       Fixtures.observation(id: 1, at: h.clock.date, jpeg: Data(repeating: 1, count: 40)),
@@ -117,7 +115,7 @@ struct InterventionLoopTests {
     settings.mentorEffort = .high
     let h = try await MentorLoopTests.Harness(settings: settings)
     // One observation first, so the mode event has been consumed.
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     let observation = try await h.journal.record(
       Fixtures.observation(at: h.clock.date, text: "$ swift test\nall passed")
     )
@@ -200,7 +198,7 @@ struct InterventionLoopTests {
 
   @Test func aHeldFollowUpIsJournaledWithTheReasonAndNeverSent() async throws {
     let h = try await MentorLoopTests.Harness()
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
     let suggestion = try await journaledSuggestion(h)
     h.send(.modeChanged(.paused))
@@ -218,7 +216,7 @@ struct InterventionLoopTests {
     #expect(followUp.error == "paused")
     #expect(followUp.failure == .held(.paused))
     #expect(followUp.provider == .anthropic)
-    #expect(await h.client.sent.count == 1)
+    #expect(await h.callCount() == 1)
     #expect(try await h.journal.followUps(suggestionID: suggestion.id) == [followUp])
     #expect(try await h.journal.recentEvents(limit: 1).first?.detail == "\"why\" (paused)")
     #expect(try await h.journal.recentModelCalls(limit: 5).count == 1)
@@ -226,7 +224,7 @@ struct InterventionLoopTests {
 
   @Test func aFailedFollowUpCallIsRecordedAsAnError() async throws {
     let h = try await MentorLoopTests.Harness()
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
     let suggestion = try await journaledSuggestion(h)
     await h.client.enqueue(
@@ -262,7 +260,7 @@ struct InterventionLoopTests {
   /// code's own text in the toast or the Suggestions window.
   @Test func aFollowUpTheLoopCouldNotAnswerReadsAsItsSentence() async throws {
     let h = try await MentorLoopTests.Harness()
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
     let suggestion = try await journaledSuggestion(h)
     let couldNotRead = "Athina could not read the answer. Try asking again."
@@ -314,7 +312,7 @@ struct InterventionLoopTests {
     let s1 = try await journaledSuggestion(h)
     await h.setTalkingBack(true)
 
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: "null"))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
     let s2 = try #require(try await h.journal.recentSuggestions(limit: 1).first)
@@ -406,7 +404,7 @@ struct InterventionLoopTests {
     defer { for task in following { task.cancel() } }
     await view.wait { view.journaled.map(\.id) == [a.id] }
 
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: "null"))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
     let b = try #require(try await h.journal.recentSuggestions(limit: 1).first)
@@ -460,7 +458,7 @@ struct InterventionLoopTests {
     defer { for task in following { task.cancel() } }
     await view.wait { view.journaled.map(\.id) == [a.id] }
 
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: "null"))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
     let b = try #require(try await h.journal.recentSuggestions(limit: 1).first)
@@ -502,7 +500,7 @@ struct InterventionLoopTests {
   @Test func aHeldSuggestionThatOutlivedTheExchangeExpiresUnseen() async throws {
     let h = try await MentorLoopTests.Harness()
     await h.setTalkingBack(true)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: "null"))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
     let held = try #require(try await h.journal.recentSuggestions(limit: 1).first)
@@ -528,7 +526,7 @@ struct InterventionLoopTests {
   @Test func pausingExpiresAHeldSuggestionInsteadOfShowingIt() async throws {
     let h = try await MentorLoopTests.Harness()
     await h.setTalkingBack(true)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion(region: "null"))
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
     let held = try #require(try await h.journal.recentSuggestions(limit: 1).first)
@@ -558,7 +556,7 @@ struct InterventionLoopTests {
     let h = try await MentorLoopTests.Harness()
     let suggestion = try await journaledSuggestion(h)
     await h.client.setDelay(.milliseconds(400))
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     await h.client.enqueue(json: #"{"answer": "After the call."}"#)
     h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
     // Triage is held in flight until the clock moves past its delay.
@@ -571,17 +569,19 @@ struct InterventionLoopTests {
     #expect(pending.question == "which line")
     #expect(pending.suggestionID == suggestion.id)
     #expect(pending.since == t0)
-    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.isEmpty)
 
     // Triage returns, and the question it held is asked.
     h.clock.advance(by: .milliseconds(400))
     await h.clock.waitForSleepers()
-    #expect(await h.client.sent.map(\.call.kind) == ["triage", "followUp"])
+    #expect(await h.client.sent.map(\.call.kind) == ["followUp"])
     h.clock.advance(by: .milliseconds(400))
     let followUp = try #require(await asked.value)
     #expect(followUp.answer == "After the call.")
     #expect(followUp.error == nil)
-    #expect(await h.client.sent.map(\.call.kind) == ["triage", "followUp"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.map(\.call.kind) == ["followUp"])
     #expect(await h.currentStatus().pendingFollowUp == nil)
     #expect(try await h.journal.followUps(suggestionID: suggestion.id) == [followUp])
     #expect(try await h.journal.recentModelCalls(limit: 2).allSatisfy { $0.outcome != .error })
@@ -591,7 +591,7 @@ struct InterventionLoopTests {
     let h = try await MentorLoopTests.Harness()
     let suggestion = try await journaledSuggestion(h)
     await h.client.setDelay(.milliseconds(400))
-    await h.client.enqueue(json: Self.no)
+    await h.client.enqueueTriage(worthALook: false)
     h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
     await h.clock.waitForSleepers()
 
@@ -607,7 +607,8 @@ struct InterventionLoopTests {
     #expect(await h.currentStatus().pendingFollowUp == nil)
     h.clock.advance(by: .milliseconds(400))
     await h.waitUntil { $0.inFlight == nil && $0.lastTriage != nil }
-    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.isEmpty)
     #expect(try await h.journal.followUps(suggestionID: suggestion.id).isEmpty)
     #expect(try await h.journal.recentEvents(limit: 5).allSatisfy { $0.kind != .talkBack })
   }
@@ -618,7 +619,7 @@ struct InterventionLoopTests {
   /// Such a reply is logged as an error and never shown.
   @Test func aSuggestionWithNoWordsIsLoggedAndNeverShown() async throws {
     let h = try await MentorLoopTests.Harness()
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(
       json:
         #"""
@@ -693,19 +694,20 @@ struct ReplayInterventionTests {
     let triage = try #require(
       entries.first { entry in
         entry.fixture.identity.kind == ModelTier.triage.rawValue
-          && ((try? entry.fixture.result.get()).flatMap {
-            MentorLoop.decode(TriageVerdict.self, from: $0)
+          && ((try? entry.fixture.jevResult?.get()).flatMap {
+            TriageVerdict(jev: $0, contexts: [])
           }?.worthALook ?? false)
       },
       "a triage recording must send a moment to the mentor"
     )
     for entry in entries where entry.fixture.identity.kind == ModelTier.mentor.rawValue {
-      guard let response = try? entry.fixture.result.get(),
+      guard let response = try? entry.fixture.result?.get(),
         let verdict = MentorLoop.decode(MentorVerdict.self, from: response),
         let payload = verdict.suggestion,
         payload.confidence >= MentorSettings().minimumConfidence,
         let region = payload.region,
-        let frame = recordedFrameSize(of: entry.fixture.request)
+        let request = entry.fixture.request,
+        let frame = recordedFrameSize(of: request)
       else { continue }
       return RegionFixture(
         triage: triage,
@@ -747,7 +749,7 @@ struct ReplayInterventionTests {
 
     let answers = client.entries.filter { $0.fixture.identity.kind == ModelTier.followUp.rawValue }
       .compactMap { entry in
-        (try? entry.fixture.result.get()).flatMap {
+        (try? entry.fixture.result?.get()).flatMap {
           MentorLoop.decode(FollowUpReply.self, from: $0)
         }
       }
@@ -764,7 +766,7 @@ struct ReplayInterventionTests {
     }
     let recordedAnswer = try #require(
       followUps.first.flatMap {
-        (try? $0.fixture.result.get()).flatMap { MentorLoop.decode(FollowUpReply.self, from: $0) }
+        (try? $0.fixture.result?.get()).flatMap { MentorLoop.decode(FollowUpReply.self, from: $0) }
       }
     )
     // Only what this path needs, in the order it needs it.

@@ -20,6 +20,9 @@ struct MentorLoopHarness<Client: ClaudeClient>: MentorHarness {
   var hasAPIKey: Bool {
     get async { await loop.hasAPIKey }
   }
+  var hasTriageKey: Bool {
+    get async { await loop.hasTriageKey }
+  }
 
   init(
     unstartedWith settings: MentorSettings,
@@ -91,6 +94,10 @@ struct MentorLoopHarness<Client: ClaudeClient>: MentorHarness {
 
   func testConnection() async -> Result<String, ClaudeClientError> {
     await loop.testConnection()
+  }
+
+  func testTriageConnection() async -> Result<String, ClaudeClientError> {
+    await loop.testTriageConnection()
   }
 
   func setTalkingBack(_ active: Bool, at now: Date?) async {

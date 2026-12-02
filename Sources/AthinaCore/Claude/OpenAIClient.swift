@@ -292,3 +292,31 @@ public struct OpenCodeClient: ClaudeClient {
     return try await client.send(request, call: call, route: route, timeout: timeout)
   }
 }
+
+extension OpenAIClient {
+  /// Refuses: OpenAI answers no System One request.
+  ///
+  /// - Throws: `ClaudeClientError.notSent`, sending nothing.
+  public func judge(
+    _ request: JevRequest,
+    call: CallIdentity,
+    route: CallRoute,
+    timeout: TimeInterval
+  ) async throws -> JevResponse {
+    throw onlyTypeSafeJudges
+  }
+}
+
+extension OpenCodeClient {
+  /// Refuses: OpenCode answers no System One request.
+  ///
+  /// - Throws: `ClaudeClientError.notSent`, sending nothing.
+  public func judge(
+    _ request: JevRequest,
+    call: CallIdentity,
+    route: CallRoute,
+    timeout: TimeInterval
+  ) async throws -> JevResponse {
+    throw onlyTypeSafeJudges
+  }
+}

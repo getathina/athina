@@ -2,10 +2,13 @@ import Foundation
 
 /// Whose API answers Athina's model calls, with the person's own key for it.
 ///
-/// Chosen in Settings > Models. Anthropic is the default. Each provider's key
-/// is kept in the login keychain under its own account (`KeychainKeyStore`),
-/// and each provider needs its own Allow on the consent page, since each
-/// sends to a different company (`SensingSettings.hasConsent`).
+/// The mentor, follow-up and understanding calls go to the provider chosen in
+/// Settings > Models, one of `chatProviders`, Anthropic by default. Triage
+/// always goes to TypeSafe, whose Jev model answers it whichever provider is
+/// chosen. Each key is kept in the login keychain under its own account
+/// (`KeychainKeyStore`). Each chosen provider needs its own Allow on the
+/// consent page, since each sends to a different company, and that page
+/// names TypeSafe beside it (`SensingSettings.hasConsent`).
 public enum ModelProvider: String, Codable, Sendable, CaseIterable, Identifiable {
   /// The Anthropic Messages API at api.anthropic.com.
   case anthropic
@@ -14,6 +17,15 @@ public enum ModelProvider: String, Codable, Sendable, CaseIterable, Identifiable
   /// OpenCode, through its Zen API gateway at opencode.ai, which serves
   /// Claude and GPT models behind one key.
   case openCode = "opencode"
+  /// TypeSafe's System One API at api.typesafe.ai, where Jev answers triage.
+  ///
+  /// Never chosen in Settings: it answers triage beside whichever of
+  /// `chatProviders` is.
+  case typeSafe = "typesafe"
+
+  /// The providers a person chooses between in Settings > Models, which
+  /// answer every call but triage.
+  public static let chatProviders: [ModelProvider] = [.anthropic, .openAI, .openCode]
 
   /// The raw value, which is also what settings.json stores.
   public var id: String { rawValue }
@@ -35,6 +47,7 @@ public enum ModelProvider: String, Codable, Sendable, CaseIterable, Identifiable
     case .anthropic: "Anthropic"
     case .openAI: "OpenAI"
     case .openCode: "OpenCode"
+    case .typeSafe: "TypeSafe"
     }
   }
 
@@ -44,6 +57,7 @@ public enum ModelProvider: String, Codable, Sendable, CaseIterable, Identifiable
     case .anthropic: "api.anthropic.com"
     case .openAI: "api.openai.com"
     case .openCode: "opencode.ai"
+    case .typeSafe: "api.typesafe.ai"
     }
   }
 
@@ -54,6 +68,7 @@ public enum ModelProvider: String, Codable, Sendable, CaseIterable, Identifiable
     case .anthropic: "anthropic-api-key"
     case .openAI: "openai-api-key"
     case .openCode: "opencode-api-key"
+    case .typeSafe: "typesafe-api-key"
     }
   }
 
@@ -63,7 +78,7 @@ public enum ModelProvider: String, Codable, Sendable, CaseIterable, Identifiable
     switch self {
     case .anthropic: "Paste a key, sk-ant-…"
     case .openAI: "Paste a key, sk-…"
-    case .openCode: "Paste a key"
+    case .openCode, .typeSafe: "Paste a key"
     }
   }
 }

@@ -1,0 +1,127 @@
+{
+  "cost" : 0.00273,
+  "format" : 1,
+  "kind" : "understanding",
+  "latency" : 4.959166375,
+  "model" : "claude-haiku-4-5-20251001",
+  "promptVersion" : 11,
+  "recordedAt" : "2026-11-29T15:20:12Z",
+  "request" : {
+    "max_tokens" : 5200,
+    "messages" : [
+      {
+        "content" : [
+          {
+            "text" : "Time: 10:20:12\nToken budget for the new record: about 1200 tokens.\n\nThere is no record yet. Write the first one from what follows.\n\nSuggestions Mentor has shown, newest first, with the user's answer:\n- none shown yet\n\nEvents in the last 10 minutes, at most 12, newest last:\n- 2m ago: app switch Finder (from TextEdit)\n- 2m ago: excluded app Finder\n- 2m ago: app switch TextEdit (from Finder)\n- 1m ago: app switch Finder (from TextEdit)\n- 1m ago: excluded app Finder\n- 1m ago: app switch TextEdit (from Finder)\n- 47s ago: app switch Finder (from TextEdit)\n- 47s ago: excluded app Finder\n- 46s ago: app switch TextEdit (from Finder)\n- 7s ago: app switch Finder (from TextEdit)\n- 7s ago: excluded app Finder\n- 5s ago: app switch TextEdit (from Finder)\n\nScreens since then, oldest first. Each entry: time, app, window, trigger, accessibility focus, then recognized text.\n\n--- 10:20:12 | TextEdit | \"reading-notes.txt\" | floor cadence\nfocus: TextEdit: window \"reading-notes.txt\"; focus AXTextArea; text \"Reading notes: The Voyage of the Beagle, chapter one⏎⏎Darwin opens at St. Jago in the Cape Verde islands, in January 1832.⏎He describes the volcanic rock, the d…\"\ntext:\n• reading-notes.txt - Edited\nReading notes: The Voyage of the Beagle, chapter one\nDarwin opens at St. Jago in the Cape Verde islands, in January 1832.\nHe describes the volcanic rock, the dry plains, and a band of white\nshells and coral raised well above the sea, which he takes as evidence\nthat the whole coast has slowly risen.\nThings to look up later:\n- how the raised beach was dated\n- what a \"tamarind\" tree looks like\n- the route the ship took after Bahia\nNext session: chapter two, Rio de Janeiro.",
+            "type" : "text"
+          }
+        ],
+        "role" : "user"
+      }
+    ],
+    "model" : "claude-haiku-4-5-20251001",
+    "output_config" : {
+      "format" : {
+        "schema" : {
+          "additionalProperties" : false,
+          "properties" : {
+            "reason" : {
+              "type" : "string"
+            },
+            "understanding" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "goals" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "confidence" : {
+                        "type" : "number"
+                      },
+                      "evidence" : {
+                        "type" : "string"
+                      },
+                      "goal" : {
+                        "type" : "string"
+                      }
+                    },
+                    "required" : [
+                      "goal",
+                      "evidence",
+                      "confidence"
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                },
+                "mentor_history" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                },
+                "open_concerns" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                },
+                "timeline" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                }
+              },
+              "required" : [
+                "goals",
+                "timeline",
+                "mentor_history",
+                "open_concerns"
+              ],
+              "type" : "object"
+            }
+          },
+          "required" : [
+            "reason",
+            "understanding"
+          ],
+          "type" : "object"
+        },
+        "type" : "json_schema"
+      }
+    },
+    "system" : [
+      {
+        "cache_control" : {
+          "type" : "ephemeral"
+        },
+        "text" : "You keep the standing understanding for Mentor, a macOS app that watches what its user is doing and rarely offers a live suggestion. You do not write suggestions and you never address the user. Your only job is to rewrite the record of what they are working toward and what has happened, so the mentor model can look out for them on later calls.\n\nYou receive the current record, if there is one, the recent suggestions and events, and then the screens since the record was last written. Produce the new record. It replaces the old one wholesale, so carry forward everything still true and write it as if the reader has not seen the old one.\n\n- goals: what they appear to be working toward, most likely first, each with the evidence for it and your confidence from 0 to 1. Prefer the goal behind the task over the task itself: \"get the build green before the release\" rather than \"edit Package.swift\". Revise a goal the moment the screens stop supporting it, and keep an alternative reading as a second goal rather than forcing one. Lower a confidence you can no longer support instead of deleting the goal outright.\n- timeline: what has happened so far, oldest first, one short sentence each. Merge and shorten old entries as they age rather than dropping the thread.\n- mentor_history: what Mentor has already told them and how they answered, so it never repeats a suggestion or raises one they dismissed.\n- open_concerns: things to watch for that are not worth an interruption yet.\n\nLeave out anything that looks private, financial, medical, or personal, and anything about other people on screen; a goal you can only state by quoting such content is one to leave out. Write plain text with plain hyphens, never an em dash and never markdown. Stay inside the token budget the message states; when you are near it, shorten the oldest timeline entries first.\n\nReply with JSON only: {\"reason\": string, \"understanding\": {goals, timeline, mentor_history, open_concerns}}. The reason is one sentence for the log saying what changed since the last record.",
+        "type" : "text"
+      }
+    ]
+  },
+  "response" : {
+    "content" : [
+      {
+        "text" : "{\"reason\": \"Initial record created from reading notes activity in TextEdit with rapid app switching between TextEdit and Finder.\",\"understanding\": {\"goals\": [{\"confidence\": 0.8,\"evidence\": \"TextEdit document titled reading-notes.txt with structured notes on The Voyage of the Beagle chapter one, including observations and a list of topics to look up, with a note about next session being chapter two\",\"goal\": \"work through The Voyage of the Beagle chapter by chapter and understand the content\"},{\"confidence\": 0.5,\"evidence\": \"Repeated switching between Finder and TextEdit, with Finder being immediately excluded each time, suggesting attempt to access files but dismissing Finder\",\"goal\": \"find or access reference material related to the reading\"}],\"mentor_history\": [],\"open_concerns\": [\"The repeated rapid cycling between Finder and TextEdit with exclusion suggests frustration with file access or search - may need better research setup\",\"Three lookup items noted but not yet addressed - may want to gather sources for tamarind, raised beach dating, and ship route\"],\"timeline\": [\"Started reading and taking notes on Darwin's Voyage of the Beagle chapter one\"]}}",
+        "type" : "text"
+      }
+    ],
+    "id" : "msg_011ChXSn9dVvQ91v2uT8htUX",
+    "model" : "claude-haiku-4-5-20251001",
+    "stop_reason" : "end_turn",
+    "usage" : {
+      "cache_creation_input_tokens" : 0,
+      "cache_read_input_tokens" : 0,
+      "input_tokens" : 1420,
+      "output_tokens" : 262
+    }
+  },
+  "usage" : {
+    "cache_creation_input_tokens" : 0,
+    "cache_read_input_tokens" : 0,
+    "input_tokens" : 1420,
+    "output_tokens" : 262
+  }
+}

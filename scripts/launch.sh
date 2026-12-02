@@ -87,7 +87,7 @@ spend_cap() {
 # Refuses a launch that would spend without being asked to, naming how to ask.
 refuse_spend() {
 	{
-		echo "launch: make $1 calls the Anthropic API and spends credits, up to $(spend_cap) (the spend cap in Settings > Models)."
+		echo "launch: make $1 calls the chosen provider's API and TypeSafe's and spends credits, up to $(spend_cap) (the spend cap in Settings > Models)."
 		echo "launch: nothing started; to spend, run make $1 SPEND=1, or make run for a replay that spends nothing"
 	} >&2
 	exit 1

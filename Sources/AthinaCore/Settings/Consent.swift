@@ -5,7 +5,9 @@ import Foundation
 ///
 /// Each provider has its own answer (`SensingSettings.consent(for:)`), since
 /// each sends to a different company: Anthropic, OpenAI, or OpenCode.
-/// Switching to a provider with no Allow asks again.
+/// Switching to a provider with no Allow asks again. Every answer also covers
+/// TypeSafe, which triage goes to whichever provider is chosen, and which the
+/// consent page names beside it.
 ///
 /// Nothing is sensed and nothing is sent until the answer is Allow to the
 /// current disclosure: `SensingMode.resolve` keeps the pipeline in
@@ -42,7 +44,9 @@ public struct Consent: Codable, Equatable, Sendable {
   /// the Mac changes in a way the person would want to hear about: an Allow
   /// given to an older disclosure no longer counts, and the window asks
   /// again.
-  public static let disclosureVersion = 1
+  ///
+  /// 2: triage goes to TypeSafe, which the page names beside the provider.
+  public static let disclosureVersion = 2
 
   /// The privacy policy the consent page and Settings > Privacy both link
   /// to: docs/privacy.md on the repository's main branch.
@@ -64,7 +68,7 @@ public struct Consent: Codable, Equatable, Sendable {
 }
 
 /// What the consent page says about where screen content goes, for the
-/// provider it asks about.
+/// provider it asks about and for TypeSafe, which triage goes to beside it.
 ///
 /// The rest of the window is the same for every provider: what is sent, what
 /// stays on this Mac, and how to tell Athina is watching.
@@ -77,17 +81,32 @@ public struct ConsentDisclosure: Equatable, Sendable {
   public var destination: String
   /// The heading of the box that lists what is sent.
   public var sentHeading: String
+  /// What triage sends to TypeSafe, and under whose terms.
+  public var triage: String
 
-  /// The disclosure for `provider`.
+  /// The disclosure for `provider`, one of `ModelProvider.chatProviders`;
+  /// any other is asked about as Anthropic, the default.
   public init(for provider: ModelProvider) {
+    let provider = ModelProvider.chatProviders.contains(provider) ? provider : .anthropic
     let never =
       """
       No keystrokes are sent, and nothing from password fields or from excluded apps such as \
       password managers.
       """
-    sentHeading = "What is sent to \(provider.name)"
+    sentHeading = "What is sent to \(provider.name) and TypeSafe"
+    // The no-training statement is from https://docs.typesafe.ai/models.
+    triage =
+      """
+      Each time what you are doing changes, Athina first asks Jev, a model run by TypeSafe, \
+      whether the moment is worth a closer look. It sends the app and window name, the focused \
+      element, the screen's recognized text, a short summary of recent activity, Athina's notes \
+      on what you are working toward and the contexts you declare. It goes only to TypeSafe, \
+      with the TypeSafe API key you add in Models settings, and only while suggestions are on. \
+      TypeSafe handles it under the terms of your API account and does not train Jev on it. \
+      Screenshots are never sent to TypeSafe.
+      """
     switch provider {
-    case .anthropic:
+    case .anthropic, .typeSafe:
       title = "Athina reads your screen and asks Claude about it"
       summary =
         """

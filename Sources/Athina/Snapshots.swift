@@ -1825,20 +1825,16 @@ enum SampleSuggestions {
         id: 60,
         timestamp: now.addingTimeInterval(-52),
         tier: .triage,
-        model: "claude-haiku-4-5-20251001",
+        model: ModelCatalog.jev.id,
         promptVersion: MentorPrompts.version,
-        promptCharacters: 3_410,
+        promptCharacters: 5_410,
         imageBytes: 0,
-        usage: Usage(
-          inputTokens: 1_120,
-          outputTokens: 42,
-          cacheCreationInputTokens: 0,
-          cacheReadInputTokens: 560
-        ),
-        cost: 0.0014,
-        latency: 1.1,
+        usage: Usage(inputTokens: 1_680, outputTokens: 31),
+        cost: 0.0001,
+        latency: 0.14,
         outcome: .candidate,
-        detail: "Three AX reads per capture with a hung-app timeout"
+        detail: "an error, warning or failing check (88% worth a look)",
+        provider: .typeSafe
       ),
     ]
     for i in 0..<14 {
@@ -1851,22 +1847,20 @@ enum SampleSuggestions {
           id: Int64(59 - i),
           timestamp: now.addingTimeInterval(-80 - Double(i) * 47),
           tier: .triage,
-          model: "claude-haiku-4-5-20251001",
+          model: ModelCatalog.jev.id,
           promptVersion: MentorPrompts.version,
-          promptCharacters: 2_100 + i * 130,
+          promptCharacters: 4_100 + i * 130,
           imageBytes: 0,
-          usage: Usage(
-            inputTokens: 700 + i * 40,
-            outputTokens: 38,
-            cacheCreationInputTokens: i == 13 ? 560 : 0,
-            cacheReadInputTokens: i == 13 ? 0 : 560
-          ),
-          cost: 0.0011,
-          latency: 0.9 + Double(i % 3) * 0.2,
+          usage: Usage(inputTokens: 1_200 + i * 40, outputTokens: 31),
+          cost: 0.0001,
+          latency: 0.12 + Double(i % 3) * 0.03,
           outcome: outside ? .outOfContext : (quiet ? .quiet : .candidate),
           detail: outside
-            ? "Booking a flight"
-            : (quiet ? "Reading documentation, nothing to act on" : "Repeated manual test runs")
+            ? "routine work (9% worth a look)"
+            : (quiet
+              ? "reading, watching or browsing (4% worth a look)"
+              : "repetitive manual work (81% worth a look)"),
+          provider: .typeSafe
         )
       )
     }

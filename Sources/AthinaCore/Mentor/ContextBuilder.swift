@@ -217,39 +217,41 @@ public enum PromptBuilder {
   /// suggestion summary lists.
   public static let eventLimit = 12
 
-  /// Text only: app and window, accessibility summary, the standing
-  /// understanding as one paragraph, the OCR text, and a compact event summary.
-  public static func triageMessage(
+  /// What triage's questions to Jev are about, as named fields the questions
+  /// point at.
+  ///
+  /// The app and window, the trigger, the accessibility summary as
+  /// `focused_element`, the standing understanding as one paragraph, the
+  /// event summary, and the OCR text cut at `triageTextLimit`, with a note
+  /// when it was cut.
+  public static func triageState(
     observation: ActivityObservation,
     recentEvents: [JournalEvent],
     understanding: Understanding? = nil,
     now: Date
-  ) -> String {
-    var lines: [String] = []
-    lines.append("Time: \(clock(now))")
-    lines.append(
-      "App: \(observation.focus.appName)\(observation.focus.bundleID.map { " (\($0))" } ?? "")"
-    )
-    lines.append("Window: \(observation.focus.windowTitle ?? "untitled")")
-    lines.append("Trigger: \(observation.reason.label)")
-    lines.append("Accessibility: \(observation.focus.summary)")
-    lines.append("")
-    if let understanding, !understanding.isEmpty {
-      lines.append("Standing understanding: \(understanding.paragraph)")
-    } else {
-      lines.append("Standing understanding: none yet, so judge this snapshot on its own.")
-    }
-    lines.append("")
-    lines.append("Recent events:")
-    lines.append(eventSummary(recentEvents, now: now))
-    lines.append("")
+  ) -> JSONValue {
+    let app = "\(observation.focus.appName)\(observation.focus.bundleID.map { " (\($0))" } ?? "")"
+    let standing =
+      understanding.flatMap { $0.isEmpty ? nil : $0.paragraph }
+      ?? "none yet, so judge this snapshot on its own"
     let text = observation.ocrText
     let cut = text.count > triageTextLimit
-    lines.append(
-      "Screen text (OCR, top to bottom\(cut ? ", first \(triageTextLimit) characters" : "")):"
-    )
-    lines.append(cut ? String(text.prefix(triageTextLimit)) : text)
-    return lines.joined(separator: "\n")
+    var fields: [String: JSONValue] = [
+      "time": .string(clock(now)),
+      "app": .string(app),
+      "window": .string(observation.focus.windowTitle ?? "untitled"),
+      "trigger": .string(observation.reason.label),
+      "focused_element": .string(observation.focus.summary),
+      "standing_understanding": .string(standing),
+      "recent_events": .string(eventSummary(recentEvents, now: now)),
+      "screen_text": .string(cut ? String(text.prefix(triageTextLimit)) : text),
+    ]
+    if cut {
+      fields["screen_text_note"] = .string(
+        "Only the first \(triageTextLimit) characters of the screen's text, top to bottom."
+      )
+    }
+    return .object(fields)
   }
 
   /// The rolling window rendered oldest first, with the latest entry marked

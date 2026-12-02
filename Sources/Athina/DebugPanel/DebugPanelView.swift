@@ -1066,7 +1066,7 @@ private struct MentorCard: View {
       """
       \(Formatting.dollars(status.spendThisHour)) of \
       \(Formatting.dollars(state.settings.mentor.hourlySpendCap)) this hour via \
-      \(state.settings.mentor.provider.name) over \
+      \(state.settings.mentor.provider.name) and TypeSafe over \
       \(Plural.count(status.callsThisHour, "call", "calls")), hour rolls over \(rollover)
       """
   }
@@ -1215,7 +1215,7 @@ private struct AvailabilityBadge: View {
     switch availability {
     case .ready: StatusTint.good.color
     case .disabled: StatusTint.neutral.color
-    case .noConsent, .noAPIKey, .capReached: StatusTint.attention.color
+    case .noConsent, .noAPIKey, .noTriageKey, .capReached: StatusTint.attention.color
     }
   }
 }

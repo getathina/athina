@@ -125,33 +125,53 @@ import Testing
 @Suite struct PromptBuilderTests {
   private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
 
-  @Test func triageMessageContainsOnlyTextFields() {
+  /// The triage state's fields, as strings.
+  private func triageState(
+    _ observation: ActivityObservation,
+    events: [JournalEvent] = [],
+    understanding: Understanding? = nil
+  ) -> [String: String] {
+    guard
+      case .object(let fields) = PromptBuilder.triageState(
+        observation: observation,
+        recentEvents: events,
+        understanding: understanding,
+        now: t0
+      )
+    else { return [:] }
+    return fields.compactMapValues { value in
+      guard case .string(let text) = value else { return nil }
+      return text
+    }
+  }
+
+  @Test func triageStateContainsOnlyTextFields() {
     let observation = Fixtures.observation(at: t0, text: "hello\nworld", jpeg: Data([1, 2, 3]))
     let events = [
       JournalEvent(timestamp: t0 - 30, kind: .appSwitch, appName: "Xcode", detail: "from Safari")
     ]
-    let message = PromptBuilder.triageMessage(
-      observation: observation,
-      recentEvents: events,
-      now: t0
-    )
-    #expect(message.contains("App: Xcode (com.apple.dt.Xcode)"))
-    #expect(message.contains("Window: main.swift"))
-    #expect(message.contains("Trigger: focus change"))
+    let state = triageState(observation, events: events)
+    #expect(state["app"] == "Xcode (com.apple.dt.Xcode)")
+    #expect(state["window"] == "main.swift")
+    #expect(state["trigger"] == "focus change")
     #expect(
-      message.contains(
-        "Accessibility: Xcode: window \"main.swift\"; focus AXTextArea; text \"let x = 1\""
-      )
+      state["focused_element"]
+        == "Xcode: window \"main.swift\"; focus AXTextArea; text \"let x = 1\""
     )
-    #expect(message.contains("- 30s ago: app switch Xcode (from Safari)"))
-    #expect(message.hasSuffix("hello\nworld"))
+    #expect(state["recent_events"]?.contains("- 30s ago: app switch Xcode (from Safari)") == true)
+    #expect(state["screen_text"] == "hello\nworld")
+    // No image, in any field.
+    #expect(!state.values.contains { $0.contains("AQID") })
   }
 
   @Test func triageTextIsCutAtTheLimit() {
     let observation = Fixtures.observation(at: t0, text: String(repeating: "a", count: 8000))
-    let message = PromptBuilder.triageMessage(observation: observation, recentEvents: [], now: t0)
-    #expect(message.contains("first \(PromptBuilder.triageTextLimit) characters"))
-    #expect(message.count < 8000)
+    let state = triageState(observation)
+    #expect(
+      state["screen_text_note"]?.contains("first \(PromptBuilder.triageTextLimit) characters")
+        == true
+    )
+    #expect(state["screen_text"]?.count == PromptBuilder.triageTextLimit)
   }
 
   @Test func mentorMessageMarksLatestAndListsSuppressedCategories() {
@@ -222,15 +242,12 @@ import Testing
     #expect(!summary.contains("started"))
   }
 
-  /// The context question is asked in the cached system prompt, never in the
-  /// per-call message, so the cached prefix is the same for every call.
-  @Test func theTriageMessageNeverCarriesAContextPlacement() {
-    let asked = PromptBuilder.triageMessage(
-      observation: Fixtures.observation(at: t0),
-      recentEvents: [],
-      now: t0
-    )
-    #expect(!asked.contains("Context:"))
+  /// The declared contexts are asked about in the context question, never
+  /// in the state.
+  @Test func theTriageStateNeverCarriesAContextPlacement() {
+    let state = triageState(Fixtures.observation(at: t0))
+    #expect(state["context"] == nil)
+    #expect(!state.values.contains { $0.contains("Context:") })
   }
 
   @Test func theMentorMessageNamesTheContextTheMomentWasPlacedIn() {
@@ -300,19 +317,10 @@ import Testing
 
   @Test func triageCarriesTheUnderstandingAsOneParagraph() {
     let observation = Fixtures.observation(at: t0)
-    let with = PromptBuilder.triageMessage(
-      observation: observation,
-      recentEvents: [],
-      understanding: understanding,
-      now: t0
-    )
+    let with =
+      triageState(observation, understanding: understanding)["standing_understanding"] ?? ""
     #expect(
-      with.contains(
-        """
-        Standing understanding: The user appears to be working toward: green build before \
-        the release
-        """
-      )
+      with.hasPrefix("The user appears to be working toward: green build before the release")
     )
     #expect(with.contains("the flaky snapshot test"))
     // One paragraph, not the whole record: no evidence, no bullet list.
@@ -322,15 +330,11 @@ import Testing
 
   @Test func triageSaysSoWhenThereIsNoUnderstanding() {
     let observation = Fixtures.observation(at: t0)
-    let without = PromptBuilder.triageMessage(observation: observation, recentEvents: [], now: t0)
-    #expect(without.contains("Standing understanding: none yet"))
-    let empty = PromptBuilder.triageMessage(
-      observation: observation,
-      recentEvents: [],
-      understanding: Understanding(),
-      now: t0
+    #expect(triageState(observation)["standing_understanding"]?.hasPrefix("none yet") == true)
+    #expect(
+      triageState(observation, understanding: Understanding())["standing_understanding"]?
+        .hasPrefix("none yet") == true
     )
-    #expect(empty.contains("Standing understanding: none yet"))
   }
 
   @Test func theMentorMessageDirectsTheModelToTheBlockAndStatesTheBudget() {

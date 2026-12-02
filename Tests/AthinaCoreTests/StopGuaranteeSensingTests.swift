@@ -207,7 +207,7 @@ extension StopGuaranteeTests {
         client: ScriptedClaudeClient(clock: clock),
         clock: clock
       )
-      await mentor.client.enqueue(json: #"{"worth_a_look": false, "reason": "Writing"}"#)
+      await mentor.client.enqueueTriage(worthALook: false)
       await mentor.observe(captured, expectCalls: 1)
       let sent = await mentor.sentText
       #expect(sent.contains(next.title))

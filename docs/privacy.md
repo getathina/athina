@@ -3,13 +3,14 @@
 - **Nothing is sensed or sent before Allow** on the Setup window's consent page, and
   withdrawing in Settings > Privacy stops both at once (see Consent below).
 - Sensing stays on this Mac: the journal, thumbnails, and settings never leave
-  it. The only network peer is the host of the model provider chosen in
+  it. The only network peers are the host of the model provider chosen in
   Settings > Models: `api.anthropic.com` for Anthropic (the default),
   `api.openai.com` for OpenAI, or `opencode.ai` for OpenCode, whose Zen gateway passes
-  each call to Anthropic or OpenAI, whichever makes the model chosen there.
-  One provider is reached at a time, only by the mentor loop, only when a key
-  for it is saved, and only while the loop is enabled or when the user asks
-  for a Test Connection. Calls to OpenAI ask it not to store the replies
+  each call to Anthropic or OpenAI, whichever makes the model chosen there; and
+  `api.typesafe.ai`, where TypeSafe's Jev answers triage whichever provider is
+  chosen. One provider is reached at a time, beside TypeSafe, only by the
+  mentor loop, only when a key for it is saved, and only while the loop is
+  enabled or when the user asks for a Test Connection. Calls to OpenAI ask it not to store the replies
   (`store: false`). No other part of the app has network code.
 - **Audio and transcripts stay on this Mac.** The microphone is open only
   while the talk-back key is held, and only the system's on-device recognizer
@@ -23,9 +24,9 @@
   that triage, mentor and understanding calls are sent. Transcripts are
   journaled locally with the answers so the history window can show the
   exchange.
-- **What leaves the machine.** The triage tier receives text only: the
-  frontmost app and window title, the accessibility summary (focused element
-  role and an excerpt of its text), the OCR text of the latest kept
+- **What leaves the machine.** Triage, which goes to TypeSafe, receives text
+  only: the frontmost app and window title, the accessibility summary (focused
+  element role and an excerpt of its text), the OCR text of the latest kept
   observation (cut at 6000 characters), and a compact summary of recent
   journal events. The mentor tier receives the rolling window of recent
   observations' text (app, window, accessibility summary, and OCR text of
@@ -54,15 +55,21 @@
   Both prompts that write it, the mentor prompt and the refresh prompt, tell
   the model to leave out anything private, financial, medical, or personal,
   and anything about other people on screen.
-- Each provider's API key lives in the login keychain, in an item of its own
-  under Athina's service (`AppPaths.keychainService`), is passed per request,
+- Each provider's API key, and the TypeSafe key, lives in the login keychain,
+  in an item of its own under Athina's service (`AppPaths.keychainService`),
+  is passed per request only to its own host (the TypeSafe key as a bearer
+  token, never in the request body),
   and is never written to the journal, the logs, or the debug panel, which
   show at most its last four characters. Athina never reads, writes, or looks
   for anything in another tool's setup, such as Claude Code's, Codex's, or
   OpenCode's settings and credentials.
+- Without a saved TypeSafe key, Athina neither takes a first look nor
+  refreshes its understanding, so nothing about the screen goes to TypeSafe or
+  to the provider; only a question about a suggestion already made still goes
+  out.
 - With **only mentor inside these contexts** on, the declared context names and
-  descriptions are part of the triage system prompt, so they do leave the
-  machine with every triage call. When triage places a moment inside one of
+  descriptions are the options of triage's context question, so they go to
+  TypeSafe with every triage call. When triage places a moment inside one of
   them, the mentor call carries that one context's name and description so the
   suggestion stays useful for that work. A moment placed outside never reaches
   the mentor tier, so no context information is sent for it; the placement
@@ -153,13 +160,18 @@ receives what is sent, for the provider chosen in Settings > Models
 (`ConsentDisclosure`): Anthropic, under the person's Anthropic API account;
 OpenAI, under their OpenAI API account; or OpenCode, run by Anomaly,
 which passes each call to Anthropic or OpenAI, and that company keeps it for
-30 days under its own data policy. It lists what leaves the Mac (see above),
+30 days under its own data policy. It names TypeSafe beside it, since triage
+goes there whichever provider is chosen: what triage sends, that it goes only
+to TypeSafe with the TypeSafe key, that TypeSafe handles it under the
+person's TypeSafe account and does not train Jev on it, and that no
+screenshot is sent there. It lists what leaves the Mac (see above),
 says what the journal keeps and for how long from the settings in force, and
 shows the menu bar's eyes open, the sign that Athina is watching, and shut,
 the sign that it is not. Allow and Not Now are its only answers;
 closing it answers nothing.
 
-Each provider needs its own Allow, since each sends to a different company:
+Each provider needs its own Allow, since each sends to a different company,
+and every Allow covers TypeSafe as well:
 choosing one in Settings > Models that has none holds every call and opens
 the consent page again, and switching back to one already allowed needs no new
 answer. The answer for Anthropic is kept in `settings.json` under `consent`,

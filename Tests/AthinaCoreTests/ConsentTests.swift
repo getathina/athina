@@ -248,7 +248,6 @@ import Testing
 
   // MARK: The loop
 
-  private static let yes = #"{"worth_a_look": true, "reason": "Repeated manual runs"}"#
   private static let suggestion =
     #"{"reason": "Saw it", "suggestion": {"title": "Use --filter", "body": "Run one suite.", "explanation": "swift test --filter Name", "category": "shortcut", "confidence": 0.9, "judged_goal": null}, "updated_understanding": null}"#
 
@@ -273,7 +272,7 @@ import Testing
 
   @Test func aLoopWithoutConsentSendsNothingByAnyPath() async throws {
     let h = try await MentorLoopTests.Harness(consented: false)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
     let status = await h.currentStatus()
@@ -296,7 +295,7 @@ import Testing
 
   @Test func allowingLetsTheNextChangeMomentThrough() async throws {
     let h = try await MentorLoopTests.Harness(consented: false)
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 0)
     await h.setConsented(true)
@@ -305,7 +304,8 @@ import Testing
       Fixtures.observation(id: 2, at: h.clock.date, window: "b", text: "b"),
       expectCalls: 2
     )
-    #expect(await h.client.sent.map(\.call.kind) == ["triage", "mentor"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.map(\.call.kind) == ["mentor"])
   }
 
   /// Withdrawn while triage is on the network: that call cannot be taken
@@ -313,7 +313,7 @@ import Testing
   @Test func withdrawingDuringTriageStopsTheMentorCall() async throws {
     let h = try await MentorLoopTests.Harness()
     await h.client.setDelay(.milliseconds(400))
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion)
     h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
     await h.clock.waitForSleepers()
@@ -323,7 +323,8 @@ import Testing
     h.clock.advance(by: .milliseconds(400))
     await h.waitUntil { $0.lastMentorHold != nil && $0.inFlight == nil }
     #expect(await h.currentStatus().lastMentorHold?.hold == .noConsent)
-    #expect(await h.client.sent.map(\.call.kind) == ["triage"])
+    #expect(await h.client.judged.map(\.call.kind) == ["triage"])
+    #expect(await h.client.sent.isEmpty)
   }
 
   /// Withdrawn while the mentor call is on the network: its suggestion is
@@ -331,7 +332,7 @@ import Testing
   @Test func aSuggestionFinishedAfterWithdrawalIsNeverShown() async throws {
     let h = try await MentorLoopTests.Harness()
     await h.client.setDelay(.milliseconds(400))
-    await h.client.enqueue(json: Self.yes)
+    await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: Self.suggestion)
     h.send(.observation(Fixtures.observation(id: 1, at: h.clock.date)))
     await h.clock.waitForSleepers()

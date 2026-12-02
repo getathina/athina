@@ -44,11 +44,13 @@ protocol MentorHarness<Client>: Sendable {
   func currentStatus() async -> MentorStatus
   func currentUnderstanding() async -> UnderstandingRecord?
   var hasAPIKey: Bool { get async }
+  var hasTriageKey: Bool { get async }
   func updateSettings(_ settings: MentorSettings) async
   func setConsented(_ granted: Bool) async
   func setPaused(_ paused: Bool) async
   func apiKeyChanged() async
   func testConnection() async -> Result<String, ClaudeClientError>
+  func testTriageConnection() async -> Result<String, ClaudeClientError>
   func setTalkingBack(_ active: Bool, at now: Date?) async
   func expireHeldSuggestion(now: Date?) async
   func askFollowUp(about suggestion: Suggestion, question: String, at now: Date?) async -> FollowUp?
@@ -193,6 +195,7 @@ extension MentorHarness where Client == ScriptedClaudeClient {
   init(
     settings: MentorSettings = MentorSettings(),
     key: String? = "sk-ant-test",
+    typeSafeKey: String? = "ts-test-key",
     screens: [ActivityObservation] = [],
     understanding: UnderstandingRecord? = nil,
     activeUse: TimeInterval? = nil,
@@ -217,6 +220,7 @@ extension MentorHarness where Client == ScriptedClaudeClient {
     await self.init(
       settings: settings,
       key: key,
+      typeSafeKey: typeSafeKey,
       journal: journal,
       client: ScriptedClaudeClient(clock: clock),
       clock: clock,
@@ -228,6 +232,7 @@ extension MentorHarness where Client == ScriptedClaudeClient {
   init(
     settings: MentorSettings = MentorSettings(),
     key: String? = "sk-ant-test",
+    typeSafeKey: String? = "ts-test-key",
     journal: Journal,
     client: ScriptedClaudeClient,
     clock: AdjustableClock,
@@ -237,21 +242,29 @@ extension MentorHarness where Client == ScriptedClaudeClient {
       startedWith: settings,
       journal: journal,
       client: client,
-      keyStore: InMemoryKeyStore(key: key),
+      keyStore: InMemoryKeyStore(
+        keys: [.anthropic: key, .typeSafe: typeSafeKey].compactMapValues { $0 }
+      ),
       clock: clock,
       consented: consented
     )
   }
 
-  /// `observe(_:calls:expectCalls:)`, counting what the scripted client was sent.
+  /// Every call sent so far, to the provider and to TypeSafe.
+  func callCount() async -> Int {
+    await client.sent.count + client.judged.count
+  }
+
+  /// `observe(_:calls:expectCalls:)`, counting what the scripted client was
+  /// sent, to the provider and to TypeSafe together.
   func observe(_ observation: ActivityObservation, expectCalls: Int) async {
-    await observe(observation, calls: { await client.sent.count }, expectCalls: expectCalls)
+    await observe(observation, calls: { await callCount() }, expectCalls: expectCalls)
   }
 
   /// Waits until `condition` holds of the loop's status and at least `calls`
-  /// requests were sent.
+  /// requests were sent, to the provider and to TypeSafe together.
   func waitUntil(calls: Int = 0, _ condition: (MentorStatus) -> Bool) async {
-    await wait(until: condition, and: { await client.sent.count >= calls })
+    await wait(until: condition, and: { await callCount() >= calls })
   }
 
   /// A loop over the same journal, client, and clock, started once `closed`

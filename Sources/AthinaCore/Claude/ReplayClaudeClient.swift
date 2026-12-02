@@ -4,10 +4,11 @@ import Foundation
 /// `Athina --replay <dir>` and the loop tests that run against the committed
 /// fixture set.
 ///
-/// A call is matched on its kind, never on its bytes, because the screen text
-/// in a request differs on every run. The fixtures of a kind are served in
-/// order and then from the start again, so a long session keeps working and
-/// the same calls always get the same answers. A fixture recorded with a
+/// A call is matched on its kind and its API (a Messages call or a TypeSafe
+/// one), never on its bytes, because the screen text in a request differs on
+/// every run. The fixtures of a kind and API are served in order and then
+/// from the start again, so a long session keeps working and the same calls
+/// always get the same answers. A fixture recorded with a
 /// different prompt version than the call's is stale: it is refused, naming
 /// the fixture and both versions, unless stale fixtures were allowed.
 public actor ReplayClaudeClient: ClaudeClient {
@@ -41,8 +42,12 @@ public actor ReplayClaudeClient: ClaudeClient {
   public struct Served: Equatable, Sendable {
     /// The identity the call was made with.
     public var call: CallIdentity
-    /// The request as the loop built it.
-    public var request: MessagesRequest
+    /// A Messages call's request as the loop built it; nil for a TypeSafe
+    /// call.
+    public var request: MessagesRequest?
+    /// A TypeSafe call's request as the loop built it; nil for a Messages
+    /// call.
+    public var jevRequest: JevRequest?
     /// The fixture that answered or was refused; nil when none of the kind exists.
     public var fixtureName: String?
   }
@@ -131,7 +136,8 @@ public actor ReplayClaudeClient: ClaudeClient {
   /// billed.
   public nonisolated var isReplay: Bool { true }
 
-  /// Answers the call with the next fixture of its kind, in turn.
+  /// Answers a Messages call with the next Messages fixture of its kind, in
+  /// turn.
   ///
   /// When `latency` is `.recorded` it first waits the recorded latency, never
   /// past `timeout`. A recorded error is thrown as it was recorded.
@@ -145,19 +151,66 @@ public actor ReplayClaudeClient: ClaudeClient {
     route: CallRoute,
     timeout: TimeInterval
   ) async throws -> MessagesResponse {
+    let entry = try await next(
+      for: call,
+      systemOne: false,
+      timeout: timeout,
+      served: Served(call: call, request: request)
+    )
+    guard let result = entry.fixture.result else {
+      throw ClaudeClientError.replay("fixture \(entry.name) is not a Messages call")
+    }
+    return try result.get()
+  }
+
+  /// Answers a TypeSafe call with the next TypeSafe fixture of its kind, in
+  /// turn, as `send` does.
+  public func judge(
+    _ request: JevRequest,
+    call: CallIdentity,
+    route: CallRoute,
+    timeout: TimeInterval
+  ) async throws -> JevResponse {
+    let entry = try await next(
+      for: call,
+      systemOne: true,
+      timeout: timeout,
+      served: Served(call: call, jevRequest: request)
+    )
+    guard let result = entry.fixture.jevResult else {
+      throw ClaudeClientError.replay("fixture \(entry.name) is not a TypeSafe call")
+    }
+    return try result.get()
+  }
+
+  /// The next fixture of the call's kind and API, after the recorded
+  /// latency when that is waited out; `pending` is recorded with its name.
+  private func next(
+    for call: CallIdentity,
+    systemOne: Bool,
+    timeout: TimeInterval,
+    served pending: Served
+  ) async throws -> Entry {
+    var pending = pending
     if let unavailableReason {
-      record(Served(call: call, request: request, fixtureName: nil))
+      record(pending)
       throw ClaudeClientError.replay(unavailableReason)
     }
-    let candidates = entries.filter { $0.fixture.identity.kind == call.kind }
-    guard !candidates.isEmpty else {
-      record(Served(call: call, request: request, fixtureName: nil))
-      throw ClaudeClientError.replay("no recorded \(call.kind) call to replay")
+    let candidates = entries.filter {
+      $0.fixture.identity.kind == call.kind && $0.fixture.isSystemOne == systemOne
     }
-    let index = nextIndex[call.kind, default: 0] % candidates.count
-    nextIndex[call.kind] = index + 1
+    guard !candidates.isEmpty else {
+      record(pending)
+      throw ClaudeClientError.replay(
+        "no recorded \(call.kind) call\(systemOne ? " to TypeSafe" : "") to replay"
+      )
+    }
+    let slot = systemOne ? "\(call.kind)/\(CallFixture.systemOneAPI)" : call.kind
+    let index = nextIndex[slot, default: 0] % candidates.count
+    nextIndex[slot] = index + 1
     let entry = candidates[index]
-    record(Served(call: call, request: request, fixtureName: entry.name))
+    pending.fixtureName = entry.name
+    record(pending)
     let recordedVersion = entry.fixture.identity.promptVersion
     if recordedVersion != call.promptVersion, !allowStale {
       throw ClaudeClientError.replay(
@@ -171,7 +224,7 @@ public actor ReplayClaudeClient: ClaudeClient {
     if latency == .recorded, entry.fixture.latency > 0 {
       try await clock.sleep(for: .seconds(min(entry.fixture.latency, timeout)))
     }
-    return try entry.fixture.result.get()
+    return entry
   }
 
   private func record(_ entry: Served) {

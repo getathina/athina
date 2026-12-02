@@ -11,8 +11,6 @@ private enum Stop: CaseIterable {
   case deleteEverything
 }
 
-private let yes = #"{"worth_a_look": true, "reason": "Repeated manual runs"}"#
-private let no = #"{"worth_a_look": false, "reason": "Reading docs"}"#
 private let silence = #"{"reason": "Nothing stands out", "suggestion": null}"#
 private let suggestion =
   #"""
@@ -79,8 +77,9 @@ extension MentorHarness where Client == ScriptedClaudeClient {
     )
   }
 
+  /// The kind of every call sent, to the provider and to TypeSafe, in order.
   fileprivate var sentKinds: [String] {
-    get async { await client.sent.map(\.call.kind) }
+    get async { await client.calls.map(\.kind) }
   }
 }
 
@@ -90,8 +89,8 @@ extension InFlightWorkTests {
     @Test(arguments: Stop.allCases)
     fileprivate func aScreenQueuedBehindACallIsNotSent(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness()
-      await h.client.enqueue(json: no)
-      await h.client.enqueue(json: yes)
+      await h.client.enqueueTriage(worthALook: false)
+      await h.client.enqueueTriage(worthALook: true)
       let first = try await h.journal.record(Fixtures.observation(at: h.clock.date))
       await h.startTriage(of: first)
       let queued = try await h.journal.record(
@@ -109,7 +108,7 @@ extension InFlightWorkTests {
     @Test(arguments: Stop.allCases)
     fileprivate func aTriageReturningAfterwardsLeadsToNoMentorCall(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness()
-      await h.client.enqueue(json: yes)
+      await h.client.enqueueTriage(worthALook: true)
       await h.client.enqueue(json: silence)
       await h.startTriage(of: try await h.journal.record(Fixtures.observation(at: h.clock.date)))
 
@@ -129,7 +128,7 @@ extension InFlightWorkTests {
         understanding: Self.understanding(age: 400),
         activeUse: 400
       )
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       await h.startTriage(of: try await h.journal.record(Fixtures.observation(at: h.clock.date)))
 
       try await h.apply(stop)
@@ -143,7 +142,7 @@ extension InFlightWorkTests {
     @Test(arguments: Stop.allCases)
     fileprivate func aRequestBeingBuiltIsNotSent(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness(understanding: Self.understanding(age: 10))
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       let observation = try await h.journal.record(Fixtures.observation(at: h.clock.date))
       let blocked = await h.journal.holdStill()
       h.send(.observation(observation))
@@ -168,7 +167,7 @@ extension InFlightWorkTests {
     @Test(arguments: [Stop.withdrawalThenAllow, .deleteEverything])
     fileprivate func aQueuedScreenFeedsNoLaterRequest(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness()
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       await h.startTriage(of: try await h.journal.record(Fixtures.observation(at: h.clock.date)))
       let queued = try await h.journal.record(
         Fixtures.observation(at: h.clock.date, window: "queued", text: "queued screen")
@@ -179,7 +178,7 @@ extension InFlightWorkTests {
       await h.settle()
 
       h.clock.advance(by: .seconds(21))
-      await h.client.enqueue(json: yes)
+      await h.client.enqueueTriage(worthALook: true)
       await h.client.enqueue(json: silence)
       let fresh = try await h.journal.record(
         Fixtures.observation(at: h.clock.date, window: "fresh", text: "fresh screen")
@@ -187,14 +186,9 @@ extension InFlightWorkTests {
       h.send(.observation(fresh))
       await h.settle()
 
-      let requests = await h.client.sent.dropFirst()
-      #expect(requests.map(\.call.kind) == ["triage", "mentor"])
-      let texts = requests.flatMap { sent in
-        sent.request.messages.flatMap(\.content).compactMap { block -> String? in
-          guard case .text(let text) = block else { return nil }
-          return text
-        }
-      }
+      let requests = await h.client.calls.dropFirst()
+      #expect(requests.map(\.kind) == ["triage", "mentor"])
+      let texts = requests.map(\.text)
       #expect(texts.allSatisfy { !$0.contains("queued screen") })
       await h.stop()
     }
@@ -212,7 +206,7 @@ extension InFlightWorkTests {
     @Test(arguments: Stop.allCases)
     fileprivate func aQuestionWaitingBehindACallIsNotSent(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness()
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       let asked = try await h.journaledSuggestion()
       await h.startTriage(of: try await h.journal.record(Fixtures.observation(at: h.clock.date)))
       let waiting = Task { await h.askFollowUp(about: asked, question: "why") }
@@ -230,7 +224,7 @@ extension InFlightWorkTests {
     @Test(arguments: Stop.allCases)
     fileprivate func aQuestionBeingBuiltIsNotSent(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness()
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       let asked = try await h.journaledSuggestion()
       await h.startTriage(of: try await h.journal.record(Fixtures.observation(at: h.clock.date)))
       let waiting = Task { await h.askFollowUp(about: asked, question: "why") }
@@ -257,7 +251,7 @@ extension InFlightWorkTests {
     @Test func pauseExpiresAHeldSuggestionAheadOfTheStream() async throws {
       let h = try await MentorLoopTests.Harness()
       await h.setTalkingBack(true)
-      await h.client.enqueue(json: yes)
+      await h.client.enqueueTriage(worthALook: true)
       await h.client.enqueue(json: suggestion)
       await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 2)
 
@@ -271,7 +265,7 @@ extension InFlightWorkTests {
       let h = try await MentorLoopTests.Harness()
       if talkingBack { await h.setTalkingBack(true) }
       await h.client.setDelay(.seconds(1))
-      await h.client.enqueue(json: yes)
+      await h.client.enqueueTriage(worthALook: true)
       await h.client.enqueue(json: suggestion)
       h.send(.observation(Fixtures.observation(at: h.clock.date)))
       await h.clock.waitForSleepers()
@@ -309,7 +303,7 @@ extension InFlightWorkTests {
     @Test(arguments: [Stop.pauseThenResume, .withdrawalThenAllow, .deleteEverything])
     fileprivate func aScreenCapturedAfterwardsIsSentAsUsual(stop: Stop) async throws {
       let h = try await MentorLoopTests.Harness()
-      await h.client.enqueue(json: no)
+      await h.client.enqueueTriage(worthALook: false)
       try await h.apply(stop)
       h.clock.advance(by: .milliseconds(1))
       await h.observe(Fixtures.observation(id: 1, at: h.clock.date), expectCalls: 1)

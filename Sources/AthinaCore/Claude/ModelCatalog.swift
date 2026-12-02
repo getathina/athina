@@ -8,6 +8,8 @@ public struct ClaudeModel: Equatable, Sendable, Identifiable {
     case messages
     /// OpenAI's Responses API.
     case responses
+    /// TypeSafe's System One API, which answers typed questions.
+    case systemOne
   }
 
   /// The model id the provider takes, sent in a request.
@@ -42,16 +44,19 @@ public struct ClaudeModel: Equatable, Sendable, Identifiable {
   public var priceKey: String { PriceTable.key(for: id, provider: provider) }
 }
 
-/// The models offered in Settings, for each provider.
+/// The models offered in Settings, for each provider, and the one that
+/// answers triage.
 ///
 /// Ids, capabilities and prices were checked against each provider's own
 /// documentation on `PriceTable.defaultCheckedOn`: Anthropic's models and
 /// pricing pages, OpenAI's Codex model list and API pricing page, and OpenCode
-/// Zen's model and pricing tables (opencode.ai/docs/zen).
+/// Zen's model and pricing tables (opencode.ai/docs/zen). Jev's were checked
+/// later, on the date its entry gives.
 public enum ModelCatalog {
   // MARK: Anthropic
 
-  /// Claude Haiku 4.5, the default triage model.
+  /// Claude Haiku 4.5, the cheapest Anthropic model, which Test Connection
+  /// asks.
   public static let haiku45 = ClaudeModel(
     id: "claude-haiku-4-5-20251001",
     displayName: "Claude Haiku 4.5",
@@ -63,13 +68,13 @@ public enum ModelCatalog {
     displayName: "Claude Sonnet 5",
     supportsEffort: true
   )
-  /// Claude Opus 5, the default mentor and understanding model.
+  /// Claude Opus 5, the default understanding model.
   public static let opus5 = ClaudeModel(
     id: "claude-opus-5",
     displayName: "Claude Opus 5",
     supportsEffort: true
   )
-  /// Claude Opus 5.5, the next Opus, priced below Opus 5.
+  /// Claude Opus 5.5, the default mentor model, priced below Opus 5.
   public static let opus55 = ClaudeModel(
     id: "claude-opus-5-5",
     displayName: "Claude Opus 5.5",
@@ -84,9 +89,6 @@ public enum ModelCatalog {
 
   /// Every Anthropic model, in the order the price table lists them.
   public static let all: [ClaudeModel] = [haiku45, sonnet5, opus5, opus55, fable51]
-  /// Models offered for the triage tier: the cheap default plus every
-  /// effort-capable model, so extra-high effort is reachable there too.
-  public static let triageChoices: [ClaudeModel] = [haiku45, sonnet5, opus5, opus55, fable51]
   /// Models offered for the mentor tier.
   public static let mentorChoices: [ClaudeModel] = [sonnet5, opus5, opus55, fable51]
   /// Models offered for the understanding refresh.
@@ -99,13 +101,14 @@ public enum ModelCatalog {
 
   // MARK: OpenAI
 
-  /// GPT-6 Luna, OpenAI's most efficient Codex model, the default triage
-  /// model on OpenAI.
+  /// GPT-6 Luna, OpenAI's most efficient Codex model, which Test Connection
+  /// asks on OpenAI.
   public static let gpt6Luna = gpt("gpt-6-luna", "GPT-6 Luna", provider: .openAI)
-  /// GPT-6 Sol, the Codex model OpenAI recommends, the default mentor and
-  /// understanding model on OpenAI.
+  /// GPT-6 Sol, the Codex model OpenAI recommends, the default understanding
+  /// model on OpenAI.
   public static let gpt6Sol = gpt("gpt-6-sol", "GPT-6 Sol", provider: .openAI)
-  /// GPT-6 Astra, OpenAI's most capable Codex model.
+  /// GPT-6 Astra, OpenAI's most capable Codex model, the default mentor model
+  /// on OpenAI.
   public static let gpt6Astra = gpt("gpt-6-astra", "GPT-6 Astra", provider: .openAI)
 
   /// Every OpenAI model, cheapest first.
@@ -113,7 +116,7 @@ public enum ModelCatalog {
 
   // MARK: OpenCode Zen
 
-  /// Claude Haiku 4.5 at OpenCode Zen, the default triage model there.
+  /// Claude Haiku 4.5 at OpenCode Zen.
   public static let zenHaiku45 = ClaudeModel(
     id: "claude-haiku-4-5",
     displayName: "Claude Haiku 4.5",
@@ -160,6 +163,23 @@ public enum ModelCatalog {
     ClaudeModel(id: id, displayName: name, supportsEffort: true, provider: .openCode)
   }
 
+  // MARK: TypeSafe
+
+  /// Jev 1.14, TypeSafe's decision model, which answers every triage call
+  /// whichever provider is chosen.
+  ///
+  /// Pinned rather than `jev-latest`, since triage's thresholds are read
+  /// against its probabilities (`MentorPrompts.worthALookThreshold`). Its id
+  /// and price were checked against TypeSafe's model list
+  /// (docs.typesafe.ai/models) on 2026-11-11.
+  public static let jev = ClaudeModel(
+    id: "jev-1.14.0",
+    displayName: "Jev 1.14",
+    supportsEffort: false,
+    provider: .typeSafe,
+    api: .systemOne
+  )
+
   // MARK: Lookup
 
   /// Every model at `provider`.
@@ -168,22 +188,35 @@ public enum ModelCatalog {
     case .anthropic: all
     case .openAI: openAI
     case .openCode: openCode
+    case .typeSafe: [jev]
     }
+  }
+
+  /// The model Test Connection asks at `provider`: the cheapest it lists at
+  /// the default prices, since the call only proves the key works.
+  public static func connectionTestModel(for provider: ModelProvider) -> ClaudeModel {
+    func rate(_ model: ClaudeModel) -> Double {
+      guard let price = PriceTable.defaults.price(for: model.priceKey) else { return .infinity }
+      return price.inputPerMillion + price.outputPerMillion
+    }
+    return models(for: provider).sorted { rate($0) < rate($1) }[0]
   }
 
   /// The models `provider` offers for `tier`.
   ///
-  /// Every model triages and refreshes the understanding; the mentor tier,
-  /// which judges the whole picture, leaves out each provider's cheapest.
+  /// Triage is always Jev, at TypeSafe. Every model refreshes the
+  /// understanding; the mentor tier, which judges the whole picture, leaves
+  /// out each provider's cheapest.
   public static func choices(for tier: ModelTier, provider: ModelProvider) -> [ClaudeModel] {
     switch (provider, tier) {
-    case (.anthropic, .triage), (.anthropic, .test): triageChoices
+    case (_, .triage): [jev]
+    case (_, .test): [connectionTestModel(for: provider)]
     case (.anthropic, .mentor), (.anthropic, .followUp): mentorChoices
     case (.anthropic, .understanding): understandingChoices
     case (.openAI, .mentor), (.openAI, .followUp): [gpt6Sol, gpt6Astra]
     case (.openCode, .mentor), (.openCode, .followUp):
       Array(openCodeClaude.dropFirst()) + Array(openCodeGPT.dropFirst())
-    case (_, .triage), (_, .understanding), (_, .test): models(for: provider)
+    case (_, .understanding), (.typeSafe, _): models(for: provider)
     }
   }
 
@@ -271,7 +304,7 @@ public struct PriceTable: Codable, Equatable, Sendable {
     checkedOn: defaultCheckedOn,
     prices: anthropicDefaults.merging(openAIDefaults) { first, _ in first }.merging(
       openCodeDefaults
-    ) { first, _ in first }
+    ) { first, _ in first }.merging(typeSafeDefaults) { first, _ in first }
   )
 
   private static func price(
@@ -309,6 +342,12 @@ public struct PriceTable: Codable, Equatable, Sendable {
       ("claude-fable-5-1", price(10, 50, cacheWrite: 12.50, cacheRead: 0.25)),
     ]).map { (key(for: $0.0, provider: .openCode), $0.1) }
   )
+
+  /// Jev's price: input only, since TypeSafe does not charge for output
+  /// and has no prompt cache.
+  private static let typeSafeDefaults: [String: ModelPrice] = [
+    ModelCatalog.jev.priceKey: price(0.042, 0, cacheWrite: 0, cacheRead: 0)
+  ]
 
   private static let anthropicDefaults: [String: ModelPrice] = [
     ModelCatalog.haiku45.id: ModelPrice(

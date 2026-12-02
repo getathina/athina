@@ -11,10 +11,10 @@ public struct MentorshipContext: Codable, Equatable, Sendable, Identifiable {
   public var id: UUID
   /// A short name, for example "building web apps".
   ///
-  /// Also the label the triage model answers with, so it must be unique and
+  /// Also the option Jev picks in triage, so it must be unique and
   /// readable.
   public var name: String
-  /// An optional longer description, sent to the triage model with the name.
+  /// An optional longer description, sent to Jev with the name.
   public var detail: String
 
   private enum CodingKeys: String, CodingKey {

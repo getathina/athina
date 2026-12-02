@@ -1,7 +1,8 @@
 import Foundation
 
 /// One recorded model call, as one JSON file: the request exactly as it was
-/// built (system blocks, messages with any image, output format, model), the
+/// built (for a Messages call its system blocks, messages with any image,
+/// output format and model; for a TypeSafe call its state and questions), the
 /// response as Athina decodes it or the error, and the call's identity, usage,
 /// latency, and cost.
 ///
@@ -11,26 +12,37 @@ import Foundation
 /// `ReplayClaudeClient` serves these without the network; see docs/replay.md.
 public struct CallFixture: Equatable, Sendable {
   /// The file format this code reads and writes.
+  ///
+  /// A TypeSafe call is marked with `"api": "systemone"`; a file without the
+  /// field is a Messages call, as every file before TypeSafe calls was.
   public static let format = 1
+
+  /// What was asked and what came back, in the shape of the API that was
+  /// called.
+  public enum Exchange: Equatable, Sendable {
+    /// A Messages call, to the chosen provider.
+    case messages(MessagesRequest, Result<MessagesResponse, ClaudeClientError>)
+    /// A System One call, to TypeSafe's Jev.
+    case systemOne(JevRequest, Result<JevResponse, ClaudeClientError>)
+  }
 
   /// Which kind of call this was and the prompt version that built it.
   ///
-  /// A replay serves a fixture to calls of the same kind and refuses it as
-  /// stale when the versions differ.
+  /// A replay serves a fixture to calls of the same kind and API, and refuses
+  /// it as stale when the versions differ.
   public var identity: CallIdentity
   /// When the call started, stamped so file names sort in the order the calls
   /// were made (`CallFixtureFiles.recordingStamp(at:after:)`).
   public var recordedAt: Date
-  /// The request exactly as the loop built it.
-  public var request: MessagesRequest
-  /// The response as Athina decoded it, or the error the call ended in.
-  public var result: Result<MessagesResponse, ClaudeClientError>
+  /// The request exactly as the loop built it, and the response as Athina
+  /// decoded it or the error the call ended in.
+  public var exchange: Exchange
   /// Seconds the call took when it was recorded.
   public var latency: TimeInterval
   /// Estimated dollars when it was recorded.
   public var cost: Double
 
-  /// Creates a fixture from a call's parts.
+  /// Creates a fixture of a Messages call from its parts.
   public init(
     identity: CallIdentity,
     recordedAt: Date,
@@ -39,31 +51,87 @@ public struct CallFixture: Equatable, Sendable {
     latency: TimeInterval,
     cost: Double
   ) {
+    self.init(
+      identity: identity,
+      recordedAt: recordedAt,
+      exchange: .messages(request, result),
+      latency: latency,
+      cost: cost
+    )
+  }
+
+  /// Creates a fixture from a call's parts.
+  public init(
+    identity: CallIdentity,
+    recordedAt: Date,
+    exchange: Exchange,
+    latency: TimeInterval,
+    cost: Double
+  ) {
     self.identity = identity
     self.recordedAt = recordedAt
-    self.request = request
-    self.result = result
+    self.exchange = exchange
     self.latency = latency
     self.cost = cost
   }
 
+  /// A Messages call's request, or nil for a TypeSafe call.
+  public var request: MessagesRequest? {
+    guard case .messages(let request, _) = exchange else { return nil }
+    return request
+  }
+
+  /// A Messages call's response or error, or nil for a TypeSafe call.
+  public var result: Result<MessagesResponse, ClaudeClientError>? {
+    guard case .messages(_, let result) = exchange else { return nil }
+    return result
+  }
+
+  /// A TypeSafe call's request, or nil for a Messages call.
+  public var jevRequest: JevRequest? {
+    guard case .systemOne(let request, _) = exchange else { return nil }
+    return request
+  }
+
+  /// A TypeSafe call's response or error, or nil for a Messages call.
+  public var jevResult: Result<JevResponse, ClaudeClientError>? {
+    guard case .systemOne(_, let result) = exchange else { return nil }
+    return result
+  }
+
+  /// Whether this is a TypeSafe call.
+  public var isSystemOne: Bool { jevRequest != nil }
+
   /// The model the request asked for.
-  public var model: String { request.model }
+  public var model: String {
+    switch exchange {
+    case .messages(let request, _): request.model
+    case .systemOne(let request, _): request.model
+    }
+  }
 
   /// The response's usage, or zero for an error.
-  public var usage: Usage { (try? result.get().usage) ?? Usage() }
+  public var usage: Usage {
+    switch exchange {
+    case .messages(_, let result): (try? result.get().usage) ?? Usage()
+    case .systemOne(_, let result): (try? result.get().usage) ?? Usage()
+    }
+  }
 }
 
 extension CallFixture: Codable {
   private enum CodingKeys: String, CodingKey {
-    case format, kind, promptVersion, recordedAt, model, usage, latency, cost, request, response,
-      error
+    case format, api, kind, promptVersion, recordedAt, model, usage, latency, cost, request,
+      response, error
   }
+
+  /// The `api` a TypeSafe call's file carries.
+  static let systemOneAPI = "systemone"
 
   /// Decodes a fixture file.
   ///
-  /// Throws for any format but `format`, and for a file with neither a response
-  /// nor an error.
+  /// Throws for any format but `format`, for an `api` this code does not
+  /// know, and for a file with neither a response nor an error.
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     let format = try container.decode(Int.self, forKey: .format)
@@ -80,16 +148,38 @@ extension CallFixture: Codable {
       promptVersion: try container.decode(Int.self, forKey: .promptVersion)
     )
     recordedAt = try container.decode(Date.self, forKey: .recordedAt)
-    request = try container.decode(MessagesRequest.self, forKey: .request)
-    if let response = try container.decodeIfPresent(MessagesResponse.self, forKey: .response) {
-      result = .success(response)
-    } else if let error = try container.decodeIfPresent(ClaudeClientError.self, forKey: .error) {
-      result = .failure(error)
-    } else {
-      throw DecodingError.dataCorruptedError(
+    let error = try container.decodeIfPresent(ClaudeClientError.self, forKey: .error)
+    func missing() -> DecodingError {
+      DecodingError.dataCorruptedError(
         forKey: .response,
         in: container,
         debugDescription: "a fixture needs a response or an error"
+      )
+    }
+    switch try container.decodeIfPresent(String.self, forKey: .api) {
+    case nil:
+      let request = try container.decode(MessagesRequest.self, forKey: .request)
+      if let response = try container.decodeIfPresent(MessagesResponse.self, forKey: .response) {
+        exchange = .messages(request, .success(response))
+      } else if let error {
+        exchange = .messages(request, .failure(error))
+      } else {
+        throw missing()
+      }
+    case CallFixture.systemOneAPI:
+      let request = try container.decode(JevRequest.self, forKey: .request)
+      if let response = try container.decodeIfPresent(JevResponse.self, forKey: .response) {
+        exchange = .systemOne(request, .success(response))
+      } else if let error {
+        exchange = .systemOne(request, .failure(error))
+      } else {
+        throw missing()
+      }
+    case let other?:
+      throw DecodingError.dataCorruptedError(
+        forKey: .api,
+        in: container,
+        debugDescription: "unknown api \(other)"
       )
     }
     latency = try container.decode(TimeInterval.self, forKey: .latency)
@@ -108,10 +198,20 @@ extension CallFixture: Codable {
     try container.encode(usage, forKey: .usage)
     try container.encode(latency, forKey: .latency)
     try container.encode(cost, forKey: .cost)
-    try container.encode(request, forKey: .request)
-    switch result {
-    case .success(let response): try container.encode(response, forKey: .response)
-    case .failure(let error): try container.encode(error, forKey: .error)
+    switch exchange {
+    case .messages(let request, let result):
+      try container.encode(request, forKey: .request)
+      switch result {
+      case .success(let response): try container.encode(response, forKey: .response)
+      case .failure(let error): try container.encode(error, forKey: .error)
+      }
+    case .systemOne(let request, let result):
+      try container.encode(CallFixture.systemOneAPI, forKey: .api)
+      try container.encode(request, forKey: .request)
+      switch result {
+      case .success(let response): try container.encode(response, forKey: .response)
+      case .failure(let error): try container.encode(error, forKey: .error)
+      }
     }
   }
 }
