@@ -18,11 +18,15 @@ struct AthinaApp: App {
   @Environment(\.openSettings)
   private var openSettings
 
-  private let state = AppState.shared
+  private let state: AppState
 
   init() {
     // Before AppKit reads the command line as it finishes launching.
     LaunchArguments.keepFromOpeningAsDocuments()
+    // Before anything reads the live files, as `AppState` does when it is
+    // made: the data folder Athina kept becomes Owlside's.
+    _ = LaunchDataMove.outcome
+    state = AppState.shared
   }
 
   var body: some Scene {
@@ -261,6 +265,40 @@ enum LaunchArguments {
   }
 }
 
+/// What this launch did about the data folder the app kept while it was
+/// called Athina (`DataFolderMove`), decided once, before anything reads the
+/// live files.
+@MainActor
+enum LaunchDataMove {
+  /// A replay's files are its own and a snapshot render reads no data, so
+  /// neither moves anything.
+  static let outcome: DataFolderMove.Outcome = {
+    guard !ModelClientMode(arguments: CommandLine.arguments).isOffline, !Snapshots.isActive
+    else { return .nothingToMove }
+    let outcome = DataFolderMove.run()
+    if let note = outcome.note {
+      if outcome.needsAttention {
+        AppState.log.error("data folder: \(note, privacy: .public)")
+      } else {
+        AppState.log.notice("data folder: \(note, privacy: .public)")
+      }
+    }
+    return outcome
+  }()
+
+  /// Says on screen why the launch stops, since a launch from Finder has
+  /// nobody reading standard error.
+  static func explainStop(_ note: String) {
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    alert.messageText = "Owlside did not start"
+    alert.informativeText = note
+    alert.addButton(withTitle: "Quit")
+    AppActivation.request()
+    alert.runModal()
+  }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationWillFinishLaunching(_ notification: Notification) {
     // Chosen before any scene is built, so the Settings window opens on it.
@@ -274,6 +312,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // A live launch whose data is still in the folder Athina kept must not
+    // run on an empty journal in its place: it says why, and the next launch
+    // tries the move again.
+    if LaunchDataMove.outcome.stopsLaunch, let note = LaunchDataMove.outcome.note {
+      FileHandle.standardError.write(Data(LaunchReport.didNotStart(note).line.utf8))
+      LaunchDataMove.explainStop(note)
+      exit(2)
+    }
     // A replay that must not run says so and goes, rather than running
     // on something nobody asked for: a --settings file that is not
     // settings, or a data directory it could not hold. A replay is

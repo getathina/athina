@@ -73,7 +73,7 @@ expand_tilde() {
 # Models, `mentor.hourlySpendCap` in the live settings.json, clamped as
 # `MentorSettings.validated()` clamps it, and its default when unset.
 spend_cap() {
-	local file="$HOME/Library/Application Support/athina/settings.json" cap=""
+	local file="$HOME/Library/Application Support/owlside/settings.json" cap=""
 	if [ -f "$file" ]; then
 		cap="$(plutil -extract mentor.hourlySpendCap raw -o - "$file" 2>/dev/null || true)"
 	fi

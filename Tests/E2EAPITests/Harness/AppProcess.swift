@@ -85,7 +85,8 @@
       let template = try String(contentsOf: configuration.sandboxProfile, encoding: .utf8)
       try template
         .replacingOccurrences(of: "__LIVE_SUPPORT__", with: Configuration.liveData[0].path)
-        .replacingOccurrences(of: "__LEGACY_SUPPORT__", with: Configuration.liveData[1].path)
+        .replacingOccurrences(of: "__ATHINA_SUPPORT__", with: Configuration.liveData[1].path)
+        .replacingOccurrences(of: "__LEGACY_SUPPORT__", with: Configuration.liveData[2].path)
         .write(to: profile, atomically: true, encoding: .utf8)
       let log = evidence.appendingPathComponent("app.log")
       FileManager.default.createFile(atPath: log.path, contents: nil)

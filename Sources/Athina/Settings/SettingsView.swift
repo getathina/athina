@@ -442,6 +442,14 @@ struct JournalSection: View {
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
         }
+        // Where this launch found the data Athina kept, when that is worth
+        // saying: a refusal is the person's to settle.
+        let move = LaunchDataMove.outcome
+        if let note = move.note {
+          StatusLabel(note, kind: move.needsAttention ? .warning : .info)
+            .textSelection(.enabled)
+            .accessibilityIdentifier("journal.dataFolderMove")
+        }
         if let stats = state.journalStats {
           LabeledContent("Size", value: Formatting.bytes(stats.usedBytes))
           LabeledContent("Contents") {

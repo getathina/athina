@@ -486,9 +486,10 @@ launched for these requests, failed at 2.05 seconds there.
   TextEdit the harness started is then quit by its pid (`quit`), not signalled:
   one stopped by a signal right after the sweep can still bring the swept
   documents back, its saved window state not yet caught up.
-- **A sandbox** denies the real `~/Library/Application Support/athina`, the
-  `mentor` folder beside it that the app kept before the rename, and all
-  outbound network, so no run can reach live data or make a live call.
+- **A sandbox** denies the real `~/Library/Application Support/owlside`, the
+  `athina` and `mentor` folders beside it that the app kept under its earlier
+  names, and all outbound network, so no run can reach live data or make a
+  live call.
 - **Cleanup runs on failure**, through a trap on the real screen and in each
   API-tier test's own ending: helpers, taps, staged apps, the app itself, the
   preferences, the control directory, and the scratch home. `clean` leaves a run that

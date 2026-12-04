@@ -93,7 +93,7 @@
 - **Recordings** are the one exception, and only when the app is launched with
   `--record`: each call's whole request, screen text and screenshot included,
   and its answer are written to a file on this Mac
-  (`~/Library/Application Support/athina/recordings` unless another directory is
+  (`~/Library/Application Support/owlside/recordings` unless another directory is
   given, mode 0700, files 0600). The key the call went with is never written,
   and any Anthropic key visible in the screen text is redacted, though not
   inside the screenshot. Deleting that directory deletes them; Delete Everything does not. A
@@ -130,7 +130,7 @@
   replay launch removes its whole per-launch directory instead, once that
   directory has gone unwritten for longer than the thumbnail window (see
   [Replays side by side](replay.md#replays-side-by-side)).
-- **Delete `~/Library/Application Support/athina/replay` yourself if you ran a
+- **Delete `~/Library/Application Support/owlside/replay` yourself if you ran a
   replay on a build before this one.** Those builds kept one shared
   `journal.sqlite` there, holding thumbnails and recognized text from your real
   screen, and nothing ages it now: no launch opens it, so retention never runs
@@ -145,6 +145,16 @@
 - The journal directory is created with mode 0700. Owlside makes every one of
   them itself, the live one and each replay's, so there is no path someone
   else chose for a journal to land in.
+- **Athina's data becomes Owlside's in place.** The app kept its data in
+  `~/Library/Application Support/athina` while it was called Athina. The first
+  live launch since renames that folder to `owlside`, in one step that happens
+  whole or not at all (`DataFolderMove`). Nothing is copied, so no second copy
+  is left for retention and Delete Everything to miss. While Athina still has
+  the journal open, or a replay is running in either folder, the launch stops
+  and says so, with nothing changed. When both folders already hold data,
+  Owlside uses `owlside`, leaves `athina` as it is, and says so in Settings >
+  Privacy, since only the person can say which to keep. A replay and a
+  snapshot render never move anything.
 
 ## Consent
 

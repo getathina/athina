@@ -36,9 +36,11 @@ API_SCENARIO_DIR="$ROOT/Tests/E2EAPITests/Scenarios"
 API_BUILD="$ROOT/.build/e2e-api"
 
 # The owner's real data, which every run is sandboxed away from: where the app
-# keeps it now, and the folder it kept while it was called Mentor, which stays
-# on the owner's Mac.
-LIVE_SUPPORT="$HOME/Library/Application Support/athina"
+# keeps it now, the folder it kept while it was called Athina, which the first
+# live launch renames, and the one it kept while it was called Mentor, which
+# stays on the owner's Mac.
+LIVE_SUPPORT="$HOME/Library/Application Support/owlside"
+ATHINA_SUPPORT="$HOME/Library/Application Support/athina"
 LEGACY_SUPPORT="$HOME/Library/Application Support/mentor"
 PREFS_DOMAIN="com.ahcarpenter.athina"
 
@@ -424,8 +426,8 @@ new_home() {
 	rm -rf "$dest"
 	cp -c -R "$WARM_HOME" "$dest" || die "could not clone the warm home into $dest"
 	# Start from an empty journal and settings; the caches are what we keep.
-	rm -rf "$dest/Library/Application Support/athina"
-	mkdir -p "$dest/Library/Application Support/athina"
+	rm -rf "$dest/Library/Application Support/owlside"
+	mkdir -p "$dest/Library/Application Support/owlside"
 }
 
 # The settings a replay starts from. Two things matter beyond the timings: the
@@ -439,7 +441,7 @@ new_home() {
 seed_settings() {
 	local home="$1" overrides="${2:-}" folder
 	[ -n "$overrides" ] || overrides='{}'
-	folder="$home/Library/Application Support/athina"
+	folder="$home/Library/Application Support/owlside"
 	mkdir -p "$folder"
 	jq --argjson overrides "$overrides" '. * $overrides' "$SETTINGS_SEED" >"$folder/settings.json" \
 		|| die "could not write the settings from $SETTINGS_SEED and $overrides"
@@ -470,7 +472,8 @@ launch_athina() {
 	# `8>&- 9>&-` here and on every helper started in the background: the
 	# locks' descriptors (lib/lock.sh) stay with the harness, so nothing that
 	# outlives a killed run can keep a lock.
-	sed -e "s#__LIVE_SUPPORT__#$LIVE_SUPPORT#" -e "s#__LEGACY_SUPPORT__#$LEGACY_SUPPORT#" "$E2E_DIR/lib/isolate.sb" >"$profile"
+	sed -e "s#__LIVE_SUPPORT__#$LIVE_SUPPORT#" -e "s#__ATHINA_SUPPORT__#$ATHINA_SUPPORT#" \
+		-e "s#__LEGACY_SUPPORT__#$LEGACY_SUPPORT#" "$E2E_DIR/lib/isolate.sb" >"$profile"
 	env CFFIXED_USER_HOME="$home" HOME="$home" \
 		sandbox-exec -f "$profile" "$APP_BINARY" "${args[@]}" \
 		>>"$RUN_DIR/app.log" 2>&1 8>&- 9>&- &

@@ -276,7 +276,7 @@ then, so a wrong one fails before anything is built.
 
 A released copy is the same app as a development build: bundle identifier
 `com.ahcarpenter.athina`, no sandbox, so the same
-`~/Library/Application Support/athina`, the same preferences and the same
+`~/Library/Application Support/owlside`, the same preferences and the same
 keychain items. It shares the live journal, settings and bill with `make
 run-live`, so do not run both: `make run-live` refuses to start while a live
 Owlside runs,

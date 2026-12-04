@@ -11,7 +11,7 @@ public struct SettingsStore: Sendable {
     self.url = url
   }
 
-  /// `~/Library/Application Support/athina/settings.json`, or the same file
+  /// `~/Library/Application Support/owlside/settings.json`, or the same file
   /// in another data directory (see `LaunchFiles`).
   public static func defaultURL(in directory: URL = AppPaths.supportDirectory()) -> URL {
     directory.appendingPathComponent("settings.json")
@@ -48,10 +48,13 @@ public struct SettingsStore: Sendable {
   }
 }
 
-/// Where Athina keeps its files.
+/// Where Owlside keeps its files.
 public enum AppPaths {
   /// The application support directory's name.
-  public static let directoryName = "athina"
+  public static let directoryName = "owlside"
+  /// The name it had while the app was called Athina, which the first live
+  /// launch since renames to `directoryName` (`DataFolderMove`).
+  public static let athinaDirectoryName = "athina"
   /// The bundle identifier of the direct and development builds, and the one
   /// a process running from no app bundle (`swift run`, tests) goes by.
   public static let defaultBundleIdentifier = "com.ahcarpenter.athina"
@@ -77,10 +80,16 @@ public enum AppPaths {
   /// The service the API key's keychain item is saved under.
   public static var keychainService: String { bundleIdentifier }
 
-  /// The live data directory, `athina` in Application Support, which holds
+  /// The live data directory, `owlside` in Application Support, which holds
   /// the journal and settings.
   public static func supportDirectory() -> URL {
     applicationSupport().appendingPathComponent(directoryName, isDirectory: true)
+  }
+
+  /// The data directory the app kept while it was called Athina, `athina` in
+  /// Application Support.
+  public static func athinaSupportDirectory() -> URL {
+    applicationSupport().appendingPathComponent(athinaDirectoryName, isDirectory: true)
   }
 
   private static func applicationSupport() -> URL {

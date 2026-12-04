@@ -397,7 +397,7 @@
     /// callout never lands on his work, the triage gate at its 5 second floor, and, unless
     /// `consented` is false, an Allow on the consent page.
     private static func seed(_ home: URL, from settings: URL, consented: Bool) throws {
-      let support = home.appendingPathComponent("Library/Application Support/athina")
+      let support = home.appendingPathComponent("Library/Application Support/owlside")
       try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
       let seeded = support.appendingPathComponent("settings.json")
       guard !consented else {
