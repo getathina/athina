@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/getathina/owlside/compare/v0.3.0...v0.4.0) (2026-12-04)
+
+
+### Features
+
+* call the app and its mentor Owlside in everything people see ([#209](https://github.com/getathina/owlside/issues/209)) ([372c9c5](https://github.com/getathina/owlside/commit/372c9c5a59c28e87b4d57de1f692c2b2ebbc7d70))
+
 ## [0.3.0](https://github.com/getathina/athina/compare/v0.2.3...v0.3.0) (2026-12-02)
 
 
