@@ -50,12 +50,14 @@ Releases are not yet notarized by Apple, so the first open takes one extra step.
 
 Requires macOS 26 or later, on Apple silicon or Intel, an API key from Anthropic, OpenAI or OpenCode, and one from [TypeSafe](https://typesafe.ai) for the quick look at each new screen.
 
-1. Download `Athina-<version>.dmg` from the [latest release](https://github.com/getathina/owlside/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
-2. Open the disk image and drag Athina, as the app is still named on disk, onto Applications.
-3. Open Athina. macOS says it cannot check it: choose **Done**.
-4. Go to System Settings > Privacy & Security, choose **Open Anyway** next to Athina, and confirm.
+1. Download `Owlside-<version>.dmg` from the [latest release](https://github.com/getathina/owlside/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
+2. Open the disk image and drag Owlside onto Applications.
+3. Open Owlside. macOS says it cannot check it: choose **Done**.
+4. Go to System Settings > Privacy & Security, choose **Open Anyway** next to Owlside, and confirm.
 
-Repeat steps 3 and 4 after each update, and choose **Always Allow** when macOS asks whether Athina may read its saved keys. Permissions carry over. See [Unsigned releases](./docs/releasing.md#unsigned-releases).
+Repeat steps 3 and 4 after each update, and choose **Always Allow** when macOS asks whether Owlside may read its saved keys. Permissions carry over. See [Unsigned releases](./docs/releasing.md#unsigned-releases).
+
+**Coming from Athina?** Owlside is its new name, and the new app does not replace the old one in Applications: quit Athina and move it to the Trash before step 2. Your data, keys and permissions carry over. If Athina opened at login, add Owlside in System Settings > General > Login Items.
 
 ## Quickstart
 
