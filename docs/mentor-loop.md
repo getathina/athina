@@ -291,7 +291,10 @@ question again.
 
 When the key is released, `TranscriptMatcher` reads the whole utterance,
 lowercased, without punctuation, and with filler words such as "please"
-trimmed from the ends. "Tell me more", "not now", and "never for this" (and
+and the app's name trimmed from the ends: "Owlside", however recognition
+writes it ("owl side", or "outside" at the start), and the earlier names
+Athina and Mentor. Recognition is told to expect "Owlside", which no
+dictionary has. "Tell me more", "not now", and "never for this" (and
 close variants: "more", "later", "no thanks", "never again", "don't show this
 again") perform that answer; "never mind", "close it", and "got it" close the
 toast. Anything else becomes one follow-up question to the mentor tier: the

@@ -17,12 +17,19 @@ public enum TranscriptMatcher {
     case question(String)
   }
 
+  /// The names a person may call the app by, which the recognizer is told
+  /// to listen for, since none is in its vocabulary.
+  public static let appNames = ["Owlside"]
+
   /// Words that may surround an answer without changing it.
   ///
-  /// Both names the app has had are here: someone who used it as Mentor still
-  /// says that.
+  /// The app's name is here, and both names it had before: someone who used it
+  /// as Mentor or Athina still says those. "outside" is how recognition often
+  /// hears "Owlside", so it is a filler on the left only, like "now".
   static let fillers: Set<String> = [
     "please",
+    "owlside",
+    "outside",
     "athina",
     "mentor",
     "hey",
@@ -41,8 +48,12 @@ public enum TranscriptMatcher {
   ]
 
   /// Fillers that make sense on the left of an answer only ("now" would
-  /// eat the end of "not now").
-  static let leadingOnlyFillers: Set<String> = ["now"]
+  /// eat the end of "not now", and someone asking about "outside" means it).
+  static let leadingOnlyFillers: Set<String> = ["now", "outside"]
+
+  /// Names recognition can split into two words, joined back into the one
+  /// the fillers list.
+  static let splitNames: [(parts: [String], name: String)] = [(["owl", "side"], "owlside")]
 
   static let phrases: [(SuggestionFeedback, [String])] = [
     (
@@ -132,7 +143,7 @@ public enum TranscriptMatcher {
 
   /// Nil when nothing usable was heard.
   public static func match(_ transcript: String) -> Match? {
-    let words = normalized(transcript)
+    let words = joiningSplitNames(normalized(transcript))
     guard !words.isEmpty else { return nil }
     let core = trimmed(words)
     guard !core.isEmpty else { return nil }
@@ -156,6 +167,23 @@ public enum TranscriptMatcher {
       }
     }
     return String(scalars).split(separator: " ").map(String.init)
+  }
+
+  /// `words` with each name recognition split in two ("owl side") joined
+  /// back into one word ("owlside").
+  static func joiningSplitNames(_ words: [String]) -> [String] {
+    var joined: [String] = []
+    var index = words.startIndex
+    while index < words.endIndex {
+      if let split = splitNames.first(where: { words[index...].starts(with: $0.parts) }) {
+        joined.append(split.name)
+        index += split.parts.count
+      } else {
+        joined.append(words[index])
+        index += 1
+      }
+    }
+    return joined
   }
 
   /// Drops filler words from both ends, never from the middle.

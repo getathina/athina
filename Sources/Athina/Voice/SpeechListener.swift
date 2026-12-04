@@ -331,6 +331,8 @@ private final class MicrophoneRecording: SpeechRecording {
     request.shouldReportPartialResults = true
     request.requiresOnDeviceRecognition = true
     request.taskHint = .dictation
+    // "Owlside" is in no dictionary, so recognition is told to expect it.
+    request.contextualStrings = TranscriptMatcher.appNames
     // Both callbacks below run on the framework's own threads, so they are
     // `@Sendable`: a closure written here would otherwise be inferred to
     // be main-actor isolated, and the runtime traps on entry off the main
