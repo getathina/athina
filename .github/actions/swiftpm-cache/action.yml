@@ -30,16 +30,24 @@ runs:
       run: |
         toolchain="$({ xcodebuild -version; swift --version 2>&1; } | shasum -a 256 | cut -c1-16)"
         echo "id=$toolchain" >> "$GITHUB_OUTPUT"
+    - name: Name the checkout path
+      id: workspace
+      # The compiler records absolute paths in its module cache and refuses a
+      # cache built under another one, so a build from another checkout path,
+      # such as before the repository was renamed, is never restored.
+      shell: bash
+      run: echo "id=$(printf '%s' "$GITHUB_WORKSPACE" | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
     - name: Restore the SwiftPM build
       # The key's last part is the sources, so a run of the same sources, such as
       # a rerun or a change to the workflows only, restores that exact cache and
       # saves none. Otherwise the newest cache of the same job, toolchain and
       # package manifest is restored (a pull request's own before main's), and
-      # this run saves its own when it succeeds. A new manifest or toolchain
-      # starts empty.
+      # this run saves its own when it succeeds. A new manifest, toolchain or
+      # checkout path starts empty: the path comes right after the prefix, so no
+      # restore key matches a cache from before it was part of the key.
       uses: actions/cache@v6
       with:
         path: .build
-        key: swiftpm-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**', 'Tests/**') }}
+        key: swiftpm-at-${{ steps.workspace.outputs.id }}-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**', 'Tests/**') }}
         restore-keys: |
-          swiftpm-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-
+          swiftpm-at-${{ steps.workspace.outputs.id }}-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-
