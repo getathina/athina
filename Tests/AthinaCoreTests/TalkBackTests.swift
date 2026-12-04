@@ -45,6 +45,36 @@ import Testing
     #expect(TranscriptMatcher.match(transcript) == nil)
   }
 
+  /// The app's name, however recognition writes it, and its earlier names
+  /// may open or close an answer.
+  @Test(arguments: [
+    ("Owlside, not now.", SuggestionFeedback.notNow),
+    ("hey owlside tell me more", .tellMeMore),
+    ("Owl side, never for this.", .never),
+    ("got it, owl side", .dismissed),
+    ("Outside, not now.", .notNow),
+    ("Athina, never again", .never),
+    ("mentor, close it", .dismissed),
+  ])
+  func theAppsNamesAroundAnAnswerLeaveIt(transcript: String, feedback: SuggestionFeedback) {
+    #expect(TranscriptMatcher.match(transcript) == .answer(feedback))
+  }
+
+  /// "outside" is dropped only from the start, where the name would be.
+  ///
+  /// At the end it is a word the person meant. Alone, like the name alone, it
+  /// is nothing to act on.
+  @Test func outsideIsTheNameOnlyAtTheStart() {
+    #expect(TranscriptMatcher.match("not now outside") == .question("not now outside"))
+    #expect(TranscriptMatcher.match("Outside") == nil)
+    #expect(TranscriptMatcher.match("Owlside") == nil)
+    #expect(
+      TranscriptMatcher.joiningSplitNames(["hey", "owl", "side", "owl"]) == [
+        "hey", "owlside", "owl",
+      ]
+    )
+  }
+
   @Test func fillersAreTrimmedFromTheEndsOnly() {
     #expect(TranscriptMatcher.trimmed(["please", "not", "now", "please"]) == ["not", "now"])
     // "now" is a filler on the left only, so "not now" survives.
