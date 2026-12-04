@@ -93,7 +93,7 @@ body:
       description: |
         Turn on Settings > Advanced > Enable debug panel and open it. Paste or
         attach what it shows about the problem: the status bar (mode,
-        permission state, last and next capture), the Mentor loop card, and
+        permission state, last and next capture), the Little Owl card, and
         the Model Calls entries around the time it happened. A screenshot
         works; crop out screen content you would not share.
   - type: textarea

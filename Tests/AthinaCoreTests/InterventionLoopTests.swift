@@ -632,7 +632,7 @@ struct InterventionLoopTests {
     #expect(status.lastMentor?.outcome == .error)
     #expect(
       status.lastMentor?.detail
-        == "the mentor reply had a risk suggestion with an empty title or body"
+        == "Little Owl's reply had a risk suggestion with an empty title or body"
     )
     #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
     #expect(try await h.journal.recentEvents(limit: 5).allSatisfy { $0.kind != .suggested })

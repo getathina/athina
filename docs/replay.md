@@ -40,7 +40,7 @@ mentor call that raises the first toast in the committed set was recorded at
 harness](e2e.md)). `recorded`, the default, names the usual, so `make run` still
 looks like a live session. The flag on a live or recording launch is refused,
 like the clock flags: nothing there is replayed, and the menu's Refused line,
-the Mentor card, and the log say why. A value other than `immediate` or
+the Little Owl card, and the log say why. A value other than `immediate` or
 `recorded` is refused in the same places, and the replay keeps the recorded
 latency. `ReplayLatencyMode` (`Sources/AthinaCore/System/ReplayLatencyMode.swift`)
 is the rule, under test.
@@ -63,7 +63,7 @@ Nothing about a replay can be mistaken for a live call:
 
 - the menu bar shows **Replay** beside the mark, and the menu says where the
   answers come from and that nothing is billed;
-- the debug panel's status bar and Mentor card carry a Replay badge, the card
+- the debug panel's status bar and Little Owl card carry a Replay badge, the card
   lists the fixtures by kind with their directory, and every replayed row in
   the model call log is tagged Replay and shows "not billed";
 - every replayed call is journaled in `model_calls` with `replayed = 1` and a
@@ -73,7 +73,7 @@ Nothing about a replay can be mistaken for a live call:
 
 If the fixtures cannot be loaded, or the command line is contradictory (for
 example `--record` with `--replay`), every call is refused with the reason,
-which shows in the menu, the Mentor card, and the call log. The app never falls
+which shows in the menu, the Little Owl card, and the call log. The app never falls
 back to live calls.
 
 **Stale fixtures.** Each fixture carries the `MentorPrompts.version` it was
@@ -130,7 +130,7 @@ open -n build/Athina.app --args --replay <dir> --time-scale 60 --advance-clock 1
   build serves none, so a script cannot move its clock; the
   Advance field still does. It exits 0 once the clock moved, 1 when the replay
   refused the interval, and 2 when no replay answered.
-- The debug panel's Mentor card has an **Advance** field (accessibility label
+- The debug panel's Little Owl card has an **Advance** field (accessibility label
   "Advance clock"): type an interval and press Return, and the clock moves
   ahead at once, as if that much time went by with the Mac awake in the mode
   Athina is in; the seconds since the last input are the system's, so moving
@@ -146,11 +146,11 @@ replay ever reads another's journal, so a faster clock in one never moves
 another's.
 
 The menu bar and the debug panel's Replay badges read **Replay 60x** while the
-clock is scaled, and the menu's Clock line and the Mentor card's Clock field
+clock is scaled, and the menu's Clock line and the Little Owl card's Clock field
 say how fast it runs, how far it was moved ahead, and, in the card, the date it
 reads. A launch that asked for a replay it could not start keeps the replay's
 files, and so its clock. Either flag on a live or recording launch is
-refused: the app runs on real time, and the menu, the Mentor card, and the log
+refused: the app runs on real time, and the menu, the Little Owl card, and the log
 say why, so a live or recording run can never use a controlled clock. A replay
 given a flag value it cannot use says why in the same places, and runs on its
 own clock at real time with nothing added ahead, which the Advance field and
@@ -210,7 +210,7 @@ of them disturbs another or the live app:
   that file's excluded apps.
 - **`--settings` applies only to a replay.** On a live or recording launch it
   is refused, like the clock flags: the app uses the live files, and the menu,
-  the Mentor card, and the log say why. The live app's files never move.
+  the Little Owl card, and the log say why. The live app's files never move.
 - **Launching never quits another Athina.** `make run` replaces only the
   replay its lane (`LANE`, default `replay`) launched from this checkout, and
   finds that instance exactly: the launch carries a unique `--launch-token`,
@@ -273,7 +273,7 @@ the working directory (which is `/` for an app started with `open`);
 `make record RECORD_DIR=...` passes an absolute path. Before the first call
 the app creates the directory and writes and removes a probe file there; if
 that fails, every call is refused with the reason, which shows in the menu,
-the Mentor card, and the call log, so a recording that could write nothing
+the Little Owl card, and the call log, so a recording that could write nothing
 never spends anything. Those refused calls are journaled as live errors that
 cost nothing, not as replays. The menu bar shows **Recording** beside the mark
 while it runs. Deleting the app's own recordings directory,

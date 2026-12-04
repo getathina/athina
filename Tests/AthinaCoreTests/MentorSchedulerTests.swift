@@ -507,7 +507,7 @@ enum Fixtures {
     #expect(hold.outcome == .error)
     #expect(
       hold.detail(title: " ")
-        == "the mentor reply had a risk suggestion with an empty title or body"
+        == "Little Owl's reply had a risk suggestion with an empty title or body"
     )
   }
 

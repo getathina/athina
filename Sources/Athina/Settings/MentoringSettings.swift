@@ -1,7 +1,7 @@
 import AthinaCore
 import SwiftUI
 
-/// The Mentoring pane: the kinds of work Athina mentors in, how its
+/// The Little Owl pane: the kinds of work Athina mentors in, how its
 /// suggestions are shown, and the kinds of suggestion turned off with Never
 /// for This.
 struct MentoringSettings: View {

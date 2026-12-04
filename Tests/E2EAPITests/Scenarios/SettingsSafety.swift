@@ -7,7 +7,7 @@
     /// A context, a Never for This rule or an excluded app removed in Settings comes back with
     /// Undo, VoiceOver hears each, and Restore Defaults keeps the apps the person excluded.
     ///
-    /// Settings > Mentoring: a context is added through the New Context sheet, its Remove button
+    /// Settings > Little Owl: a context is added through the New Context sheet, its Remove button
     /// removes it, a row under the list offers Undo, and Undo puts it back as it was. A rule made
     /// with Never for This on a suggestion is removed and put back the same way. Settings >
     /// Privacy: Keychain Access's Remove button takes it off the excluded apps, and Undo puts it
@@ -20,7 +20,7 @@
     @Test func `settings-undo`() async {
       await Run.scenario("settings-undo", arguments: ["--open", "settings:mentoring"]) { run in
         let control = run.control
-        let name = Target.identifier("contextEditor.name", in: "Mentoring")
+        let name = Target.identifier("contextEditor.name", in: "Little Owl")
         let contextNames = {
           try await control.setting("mentor.contexts").array?.compactMap {
             $0[path: "name"]?.string
@@ -34,12 +34,12 @@
           try await control.waitEvent("announcement", matching: ["text": text]) != nil
         }
 
-        guard try await control.waitWindow("Mentoring", timeout: 20) else {
-          throw AppProcess.Failure("Settings never opened on the Mentoring pane")
+        guard try await control.waitWindow("Little Owl", timeout: 20) else {
+          throw AppProcess.Failure("Settings never opened on the Little Owl pane")
         }
-        guard try await control.click(.identifier("contexts.addContext", in: "Mentoring")).ok,
+        guard try await control.click(.identifier("contexts.addContext", in: "Little Owl")).ok,
           try await control.click(name).ok,
-          try await control.type("deep work\r", in: "Mentoring").ok
+          try await control.type("deep work\r", in: "Little Owl").ok
         else { throw AppProcess.Failure("no context could be added") }
         run.check(
           "a context is added to remove",
@@ -50,12 +50,12 @@
         run.check(
           "the context's Remove button is pressed",
           true,
-          try await control.press(.label("Remove deep work", in: "Mentoring")).ok
+          try await control.press(.label("Remove deep work", in: "Little Owl")).ok
         )
         run.check("the context is removed", [], try await run.settled([], contextNames))
         run.check("VoiceOver hears the removal", true, try await announced("Removed deep work"))
-        try await run.picture("Mentoring", "context-removed")
-        let undoContext = Target.identifier("contexts.undoRemove", in: "Mentoring")
+        try await run.picture("Little Owl", "context-removed")
+        let undoContext = Target.identifier("contexts.undoRemove", in: "Little Owl")
         run.check("a row offers Undo", true, try await control.first(undoContext) != nil)
         run.check("a click on Undo lands", true, try await control.click(undoContext).ok)
         run.check(
@@ -80,17 +80,17 @@
         )
         run.check("Never for This makes a rule", 1, try await run.settled(1, rules))
         let ruleRemoveLabel = {
-          try await control.find(.everything(in: "Mentoring")).first {
+          try await control.find(.everything(in: "Little Owl")).first {
             $0.label.hasPrefix("Remove ") && $0.label.hasSuffix(" in TextEdit")
           }?
           .label ?? ""
         }
         guard try await run.settled(true, { try await !ruleRemoveLabel().isEmpty }) else {
-          throw AppProcess.Failure("the rule never showed in Settings > Mentoring")
+          throw AppProcess.Failure("the rule never showed in Settings > Little Owl")
         }
         let removeRuleLabel = try await ruleRemoveLabel()
         let ruleName = String(removeRuleLabel.dropFirst("Remove ".count))
-        let removeRule = Target.label(removeRuleLabel, in: "Mentoring")
+        let removeRule = Target.label(removeRuleLabel, in: "Little Owl")
         _ = try await control.scroll(removeRule)
         run.check(
           "the rule's Remove button is pressed",
@@ -103,7 +103,7 @@
           true,
           try await announced("Removed \(ruleName)")
         )
-        let undoRule = Target.identifier("mentoring.undoRemoveRule", in: "Mentoring")
+        let undoRule = Target.identifier("mentoring.undoRemoveRule", in: "Little Owl")
         _ = try await control.scroll(undoRule)
         run.check("a row offers Undo for the rule", true, try await control.first(undoRule) != nil)
         run.check("a click on the rule's Undo lands", true, try await control.click(undoRule).ok)
@@ -114,7 +114,7 @@
           try await announced("Restored \(ruleName)")
         )
 
-        guard try await control.click(.label("Privacy", in: "Mentoring")).ok,
+        guard try await control.click(.label("Privacy", in: "Little Owl")).ok,
           try await control.waitWindow("Privacy", timeout: 5)
         else { throw AppProcess.Failure("the Privacy pane never showed") }
         let before = try await excluded()

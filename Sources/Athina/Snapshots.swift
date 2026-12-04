@@ -168,7 +168,7 @@ enum Snapshots {
         AnyView(MentoringSettings().formStyle(.grouped)),
         state
       ),
-      // The Mentoring pane's contexts, on their own, in each state they can be in.
+      // The Little Owl pane's contexts, on their own, in each state they can be in.
       Spec("settings-contexts", pane, AnyView(SampleContextsSection()), state),
       Spec(
         "settings-contexts-empty",
@@ -773,7 +773,7 @@ extension AppState {
       pid: Self.samplePid,
       bundleID: "com.apple.dt.Xcode",
       appName: "Xcode",
-      windowTitle: "SensingPipeline.swift - mentor",
+      windowTitle: "SensingPipeline.swift - athina",
       windowFrame: CGRect(x: 0, y: 38, width: 1512, height: 944),
       focusedRole: "AXTextArea",
       focusedSubrole: nil,
@@ -844,7 +844,7 @@ extension AppState {
           kind: .windowSwitch,
           bundleID: "com.apple.dt.Xcode",
           appName: "Xcode",
-          detail: "SensingPipeline.swift - mentor"
+          detail: "SensingPipeline.swift - athina"
         )
       ),
       summary(
@@ -924,7 +924,7 @@ extension AppState {
               pid: 2,
               bundleID: "com.github.wez.wezterm",
               appName: "WezTerm",
-              windowTitle: "zsh - mentor"
+              windowTitle: "zsh - athina"
             ),
             frame: frame,
             textBlocks: [],
@@ -976,7 +976,7 @@ extension AppState {
     state.lastTranscript = TranscriptRecord(
       at: now.addingTimeInterval(-20),
       text: "does that work with tags as well",
-      handling: "asked the mentor"
+      handling: "asked Little Owl"
     )
     state.callLog = SampleSuggestions.calls(now: now)
     state.mentorStatus = MentorStatus(
@@ -1096,7 +1096,7 @@ extension AppState {
   static func sampleReplay() -> AppState {
     let directory = URL(fileURLWithPath: NSHomeDirectory())
       .appendingPathComponent(
-        "workspace/mentor/Tests/AthinaCoreTests/Fixtures/Replay",
+        "workspace/athina/Tests/AthinaCoreTests/Fixtures/Replay",
         isDirectory: true
       )
     let state = AppState(
@@ -1305,7 +1305,7 @@ struct StatusMessagesPreview: View {
   }
 }
 
-/// The Mentoring pane's contexts section in a form of its own, so each of its
+/// The Little Owl pane's contexts section in a form of its own, so each of its
 /// states renders at the size it needs.
 private struct SampleContextsSection: View {
   var body: some View {
@@ -1527,7 +1527,7 @@ enum SampleSuggestions {
           Understanding.Goal(
             goal: "Keep the phase-two loop's spend under a dollar an hour",
             evidence:
-              "The spend cap was edited twice and the call log is checked after each mentor call.",
+              "The spend cap was edited twice and the call log is checked after each Little Owl call.",
             confidence: 0.51
           ),
         ],
@@ -1557,7 +1557,7 @@ enum SampleSuggestions {
         timestamp: now.addingTimeInterval(-12),
         bundleID: "com.github.wez.wezterm",
         appName: "WezTerm",
-        windowTitle: "zsh - mentor",
+        windowTitle: "zsh - athina",
         category: .unwantedSideEffect,
         title: "tccutil reset will drop both grants, not just the stale one",
         body:
@@ -1588,7 +1588,7 @@ enum SampleSuggestions {
         timestamp: now.addingTimeInterval(-40),
         bundleID: "com.apple.dt.Xcode",
         appName: "Xcode",
-        windowTitle: "SensingPipeline.swift - mentor",
+        windowTitle: "SensingPipeline.swift - athina",
         category: .approach,
         title: "Read focus once per capture, not per step",
         body:
@@ -1618,7 +1618,7 @@ enum SampleSuggestions {
         timestamp: now.addingTimeInterval(-1500),
         bundleID: "com.github.wez.wezterm",
         appName: "WezTerm",
-        windowTitle: "zsh - mentor",
+        windowTitle: "zsh - athina",
         category: .shortcut,
         title: "swift test --filter runs one suite",
         body:
@@ -1676,7 +1676,7 @@ enum SampleSuggestions {
         timestamp: now.addingTimeInterval(-8000),
         bundleID: "com.apple.dt.Xcode",
         appName: "Xcode",
-        windowTitle: "Journal.swift - mentor",
+        windowTitle: "Journal.swift - athina",
         category: .correctness,
         title: "Retention deletes text before checking the size cap",
         body:
@@ -1734,7 +1734,7 @@ enum SampleSuggestions {
           question: "which file is that in",
           answer:
             """
-            The four full runs were in the terminal window titled zsh - mentor; the suite \
+            The four full runs were in the terminal window titled zsh - athina; the suite \
             you were editing is Tests/AthinaCoreTests/CaptureSchedulerTests.swift, so swift \
             test --filter CaptureSchedulerTests is the command.
             """,

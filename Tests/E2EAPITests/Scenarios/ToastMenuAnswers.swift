@@ -52,11 +52,11 @@
             atomically: true,
             encoding: .utf8
           )
-        let answer = rows.firstIndex { $0.hasPrefix("Mentor: ") }.map { rows[$0 + 1] }
+        let answer = rows.firstIndex { $0.hasPrefix("Little Owl: ") }.map { rows[$0 + 1] }
         run.check(
-          "the row under the mentor's spend names the model that answered the mentor call",
+          "the row under Little Owl's spend names the model that answered the Little Owl call",
           true,
-          answer.map { $0.hasPrefix("Last answer: Claude ") && $0.contains(" (Mentor), ") }
+          answer.map { $0.hasPrefix("Last answer: Claude ") && $0.contains(" (Little Owl), ") }
         )
         // Pictures kept as evidence: the toast shows what changes from run to run and moves on
         // its own, so it is no checkpoint (docs/ci.md "Checkpoints").

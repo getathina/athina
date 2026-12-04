@@ -67,7 +67,7 @@
   refreshes its understanding, so nothing about the screen goes to TypeSafe or
   to the provider; only a question about a suggestion already made still goes
   out.
-- With **only mentor inside these contexts** on, the declared context names and
+- With **Use Little Owl only inside these contexts** on, the declared context names and
   descriptions are the options of triage's context question, so they go to
   TypeSafe with every triage call. When triage places a moment inside one of
   them, the mentor call carries that one context's name and description so the

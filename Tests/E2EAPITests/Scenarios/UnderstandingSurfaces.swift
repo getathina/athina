@@ -90,7 +90,7 @@
           try await menuTitles("with-goal").contains("Goal: \(goal.prefix(40))")
         )
 
-        // The card sits under the Mentor loop card in the Now pane, below the fold.
+        // The card sits under the Little Owl card in the Now pane, below the fold.
         if try await !control.scroll(reset).ok { run.log("the card could not be scrolled to") }
         let card = try await windowTexts(panel, "card")
         try await run.picture(panel, "card")

@@ -92,7 +92,7 @@ particular to this app:
   app. The colour is a step stronger than macOS 26's vibrant secondary label
   there, so it keeps 4.5:1 as the glass darkens or lightens over a busier
   desktop.
-  The Suggestions window and Never for This in Settings > Mentoring mark each
+  The Suggestions window and Never for This in Settings > Little Owl mark each
   suggestion with the same tile and name its kind in words, and the Suggestions
   window lists suggestions under the day they were made.
 - **The callout is a click-through overlay** that draws its own frame, since
@@ -108,7 +108,7 @@ particular to this app:
   window titled by its pane, the last pane remembered, each pane a fixed-size
   grouped form that scrolls, made shorter on a screen that leaves less room so
   the window never runs past its bottom edge. General holds whether Athina offers suggestions
-  and talking back; Mentoring what it mentors in, how its suggestions show and
+  and talking back; Little Owl where it helps, how its suggestions show and
   what Never for This turned off; Privacy consent, the pause shortcut, excluded
   apps, the journal and the two permissions it needs to watch; Models the
   provider, the TypeSafe key for the first look, spend and models; Advanced the debug panel, then capture timing.
