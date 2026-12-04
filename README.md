@@ -24,7 +24,7 @@
   <img src="Resources/Mark/ReadmeIcon.png" alt="Owlside's app icon" width="128" height="128">
 </p>
 
-# What it is
+## What it is
 
 Think of Athena's owl. It sat on her shoulder and was legendary for it's ability to see further and help guide her strategy. This is that, except the owl sit's on your menu bar.
 
