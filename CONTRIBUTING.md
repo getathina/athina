@@ -44,7 +44,7 @@ with `--force` after a macOS upgrade (see
 ```sh
 make doctor                  # start here: names what this Mac is missing (Xcode, bash 4, gh, oxipng, shellcheck, the grants, the warm e2e home) and how to get each
 make                         # lists every command with its variables under it, grouped Everyday and Occasional
-make build                   # builds build/Athina.app, the development bundle (make all is the same)
+make build                   # builds build/Owlside.app, the development bundle (make all is the same)
 make run                     # builds and launches a replay: recorded fixtures, no network, no key, no spend (TIME_SCALE=60 runs its clock faster)
 make test                    # runs swift test, the replayed loop and the fixture freshness check included (FILTER=<name> for some tests, TARGETS=<names> for some test targets), then checks a build without the ControlAPI trait carries no control API, as CI's test check does
 make test-e2e                # runs the end-to-end scenarios, replays only (SCENARIO=<name>, JOBS=<n>; see docs/e2e.md)
@@ -88,7 +88,7 @@ work directly too. The bundle `make build` makes is a development one: it carrie
 the end-to-end harness's control API (the `ControlAPI` package trait, see [The
 control API](docs/e2e.md#the-control-api)), which a release never does.
 
-`Athina --snapshot <dir>` (`Sources/Athina/Snapshots.swift`) renders every
+`Owlside --snapshot <dir>` (`Sources/Athina/Snapshots.swift`) renders every
 window with sample data to PNG files (light and dark) without starting the
 pipeline or calling any model. It is how UI changes get checked without a
 person at the screen; it needs no permissions and never reads the keychain.
@@ -96,7 +96,7 @@ Each view renders in a borderless window placed
 below the desktop picture, where the window server still composites glass and
 controls and ScreenCaptureKit still captures it, so nothing appears on screen
 (the run puts no item in the menu bar either) and a tall Settings pane renders
-whole. Replay mode has renders of its own. `open -n build/Athina.app --args
+whole. Replay mode has renders of its own. `open -n build/Owlside.app --args
 --replay <dir> --open debug` (or `settings`, `settings:<pane>` for `general`,
 `mentoring`, `privacy`, `models`, or `advanced`,
 `history`, or `consent`, `permissions`, `model`, `ready` for that page of the

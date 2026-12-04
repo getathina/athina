@@ -29,8 +29,8 @@ import Testing
     )
   }
   private var out: URL { directory.appendingPathComponent("out", isDirectory: true) }
-  private var app: URL { out.appendingPathComponent("Athina.app/Contents/MacOS/Athina") }
-  private var appStamp: URL { out.appendingPathComponent("Athina.app.built") }
+  private var app: URL { out.appendingPathComponent("Owlside.app/Contents/MacOS/Owlside") }
+  private var appStamp: URL { out.appendingPathComponent("Owlside.app.built") }
 
   private let base = Date(timeIntervalSince1970: 1_790_000_000)
 

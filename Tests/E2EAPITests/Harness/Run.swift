@@ -431,7 +431,7 @@
         process.waitUntilExit()
         return String(decoding: data, as: UTF8.self)
       }
-      let binary = app.appendingPathComponent("Contents/MacOS/Athina")
+      let binary = app.appendingPathComponent("Contents/MacOS/Owlside")
       let digest = (try? Data(contentsOf: binary)).map {
         SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined().prefix(16)
       }

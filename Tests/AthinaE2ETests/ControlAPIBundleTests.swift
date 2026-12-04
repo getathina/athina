@@ -23,9 +23,9 @@ import Testing
 
   private let root = TemporaryDirectory.url
 
-  private var app: URL { root.appendingPathComponent("build/Athina.app", isDirectory: true) }
-  private var binary: URL { app.appendingPathComponent("Contents/MacOS/Athina") }
-  private var stamp: URL { root.appendingPathComponent("build/Athina.app.built") }
+  private var app: URL { root.appendingPathComponent("build/Owlside.app", isDirectory: true) }
+  private var binary: URL { app.appendingPathComponent("Contents/MacOS/Owlside") }
+  private var stamp: URL { root.appendingPathComponent("build/Owlside.app.built") }
   private var source: URL { root.appendingPathComponent("Sources/App.swift") }
   /// One line per stand-in scripts/bundle.sh run, with its arguments.
   private var builds: URL { root.appendingPathComponent("builds") }
@@ -86,8 +86,8 @@ import Testing
       source '\(Self.library)'
       RUN_DIR= ROOT='\(root.path)' APP='\(app.path)' APP_BINARY='\(binary.path)' \
       APP_BUILT='\(stamp.path)'
-      E2E_APP='\(root.path)/build/e2e/Athina.app' \
-      E2E_BINARY='\(root.path)/build/e2e/Athina.app/Contents/MacOS/Athina'
+      E2E_APP='\(root.path)/build/e2e/Owlside.app' \
+      E2E_BINARY='\(root.path)/build/e2e/Owlside.app/Contents/MacOS/Owlside'
       # Which bundle runs is what is tested here, not the hermetic copy
       # made from it, which needs a bundle codesign takes.
       ensure_e2e_app() { :; }

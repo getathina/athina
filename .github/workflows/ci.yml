@@ -234,7 +234,7 @@ jobs:
         # carries none (docs/e2e.md "The control API").
         run: |
           scripts/bundle.sh release
-          if scripts/check-no-control-api.sh build/Athina.app/Contents/MacOS/Athina; then
+          if scripts/check-no-control-api.sh build/Owlside.app/Contents/MacOS/Owlside; then
             echo "the development bundle should carry the control API" >&2
             exit 1
           fi

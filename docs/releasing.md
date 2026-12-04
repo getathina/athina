@@ -20,18 +20,21 @@ publishes a release for each version tag, which release-please makes (see
    identity, so library validation loads them.
 3. Submits the app to Apple's notary service, waits for the verdict, and
    staples the ticket to it.
-4. Packages it as `Athina-<version>.dmg`, the app beside a link to
+4. Packages it as `Owlside-<version>.dmg`, the app beside a link to
    Applications, signs the disk image, notarizes it, and staples it too; and
-   as `Athina-<version>.zip` holding the stapled app, with the SHA-256 of
-   both in `Athina-<version>-checksums.txt` (`shasum -a 256 -c` checks them).
+   as `Owlside-<version>.zip` holding the stapled app, with the SHA-256 of
+   both in `Owlside-<version>-checksums.txt` (`shasum -a 256 -c` checks them).
 5. Verifies what people download: `codesign --verify --deep --strict`, the
    hardened runtime flag and the exact entitlements, that the app inside the
    disk image and the zip is the one signed (the same code directory hash) and
    still verifies there, and Gatekeeper's
    `spctl` assessment of the app and the disk image as notarized Developer ID.
-6. Keeps `Athina-<version>.dSYM.zip`, the debug symbols of exactly that binary,
+6. Keeps `Owlside-<version>.dSYM.zip`, the debug symbols of exactly that binary,
    for reading crash reports, and Apple's notary logs.
-7. Writes `Athina-<version>-notes.md`: the version and build, install steps,
+7. Writes `Owlside-<version>-notes.md`: the version and build, install steps
+   (with what someone coming from Athina does: quit it and move it to the
+   Trash, since Owlside.app does not replace Athina.app, and add Owlside to
+   Login Items if Athina opened at login),
    any notes written by hand in `docs/release-notes/<version>.md` as they are,
    headings included, then the Conventional Commit titles since the previous
    release's tag, grouped as breaking changes, features, bug fixes,
@@ -154,14 +157,14 @@ To release from the Mac instead, or to rehearse one first:
    `refs/full-suite-passed/<sha>` on origin).
    Without it the build is a snapshot, as CI builds main.
 2. Check the release build itself end to end, in replay as always:
-   `ATHINA_E2E_APP=build/release/Athina.app scripts/e2e/athina-e2e run all`.
+   `ATHINA_E2E_APP=build/release/Owlside.app scripts/e2e/athina-e2e run all`.
    That covers the real-screen tier; step 1's check proves the build carries
    no control API, so each API-tier scenario reports `skip`, and the API tier
    runs on the development build of the same commit
    (`scripts/e2e/athina-e2e run all` without `ATHINA_E2E_APP`).
 3. To publish it yourself, make a GitHub Release of the disk image and the
    zip, for anyone who prefers it, with the checksums file and the debug
-   symbols, and `Athina-<version>-notes.md` as its notes, then push the
+   symbols, and `Owlside-<version>-notes.md` as its notes, then push the
    version's tag on that commit (`git tag v0.2.0 && git push origin v0.2.0`);
    CI then puts its own build's files in that release in place of yours, and
    leaves your notes.
@@ -195,7 +198,7 @@ runner:
   below it signs and notarizes; without them it builds signed ad hoc, as
   above, passes, and the job summary names the missing secrets. The job
   summary shows the notes, and the `release-build` artifact holds everything
-  in `build/release` but `Athina.app` itself, which the disk image and the
+  in `build/release` but `Owlside.app` itself, which the disk image and the
   zip hold.
 - **For a version tag** (`v1.2.3`), one release-please made, for which
   `.github/workflows/release-please.yml` calls this workflow (or it is run by
@@ -207,8 +210,8 @@ runner:
   the tag is on a commit on main, and builds with `ATHINA_RELEASE_TAG` set
   to the tag, so the build fails unless the tag is `v` and the version
   `Resources/Info.plist` sets, and verifies, and publishes a GitHub Release
-  named `Athina <version>` with the disk image, the zip, the checksums file
-  and the debug symbols, its notes `Athina-<version>-notes.md` without their
+  named `Owlside <version>` with the disk image, the zip, the checksums file
+  and the debug symbols, its notes `Owlside-<version>-notes.md` without their
   title line.
   It releases in one of two modes, by the secrets below:
   - **Signed**, with every secret: signed with the Developer ID, notarized
@@ -226,7 +229,7 @@ the same name. One made by hand keeps its own notes, so it works as it is.
 The draft release-please made, which it creates with its tag from the
 Conventional Commit titles, keeps its notes, its changelog entry, which stand
 in place of the build's list of the same titles (the Changes section) in
-`Athina-<version>-notes.md`; the rest of those notes go around them, so an
+`Owlside-<version>-notes.md`; the rest of those notes go around them, so an
 unsigned release still opens with how to open it, then the install steps,
 any notes written by hand, the changelog entry and the checksums. The same
 edit publishes it; once published it keeps its notes, as a release made by
@@ -244,7 +247,7 @@ signing](#code-signing)), and not notarized. Its notes open with what someone
 downloading it has to do:
 
 - **Open it the first time**, and after each update: Gatekeeper refuses an
-  app Apple has not notarized, so they open Athina.app, choose Done, then choose
+  app Apple has not notarized, so they open Owlside.app, choose Done, then choose
   Open Anyway next to it in System Settings > Privacy & Security and confirm.
 - **Allow the key again after each update**: the keychain trusts an ad-hoc
   app by its exact binary, so each new version asks once to read each saved
@@ -320,7 +323,7 @@ is signed by `make release` instead (see [Releasing](#releasing)).
 The keychain is stricter than TCC: for an app that is not Apple-signed it
 trusts a keychain item's readers by the hash of the exact binary, so the
 first time a rebuilt ad-hoc Owlside reads each saved API key, the provider's
-and TypeSafe's, macOS can show its "Athina wants to access key" prompt. The
+and TypeSafe's, macOS can show its "Owlside wants to access key" prompt. The
 app reads the keys off the main thread and keeps sensing behind the prompt, but makes no live call until it
 is answered. Always Allow adds that build to the item's list; Deny leaves the
 loop without that key until the next launch. A replay never reads a key, so it

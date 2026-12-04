@@ -217,7 +217,7 @@ window's permissions page, which opens at launch whenever one is missing, once
 the person has allowed it (see [Consent](#consent)), and from the menu's
 Permissions… at any time. The page explains before it asks: no
 system prompt appears when it opens. Each missing permission has one button. For
-the sensing pair it is Open System Settings, which registers the app, listed as Athina, in that
+the sensing pair it is Open System Settings, which registers the app, listed as Owlside, in that
 permission's System Settings list (macOS may show its own note pointing there)
 and opens the matching pane; the page shows live status and re-checks every
 second while open and when the app regains focus. The two optional permissions

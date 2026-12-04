@@ -87,7 +87,7 @@ public enum ControlMode: Equatable, Sendable {
       return
     }
     guard compiledIn else {
-      self = .refused("\(ControlMode.flag): this Athina was built without the control API")
+      self = .refused("\(ControlMode.flag): this Owlside was built without the control API")
       return
     }
     guard case .replay = clientMode else {

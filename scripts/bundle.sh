@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build Athina.app from the SwiftPM binary: no Xcode project needed.
+# Build Owlside.app from the SwiftPM binary: no Xcode project needed.
 #
 # Usage: scripts/bundle.sh [debug|release] [--universal] [--out <dir>] [--no-sign] [--no-control]
 #
 #   --universal   build for Apple silicon and Intel in one binary, as a release does
-#   --out <dir>   put Athina.app in <dir> instead of build/
+#   --out <dir>   put Owlside.app in <dir> instead of build/
 #   --no-sign     leave the bundle unsigned, for scripts/release.sh to sign
 #   --no-control  leave out the end-to-end harness's control API, as a release
 #                 does; every other bundle is a development one and carries it
@@ -41,7 +41,7 @@ while [ "$#" -gt 0 ]; do
     *) echo "usage: scripts/bundle.sh [debug|release] [--universal] [--out <dir>] [--no-sign] [--no-control]" >&2; exit 2 ;;
   esac
 done
-APP="$OUT_DIR/Athina.app"
+APP="$OUT_DIR/Owlside.app"
 # When the build of the bundle now in $APP started, for the e2e harness, which
 # rebuilds the bundle when a source file was saved after that. Stamped in a
 # file of this build's own when it starts, so a source saved during it is still
@@ -63,7 +63,7 @@ BIN="$(swift build "${build_args[@]}" --show-bin-path)/Athina"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Athina"
+cp "$BIN" "$APP/Contents/MacOS/Owlside"
 
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 # The asset catalog, compiled to Assets.car: Athina's AccentColor, which

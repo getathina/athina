@@ -20,9 +20,9 @@ import Testing
   private let root = FileManager.default.temporaryDirectory
     .appendingPathComponent("athina-hermetic-copy-\(UUID().uuidString)", isDirectory: true)
 
-  private var app: URL { root.appendingPathComponent("build/Athina.app", isDirectory: true) }
-  private var binary: URL { app.appendingPathComponent("Contents/MacOS/Athina") }
-  private var copy: URL { root.appendingPathComponent("build/e2e/Athina.app", isDirectory: true) }
+  private var app: URL { root.appendingPathComponent("build/Owlside.app", isDirectory: true) }
+  private var binary: URL { app.appendingPathComponent("Contents/MacOS/Owlside") }
+  private var copy: URL { root.appendingPathComponent("build/e2e/Owlside.app", isDirectory: true) }
 
   /// A bundle of the development identifier around a copy of a system tool.
   private func bundle() throws {
@@ -42,7 +42,7 @@ import Testing
     try fileManager.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: binary)
     let info: [String: Any] = [
       "CFBundleIdentifier": "com.ahcarpenter.athina",
-      "CFBundleExecutable": "Athina",
+      "CFBundleExecutable": "Owlside",
       "CFBundlePackageType": "APPL",
     ]
     try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -60,7 +60,7 @@ import Testing
       set -euo pipefail
       source '\(Self.library)'
       RUN_DIR= ROOT='\(root.path)' APP='\(app.path)' APP_BINARY='\(binary.path)'
-      E2E_APP='\(copy.path)' E2E_BINARY='\(copy.path)/Contents/MacOS/Athina'
+      E2E_APP='\(copy.path)' E2E_BINARY='\(copy.path)/Contents/MacOS/Owlside'
       ensure_e2e_app
       """,
     ]

@@ -350,7 +350,7 @@ public enum LaunchReport: Equatable, Sendable {
   /// How the app says a lane is not up. `scripts/launch.sh` waits on this,
   /// so it is the app's own word rather than merely something on stderr,
   /// which carries framework diagnostics too.
-  public static let didNotStartMarker = "Athina did not start: "
+  public static let didNotStartMarker = "Owlside did not start: "
 
   /// What a launch is once `AppState.start` has returned: up, unless the
   /// journal it has to write is unopenable.
@@ -367,7 +367,7 @@ public enum LaunchReport: Equatable, Sendable {
   /// beforehand.
   public var line: String {
     switch self {
-    case .started(let pid, let directory): "Athina started: pid \(pid) in \(directory.path)\n"
+    case .started(let pid, let directory): "Owlside started: pid \(pid) in \(directory.path)\n"
     case .didNotStart(let reason): "\(LaunchReport.didNotStartMarker)\(reason)\n"
     }
   }

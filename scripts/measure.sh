@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Sample the running Athina app's CPU and memory with top for a while.
+# Sample the running Owlside app's CPU and memory with top for a while.
 # Each line is the CPU share over the preceding interval (100 = one core),
 # not a lifetime average, so a launch burst does not colour later samples.
 # top prints all samples when it finishes, so lines are numbered, not timed.
 # Usage: [ATHINA_PID=<pid>] scripts/measure.sh [seconds] [interval]
-# With several Athinas running (another checkout's, a replay lane), name the
+# With several Owlsides running (another checkout's, a replay lane), name the
 # one to sample with ATHINA_PID (`make measure PID=<pid>`); the pid of a lane
 # launched with make is in build/<lane>.pid.
 set -euo pipefail
@@ -12,13 +12,13 @@ duration="${1:-60}"
 interval="${2:-2}"
 pid="${ATHINA_PID:-}"
 if [ -z "$pid" ]; then
-  running="$(pgrep -x Athina || true)"
+  running="$(pgrep -x Owlside || true)"
   if [ -z "$running" ]; then
-    echo "Athina is not running (make run, or make run-live SPEND=1)" >&2
+    echo "Owlside is not running (make run, or make run-live SPEND=1)" >&2
     exit 1
   fi
   if [ "$(echo "$running" | wc -l)" -gt 1 ]; then
-    echo "several Athinas are running (${running//$'\n'/ }); choose one with ATHINA_PID=<pid>" >&2
+    echo "several Owlsides are running (${running//$'\n'/ }); choose one with ATHINA_PID=<pid>" >&2
     exit 1
   fi
   pid="$running"

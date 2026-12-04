@@ -21,7 +21,7 @@ help:
 doctor: ## what this Mac is missing to build, test and check, and how to get each
 	@scripts/doctor.sh
 
-build: ## the app, build/Athina.app
+build: ## the app, build/Owlside.app
 	@scripts/bundle.sh $(CONFIG)
 ##= CONFIG=debug a debug build; release by default
 CONFIG ?= release
@@ -92,7 +92,7 @@ demo: ## record a demo GIF of the real screen replaying the committed fixtures, 
 
 measure: ## the running app's CPU and memory over 60 seconds
 	ATHINA_PID="$(PID)" scripts/measure.sh
-##= PID=<pid> the Athina to measure when several run
+##= PID=<pid> the Owlside to measure when several run
 
 release: ## the notarized download (docs/releasing.md)
 	scripts/release.sh
