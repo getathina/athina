@@ -57,24 +57,24 @@ public enum Permission: String, CaseIterable, Sendable, Identifiable {
     switch self {
     case .screenRecording:
       """
-      Lets Athina take a screenshot of the display you are working on when what you are doing \
+      Lets Owlside take a screenshot of the display you are working on when what you are doing \
       changes, and read its text on this Mac. Screenshots stay on this Mac. Only the latest one \
       is sent with a question about your screen, and Models settings can turn that off.
       """
     case .accessibility:
       """
-      Lets Athina read the title of the window in front and the text of the field you are \
+      Lets Owlside read the title of the window in front and the text of the field you are \
       working in, so it knows what you are working on and can outline the spot a suggestion \
       is about.
       """
     case .microphone:
       """
-      Lets Athina hear you while you hold the talk-back shortcut, and only then. Audio never \
-      leaves this Mac, and Athina does not store it.
+      Lets Owlside hear you while you hold the talk-back shortcut, and only then. Audio never \
+      leaves this Mac, and Owlside does not store it.
       """
     case .speechRecognition:
       """
-      Lets Athina turn what you say into text on this Mac; nothing you say leaves it. When you \
+      Lets Owlside turn what you say into text on this Mac; nothing you say leaves it. When you \
       ask a question, only its words are sent, as a typed question would be.
       """
     }

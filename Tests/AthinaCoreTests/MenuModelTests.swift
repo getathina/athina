@@ -60,8 +60,8 @@ import Testing
         "Permissions…",
         "Settings…",
         "-",
-        "About Athina",
-        "Quit Athina",
+        "About Owlside",
+        "Quit Owlside",
       ]
     )
   }
@@ -114,7 +114,7 @@ import Testing
   @Test func anItemOfTheMenuIsFound() {
     let model = MenuModel(state())
     #expect(model.target("Settings…") == .command(.openSettings(pane: nil)))
-    #expect(model.target("Quit Athina") == .command(.quit))
+    #expect(model.target("Quit Owlside") == .command(.quit))
   }
 
   @Test func aMissingStepIsRefusedByName() {

@@ -200,8 +200,8 @@ public struct MenuModel: Equatable, Sendable {
     // Athina has no app menu, so its menu carries the app menu's About and Quit.
     items += [
       .separator,
-      .command("About Athina", .about),
-      .command("Quit Athina", .quit, shortcut: .command("q")),
+      .command("About Owlside", .about),
+      .command("Quit Owlside", .quit, shortcut: .command("q")),
     ]
     self.items = items
   }

@@ -19,7 +19,7 @@ struct GeneralSettings: View {
         Toggle(isOn: $state.settings.mentor.enabled) {
           Text("Offer suggestions")
           Text(
-            "Athina points out a more helpful way to do what you are doing when it notices one."
+            "Owlside points out a more helpful way to do what you are doing when it notices one."
           )
         }
       }

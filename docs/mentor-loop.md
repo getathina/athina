@@ -1,6 +1,6 @@
 # Mentor loop
 
-Athina is built in layers. The **foundation** is a menu-bar app that senses
+Owlside is built in layers. The **foundation** is a menu-bar app that senses
 what you are doing (accessibility context plus low-cadence screen capture with
 on-device OCR), records it in a local journal (see
 [Architecture](architecture.md)), and, once turned on in Settings > Advanced,
@@ -9,7 +9,7 @@ doing. The **mentor loop** subscribes to that stream and asks Claude, in two
 tiers, whether there is a genuinely more helpful way to approach what you are
 doing; when there is, a small toast says so and learns from your answer. The
 **standing understanding** carries what you appear to be working toward from
-one call to the next, so Athina can look out for you: it calls out an approach
+one call to the next, so Owlside can look out for you: it calls out an approach
 that will not reach your goal, one that is slower than an alternative you have,
 or one that will reach it and bring a side effect you would not want.
 **Callouts and voice** let a suggestion point at the spot on screen it is about
@@ -77,7 +77,7 @@ each kept observation it runs, in order:
    auto-dismisses after `toastTimeout` (60 s;
    the countdown pauses while the pointer is over it). Closing it with the x,
    or a mouse-down in any other window or on the desktop, is journaled as
-   dismissed; a click on Athina's own menu bar item is not one, since it opens
+   dismissed; a click on Owlside's own menu bar item is not one, since it opens
    the menu that answers the toast. A timeout, or quitting the app with the
    toast still up, is journaled as expired. *Tell Me More* expands the full explanation above the
    button bar (scrolling past 300 points) and becomes *Show Less*; the three
@@ -178,7 +178,7 @@ that covers a recognized line lands exactly on that line's `screenRect`. The
 callout is then drawn only when every check passes, and the first failure is
 the recorded reason:
 
-- Athina is watching: while it is paused, idle, not allowed or behind an
+- Owlside is watching: while it is paused, idle, not allowed or behind an
   excluded app nothing is read to check a callout by (`CalloutAnchor.refusal`);
 - the region is inside the frame and at least a few pixels in each dimension;
 - the display the frame came from is still attached with the same bounds;
@@ -203,7 +203,7 @@ confirms the screen, and so does each capture the pipeline then drops as a
 near duplicate of it, because it drops one only when the picture, the window,
 and the focused text are all unchanged. Staleness counts from the latest
 confirmation, so a callout over a screen nobody touches stays up with its
-toast, through a follow-up question, until Athina goes idle, while one that
+toast, through a follow-up question, until Owlside goes idle, while one that
 nothing has confirmed for two minutes comes down. The callout also goes
 away whenever the toast does, for any reason. Menu > Show Last Suggestion
 re-shows the callout only when its anchor still passes.
@@ -215,7 +215,7 @@ click, key, or scroll. It draws a rounded box around the spot, a pointer
 stroke over a faint fill with a halo outside it, and the note's kind tile on
 its top-left corner, so the spot and the note it belongs to read as a pair.
 It draws no words: what it points at is the toast's to say, so nothing covers
-the lines around the spot. Athina's own windows are excluded from
+the lines around the spot. Owlside's own windows are excluded from
 capture, so the overlay never appears in a frame. Settings > Owlside > "Show
 callouts on screen" (on by default) turns callouts off; the Suggestions window
 records for each suggestion whether one was drawn, and the debug panel's
@@ -237,7 +237,7 @@ records, so pressing one there records it instead of running it.
 `ShortcutRecorder` puts that recorder in the panes. The package refuses, with
 its own alert that says why, a combination the system or the app's menu
 already uses (offering Use Anyway for a system one), and beeps at one without
-Control, Option or Command unless its key is a function key. Athina refuses
+Control, Option or Command unless its key is a function key. Owlside refuses
 the other shortcut's combination, and one with a key a shortcut cannot hold,
 under the recorder's label instead of in an alert: the recorder keeps what it
 had, the line says why and to choose another, and VoiceOver reads it. Delete or the field's clear button removes either shortcut, as
@@ -247,7 +247,7 @@ the package's resource bundle, which `scripts/bundle.sh` copies into the
 app.
 
 settings.json keeps each shortcut in the form every earlier build wrote
-(`HotKey`: the key's virtual key code and modifier bits of Athina's own), so
+(`HotKey`: the key's virtual key code and modifier bits of Owlside's own), so
 a saved shortcut keeps working and an older build still reads the file;
 `HotKey.shortcut` is the same combination as the package has it, and a test
 holds the two forms to the combination earlier builds registered. Every
@@ -313,14 +313,14 @@ pausing or Delete Everything withdraws it too, in no case journaling anything. T
 nothing with no suggestion to talk back to except a brief note in the toast
 area, which stays long enough to read (`ToastPlacement.noteDuration`), holds
 while the pointer is over it, and, when it names a next step such as granting
-a permission, stays until the next click, or the next key press while Athina
+a permission, stays until the next click, or the next key press while Owlside
 is allowed to watch and is watching (`ToastPlacement.noticesKeyPresses`: never
 before Allow, while paused or while an excluded app is in front, when no key
 is watched at all and only a click takes it down; only that a key went down is
 used, never which; presses in other apps count only with the Accessibility
-access Athina already has, never Input Monitoring); with no toast up the key brings the
+access Owlside already has, never Input Monitoring); with no toast up the key brings the
 most recent suggestion back to talk
-to. A question that got no answer says why in Athina's words (`UserFacing`),
+to. A question that got no answer says why in Owlside's words (`UserFacing`),
 with the journaled error as its tooltip. The history window shows the full exchange under each suggestion, and the
 debug panel's Owlside card shows the last transcript and what was done with it.
 
@@ -337,7 +337,7 @@ only brings that toast to the front and does not end its own exchange. The
 toast it brings back stays up until closed, as it always does. Otherwise the
 held suggestion is shown normally if it is at most 30 s old (the same staleness
 bound as a queued observation); otherwise, and
-whenever Athina is paused while one is held, it is journaled with the feedback
+whenever Owlside is paused while one is held, it is journaled with the feedback
 "Expired, never shown" and never put on screen, since the screen it describes
 is gone. While it is held, a suggestion is not listed in the Suggestions window
 nor brought back by Show Last Suggestion or a key press, from before its row
@@ -396,13 +396,13 @@ a held call with the `outOfContext` outcome.
 
 A mentor call used to see only the last ten minutes, so it could tell you a
 faster way to do the thing on screen but never whether that thing would get
-you where you were going. Athina now keeps a short record of the longer arc
+you where you were going. Owlside now keeps a short record of the longer arc
 and carries it from one call to the next.
 
 **What it contains.** The model writes it, in four parts: the **goals** the
 user appears to be working toward, most likely first, each with the evidence
 for it and a confidence; a condensed **timeline** of what has happened; the
-**mentor history**, what Athina has already said and how the user answered, so
+**mentor history**, what Owlside has already said and how the user answered, so
 it never repeats itself or re-raises something dismissed; and **open
 concerns** worth watching but not worth an interruption. `Understanding.swift`
 holds the type and the pure functions for bounding, rendering, and expiry.

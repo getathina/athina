@@ -146,7 +146,7 @@ struct SettingsSaveFailureSection: View {
   /// What the line says, and VoiceOver as it appears.
   static let sentence =
     """
-    Settings could not be saved on this Mac, so Athina opens with the earlier ones next time. \
+    Settings could not be saved on this Mac, so Owlside opens with the earlier ones next time. \
     Check that the disk has free space, then change a setting to try again.
     """
 
@@ -483,7 +483,7 @@ struct JournalSection: View {
     // Deleting is what the person just chose, so the confirming button
     // is the plain default and Cancel stays available.
     .confirmationDialog(
-      "Delete everything Athina has kept?",
+      "Delete everything Owlside has kept?",
       isPresented: $confirmClear,
       titleVisibility: .visible,
       actions: {
@@ -500,7 +500,7 @@ struct JournalSection: View {
         Text(
           """
           Every screenshot, screen text, event, suggestion, question and answer is deleted, \
-          along with Athina's understanding of what you are working toward. Your settings and \
+          along with Owlside's understanding of what you are working toward. Your settings and \
           saved key stay. You can't undo this action.
           """
         )
@@ -561,7 +561,7 @@ struct PrivacySettings: View {
         footer: {
           Text(
             """
-            Withdrawing stops all capturing and sending at once. What Athina has already kept \
+            Withdrawing stops all capturing and sending at once. What Owlside has already kept \
             stays until it expires or you delete it below.
             """
           )
@@ -668,7 +668,7 @@ struct PrivacySettings: View {
         footer: {
           Text(
             """
-            While one of these apps is in front, Athina captures nothing, reads no window or \
+            While one of these apps is in front, Owlside captures nothing, reads no window or \
             field, and keeps only a note that the app was excluded. Password fields in any app \
             are never read either.
             """
@@ -694,7 +694,7 @@ struct PrivacySettings: View {
   private func exclude(appAt url: URL) {
     guard let id = Bundle(url: url)?.bundleIdentifier else {
       let problem = """
-        \(ExcludedAppRow.name(ofAppAt: url)) has no bundle identifier, so Athina can't tell \
+        \(ExcludedAppRow.name(ofAppAt: url)) has no bundle identifier, so Owlside can't tell \
         when it is in front, and can't exclude it.
         """
       choiceProblem = problem
@@ -724,14 +724,14 @@ extension PrivacySettings {
   /// What the answer is and when it was given, or what not having one means.
   private var consentDetail: String {
     guard let consent = state.settings.consent(for: state.settings.mentor.provider) else {
-      return "Not asked yet. Athina captures nothing and sends nothing until you allow it."
+      return "Not asked yet. Owlside captures nothing and sends nothing until you allow it."
     }
     let when = consent.at.formatted(date: .abbreviated, time: .shortened)
     if state.settings.hasConsent { return "Allowed \(when)." }
     switch consent.answer {
     case .allowed:
-      return "Allowed \(when) to an earlier description of what is sent, so Athina asks again."
-    case .declined: return "Not allowed since \(when). Athina captures nothing and sends nothing."
+      return "Allowed \(when) to an earlier description of what is sent, so Owlside asks again."
+    case .declined: return "Not allowed since \(when). Owlside captures nothing and sends nothing."
     }
   }
 }

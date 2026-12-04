@@ -1409,7 +1409,7 @@ struct SampleMenuBarMarks: View {
 struct SampleToastNote: View {
   var body: some View {
     let model = ToastModel()
-    model.note = "Nothing to reply to yet: Athina has not made a suggestion."
+    model.note = "Nothing to reply to yet: Owlside has not made a suggestion."
     return VStack(spacing: 0) {
       ToastView(model: model) { _ in }
         .fixedSize(horizontal: false, vertical: true)
@@ -1492,7 +1492,7 @@ enum SampleSuggestions {
       name: "writing Swift",
       detail:
         """
-        Building the Athina app itself: Swift, SwiftUI, and the tests and build commands \
+        Building the Owlside app itself: Swift, SwiftUI, and the tests and build commands \
         around them.
         """
     ),
@@ -1516,7 +1516,7 @@ enum SampleSuggestions {
       content: Understanding(
         goals: [
           Understanding.Goal(
-            goal: "Get Athina's capture path fast enough to leave running all day",
+            goal: "Get Owlside's capture path fast enough to leave running all day",
             evidence:
               """
               Two hours in SensingPipeline.swift and CaptureScheduler.swift, repeated make \
@@ -1571,14 +1571,14 @@ enum SampleSuggestions {
           tccutil reset ScreenCapture com.ahcarpenter.athina removes the TCC record for that \
           service and bundle identifier outright. That does fix a grant bound to an old code \
           requirement, which is what you are after, but it also means the currently running \
-          Athina loses Screen Recording immediately and falls back to accessibility-only \
+          Owlside loses Screen Recording immediately and falls back to accessibility-only \
           mode until you approve it again in System Settings.\n\nIf the goal is only to \
-          re-bind the requirement, quit Athina first, run the reset, then launch the freshly \
+          re-bind the requirement, quit Owlside first, run the reset, then launch the freshly \
           signed build so the new grant is made against the bundle-identifier requirement \
           that scripts/bundle.sh writes.
           """,
         confidence: 0.78,
-        judgedGoal: "Get Athina's capture path fast enough to leave running all day",
+        judgedGoal: "Get Owlside's capture path fast enough to leave running all day",
         observationID: 128,
         model: "claude-opus-5",
         promptVersion: MentorPrompts.version

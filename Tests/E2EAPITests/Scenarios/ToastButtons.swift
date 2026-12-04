@@ -21,7 +21,7 @@
     @Test func `toast-buttons`() async {
       await Run.scenario("toast-buttons") { run in
         let control = run.control
-        let toast = "Athina suggestion"
+        let toast = "Owlside suggestion"
         let more = Target.identifier("toast.tellMeMore", in: toast)
         let toastUp = { (present: Bool) in
           try await control.waitWindow(toast, present: present, timeout: 5)
@@ -49,7 +49,7 @@
           .event["feedback"]
         }
         // Everything the note panel shows, once it is up.
-        let note = "Athina note"
+        let note = "Owlside note"
         let noteText = {
           guard try await control.waitWindow(note, timeout: 5) else { return "" }
           return try await control.find(.everything(in: note)).flatMap(\.texts)
@@ -69,12 +69,12 @@
         run.check(
           "VoiceOver hears the unasked suggestion's kind and app, after what it is saying",
           true,
-          unasked.hasPrefix("Athina, ") && unasked.contains(" in TextEdit: ")
+          unasked.hasPrefix("Owlside, ") && unasked.contains(" in TextEdit: ")
         )
         run.check(
           "VoiceOver hears once where the suggestion's answers are",
           true,
-          unasked.hasSuffix("Answer it from the Athina menu.")
+          unasked.hasSuffix("Answer it from the Owlside menu.")
         )
         // Pictures kept as evidence: the toast shows what changes from run to run and moves on
         // its own, so it is no checkpoint (docs/ci.md "Checkpoints").
@@ -143,7 +143,7 @@
         run.check(
           "VoiceOver hears the suggestion brought back on request at once",
           true,
-          asked.hasPrefix("Athina, ") && !asked.contains("Answer it from the Athina menu.")
+          asked.hasPrefix("Owlside, ") && !asked.contains("Answer it from the Owlside menu.")
         )
         run.check("a click on Never for This lands", true, try await press("toast.never"))
         run.check("Never for This is recorded", "never", try await recorded(suggestion, "never"))

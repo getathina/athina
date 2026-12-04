@@ -150,7 +150,7 @@ and pull requests' own runs want the same runners: a second run alongside
 would mostly wait for them, and a check still queued after 60 minutes fails
 like any other failure. Testing each pull request in its own run also keeps
 attribution precise, so a flaky screenshot job ejects only the pull request it
-ran for. Athina lands a handful of pull requests a day, so a run of roughly ten
+ran for. Owlside lands a handful of pull requests a day, so a run of roughly ten
 minutes each is fine.
 
 **The pull request title.** `pr-title` (`.github/workflows/pr-title.yml`)
@@ -613,7 +613,7 @@ alone. The pixel comparison with the runner's references stays in CI.
 
 ## Checkpoints
 
-A checkpoint is a picture of one of Athina's windows at a step of an API-tier
+A checkpoint is a picture of one of Owlside's windows at a step of an API-tier
 scenario, in a state `--snapshot`'s sample data cannot show: a pane after its
 switch was pressed, a sheet with a name typed into it. A scenario takes one
 with `run.checkpoint(<window>, <step>)`, which asks the control API's
@@ -666,7 +666,7 @@ under `sandbox-exec`: the runner image grants Accessibility to the job's
 shell, and an app exec'd from it inherits that grant, so the run could never
 catch a change that made the API tier need one; opened, the app is as
 untrusted as the hermetic copy is on a Mac. `--launch open` runs the app
-outside the sandbox, so the harness refuses it on a Mac that holds Athina
+outside the sandbox, so the harness refuses it on a Mac that holds Owlside
 data. The job does grant the hermetic copy's identifier Screen Recording, and
 only that, in the runner's TCC database, so a checkpoint is captured with
 ScreenCaptureKit, glass, title bar and toolbar included, as `snapshots`

@@ -26,9 +26,9 @@ final class ToastController {
   static let margin: CGFloat = 12
   /// The panel's title while it shows a suggestion, which VoiceOver reads and
   /// the control API finds the toast by.
-  static let suggestionTitle = "Athina suggestion"
+  static let suggestionTitle = "Owlside suggestion"
   /// The panel's title while it shows only a note.
-  static let noteTitle = "Athina note"
+  static let noteTitle = "Owlside note"
 
   var onAction: ((Int64, SuggestionFeedback) -> Void)?
   var onHover: ((Bool) -> Void)?
@@ -110,7 +110,7 @@ final class ToastController {
     var announcement = ToastController.announcement(for: suggestion)
     if !saidWhereAnswersAre {
       saidWhereAnswersAre = true
-      announcement += " Answer it from the Athina menu."
+      announcement += " Answer it from the Owlside menu."
     }
     Announce.post(announcement, priority: asked ? .high : .medium)
   }
@@ -119,7 +119,7 @@ final class ToastController {
   /// show.
   static func announcement(for suggestion: Suggestion) -> String {
     """
-    Athina, \(suggestion.category.label) in \(suggestion.appName): \(suggestion.title). \
+    Owlside, \(suggestion.category.label) in \(suggestion.appName): \(suggestion.title). \
     \(suggestion.body)
     """
   }
@@ -166,7 +166,7 @@ final class ToastController {
     case .listening where !previous.isListening:
       Announce.post("Listening")
     case .thinking where !previous.isThinking:
-      Announce.post("Athina is thinking")
+      Announce.post("Owlside is thinking")
     case .idle, .listening, .waiting, .thinking:
       break
     }
@@ -180,7 +180,7 @@ final class ToastController {
       latest.id != model.exchange.last?.id || latest.answer != model.exchange.last?.answer
     {
       Announce.post(
-        latest.answer.map { "Athina answered: \($0)" }
+        latest.answer.map { "Owlside answered: \($0)" }
           ?? ExchangeEntry.failure(latest, provider: provider),
         priority: .high
       )
@@ -730,8 +730,8 @@ struct ToastContent: View {
               .lineLimit(1)
               // A long app name is cut on screen; the whole line, with the
               // model's own category, is a hover away.
-              .help("Athina · \(source)")
-              .accessibilityLabel("Athina, \(kind.label), \(source)")
+              .help("Owlside · \(source)")
+              .accessibilityLabel("Owlside, \(kind.label), \(source)")
             Text(suggestion.title)
               .font(.title3.weight(.semibold))
               .fixedSize(horizontal: false, vertical: true)
@@ -798,10 +798,10 @@ struct ToastContent: View {
             case .waiting(let question):
               ThinkingRow(
                 question: question,
-                status: "Your question is next, once Athina finishes what it is asking."
+                status: "Your question is next, once Owlside finishes what it is asking."
               )
             case .thinking(let question):
-              ThinkingRow(question: question, status: "Athina is thinking…")
+              ThinkingRow(question: question, status: "Owlside is thinking…")
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -941,11 +941,11 @@ struct ExchangeEntry: View {
   var body: some View {
     ExchangeLine(speaker: "You", text: entry.question, secondary: true)
     if let answer = entry.answer {
-      ExchangeLine(speaker: "Athina", text: answer, secondary: false)
+      ExchangeLine(speaker: "Owlside", text: answer, secondary: false)
     } else {
       // The code's own words stay a hover away, for a bug report.
       ExchangeLine(
-        speaker: "Athina",
+        speaker: "Owlside",
         text: ExchangeEntry.failure(entry, provider: provider),
         secondary: true
       )

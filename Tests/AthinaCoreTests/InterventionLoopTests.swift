@@ -263,7 +263,7 @@ struct InterventionLoopTests {
     await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
     let suggestion = try await journaledSuggestion(h)
-    let couldNotRead = "Athina could not read the answer. Try asking again."
+    let couldNotRead = "Owlside could not read the answer. Try asking again."
 
     await h.client.enqueue(
       .success(

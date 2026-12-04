@@ -1185,7 +1185,7 @@ private struct ClockAdvanceField: View {
     .help(
       """
       Moves the replay's clock ahead at once, as if that much time went by with the Mac \
-      awake in the mode Athina is in: waits due in it end, and while watching it counts as \
+      awake in the mode Owlside is in: waits due in it end, and while watching it counts as \
       active use.
       """
     )

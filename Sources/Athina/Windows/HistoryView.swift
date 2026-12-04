@@ -101,7 +101,7 @@ private struct EmptyHistory: View {
         systemImage: "lightbulb",
         description: Text(
           """
-          When Athina notices a more helpful way to do something, the suggestion appears \
+          When Owlside notices a more helpful way to do something, the suggestion appears \
           here with your answer to it.
           """
         )
@@ -109,8 +109,8 @@ private struct EmptyHistory: View {
       )
     case .noConsent:
       unavailable(
-        "Athina Is Not Watching",
-        "Athina makes no suggestions until you allow it to watch the screen.",
+        "Owlside Is Not Watching",
+        "Owlside makes no suggestions until you allow it to watch the screen.",
         action: "Allow Watching…",
         command: .openConsent
       )
@@ -123,15 +123,15 @@ private struct EmptyHistory: View {
       )
     case .noAPIKey:
       unavailable(
-        "Athina Needs an API Key",
-        "Athina makes suggestions once an \(state.settings.mentor.provider.name) API key is saved in Models settings.",
+        "Owlside Needs an API Key",
+        "Owlside makes suggestions once an \(state.settings.mentor.provider.name) API key is saved in Models settings.",
         action: "Add API Key…",
         command: .openSettings(pane: SettingsPane.models.rawValue)
       )
     case .noTriageKey:
       unavailable(
-        "Athina Needs a TypeSafe Key",
-        "Athina makes suggestions once a TypeSafe API key is saved in Models settings.",
+        "Owlside Needs a TypeSafe Key",
+        "Owlside makes suggestions once a TypeSafe API key is saved in Models settings.",
         action: "Add TypeSafe Key…",
         command: .openSettings(pane: SettingsPane.models.rawValue)
       )
@@ -139,7 +139,7 @@ private struct EmptyHistory: View {
       unavailable(
         "Spend Limit Reached",
         """
-        This hour's spend limit is reached, so Athina makes no suggestions until \
+        This hour's spend limit is reached, so Owlside makes no suggestions until \
         \(until.formatted(date: .omitted, time: .shortened)).
         """,
         action: "Open Models Settings…",
@@ -378,10 +378,10 @@ struct SuggestionDetail: View {
               ForEach(exchange) { entry in
                 exchangeLine("You", entry.question, at: entry.timestamp)
                 if let answer = entry.answer {
-                  exchangeLine("Athina", answer, at: nil)
+                  exchangeLine("Owlside", answer, at: nil)
                 } else {
                   exchangeLine(
-                    "Athina",
+                    "Owlside",
                     ExchangeEntry.failure(entry, provider: state.settings.mentor.provider),
                     at: nil
                   )

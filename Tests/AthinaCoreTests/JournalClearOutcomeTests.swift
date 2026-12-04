@@ -9,7 +9,7 @@ import Testing
   @Test func deletingEverythingSaysSo() {
     let outcome = JournalClearOutcome.cleared
     #expect(outcome.deletedEverything)
-    #expect(outcome.sentence == "Everything Athina had kept was deleted.")
+    #expect(outcome.sentence == "Everything Owlside had kept was deleted.")
     #expect(outcome.detail == nil)
   }
 
@@ -22,8 +22,8 @@ import Testing
     #expect(
       outcome.sentence
         == """
-        Nothing was deleted, since Athina could not open what it keeps on this Mac. Quit and \
-        reopen Athina, then try again.
+        Nothing was deleted, since Owlside could not open what it keeps on this Mac. Quit and \
+        reopen Owlside, then try again.
         """
     )
     #expect(outcome.detail == reason)
@@ -36,7 +36,7 @@ import Testing
     let reason = "SQLite error 10: disk I/O error"
     let outcome = JournalClearOutcome.failed(reason)
     #expect(!outcome.deletedEverything)
-    #expect(outcome.sentence == "Athina could not delete everything it has kept. Try again.")
+    #expect(outcome.sentence == "Owlside could not delete everything it has kept. Try again.")
     #expect(outcome.detail == reason)
   }
 }

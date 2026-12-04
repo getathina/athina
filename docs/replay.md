@@ -1,6 +1,6 @@
 # Iterating without the network
 
-Working on Athina needs no live call to Anthropic, OpenAI, OpenCode or
+Working on Owlside needs no live call to Anthropic, OpenAI, OpenCode or
 TypeSafe to build, test, or verify.
 The app, its tests, and every verification run use **replay**: each model call
 is answered from a recorded fixture, with no network, no API key, and no spend.
@@ -91,7 +91,7 @@ iterating on prompts.
 Replay takes away the model's cost, and its latency when asked to, not the
 clock. A refresh that comes due after fifteen minutes of use, a Not now that
 lasts an hour, the spend hour, and a new day all still take that long. So every
-time-based behavior in Athina reads one time source, `AthinaClock`
+time-based behavior in Owlside reads one time source, `AthinaClock`
 (`Sources/AthinaCore/System/AthinaClock.swift`): the dates the journal is
 stamped with and the gates compare, the time awake a refresh counts, and every
 wait (a toast's countdown, the callout check, the sensing cadence and idle
@@ -133,7 +133,7 @@ open -n build/Athina.app --args --replay <dir> --time-scale 60 --advance-clock 1
 - The debug panel's Owlside card has an **Advance** field (accessibility label
   "Advance clock"): type an interval and press Return, and the clock moves
   ahead at once, as if that much time went by with the Mac awake in the mode
-  Athina is in; the seconds since the last input are the system's, so moving
+  Owlside is in; the seconds since the last input are the system's, so moving
   ahead never makes sensing idle by itself. Every wait due in it ends: a toast
   expires, a snooze or the spend cap releases, the next capture falls due.
   While watching it counts as active use toward the next refresh; while paused
@@ -211,7 +211,7 @@ of them disturbs another or the live app:
 - **`--settings` applies only to a replay.** On a live or recording launch it
   is refused, like the clock flags: the app uses the live files, and the menu,
   the Owlside card, and the log say why. The live app's files never move.
-- **Launching never quits another Athina.** `make run` replaces only the
+- **Launching never quits another Owlside.** `make run` replaces only the
   replay its lane (`LANE`, default `replay`) launched from this checkout, and
   finds that instance exactly: the launch carries a unique `--launch-token`,
   an argument the app ignores, so two launches from one checkout that overlap
@@ -244,7 +244,7 @@ scripts/advance-clock.sh a 2h                     # moves only lane a's clock, a
   [End-to-end harness](e2e.md)) rather than launching it itself: the harness already runs
   each check in a scratch home, excludes the owner's apps, and stops only the
   pids it started. A launch outside make uses `open -n` (a plain `open` can
-  bring an already running Athina forward instead of starting one) and finds
+  bring an already running Owlside forward instead of starting one) and finds
   its instance by pid: `lsof -p <pid> | grep journal.sqlite`, or `athina.pid`
   in the data directory. Stop a replay with `kill <pid>`, never by name.
 
@@ -264,7 +264,7 @@ spend cap from Settings > Models before it launches.
 call's kind and prompt version, the time, the model, the request exactly as it
 was sent (system blocks, messages with the screenshot, output format, effort;
 for a TypeSafe call, marked `"api": "systemone"`, its state and questions),
-the response as Athina decodes it or the error, usage, latency, and the
+the response as Owlside decodes it or the error, usage, latency, and the
 estimated cost. The key is never written: the recorder redacts it, and anything
 shaped like an Anthropic key, from the text before writing. Files are created
 with mode 0600, in a directory created with mode 0700. A relative
@@ -322,7 +322,7 @@ is added, re-record the committed set live in the same change so the tests
 pass. It is a deliberate `make record` session of a few cents, on a staged
 scenario and an empty journal:
 
-1. Quit the live Athina and move the journal aside (keep it to put back).
+1. Quit the live Owlside and move the journal aside (keep it to put back).
    Triage and mentor requests carry recent journal events and screens, so a
    recording made on a lived-in journal carries that history too.
 2. Stage a synthetic scenario in real windows that fill the display (the
@@ -340,7 +340,7 @@ scenario and an empty journal:
    `understanding` kind, set Settings > Models > Refresh at most every to its
    lowest value before recording and leave the scenario in front for that whole
    interval after the last mentor call; setting Settings > Advanced > Idle after
-   above the interval keeps the loop watching with no input. Add Athina itself
+   above the interval keeps the loop watching with no input. Add Owlside itself
    to the excluded apps, so opening Settings for Test Connection is never
    captured.
 4. Read every file, text and screenshot, and every reply for quality (a model

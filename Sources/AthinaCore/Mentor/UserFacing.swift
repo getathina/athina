@@ -22,13 +22,13 @@ public enum UserFacing {
     case .api(let status, let type, let message):
       return apiSentence(status: status, type: type, message: message, provider: provider)
     case .transport:
-      return "Athina could not reach \(name). Check the internet connection and try again."
+      return "Owlside could not reach \(name). Check the internet connection and try again."
     case .badResponse:
       return "\(name)'s answer could not be read. Try again."
     case .replay:
       return "There is no recorded answer to replay for this call."
     case .notSent(let reason):
-      return holdSentence(forLabel: reason) ?? "Athina did not ask, since \(reason)."
+      return holdSentence(forLabel: reason) ?? "Owlside did not ask, since \(reason)."
     }
   }
 
@@ -37,44 +37,44 @@ public enum UserFacing {
     switch hold {
     case .noConsent:
       """
-      Athina did not ask: it is not allowed to watch and send. Choose Allow Watching in the \
-      Athina menu.
+      Owlside did not ask: it is not allowed to watch and send. Choose Allow Watching in the \
+      Owlside menu.
       """
     case .disabled:
-      "Athina did not ask: suggestions are off in General settings."
+      "Owlside did not ask: suggestions are off in General settings."
     case .noAPIKey:
-      "Athina did not ask: there is no API key. Add one in Models settings."
+      "Owlside did not ask: there is no API key. Add one in Models settings."
     case .noTriageKey:
-      "Athina did not ask: there is no TypeSafe API key. Add one in Models settings."
+      "Owlside did not ask: there is no TypeSafe API key. Add one in Models settings."
     case .paused:
-      "Athina did not ask: it is paused. Choose Resume Watching in the Athina menu, then ask again."
+      "Owlside did not ask: it is paused. Choose Resume Watching in the Owlside menu, then ask again."
     case .interrupted:
-      "Athina did not ask: watching stopped or the journal was cleared meanwhile. Ask again."
+      "Owlside did not ask: watching stopped or the journal was cleared meanwhile. Ask again."
     case .idle:
-      "Athina did not ask: it is idle. Ask again in a moment."
+      "Owlside did not ask: it is idle. Ask again in a moment."
     case .excludedApp:
       """
-      Athina did not ask: the app in front is excluded. Ask from another app, or remove this one \
+      Owlside did not ask: the app in front is excluded. Ask from another app, or remove this one \
       from Excluded apps in Privacy settings.
       """
     case .waitingForPermissions:
-      "Athina did not ask: it is waiting for permissions. Choose Permissions in the Athina menu."
+      "Owlside did not ask: it is waiting for permissions. Choose Permissions in the Owlside menu."
     case .notSensing:
-      "Athina did not ask: it is not watching right now. Ask again in a moment."
+      "Owlside did not ask: it is not watching right now. Ask again in a moment."
     case .callInFlight:
-      "Athina did not ask: it was still waiting for an earlier answer. Ask again in a moment."
+      "Owlside did not ask: it was still waiting for an earlier answer. Ask again in a moment."
     case .spendCapReached(let until):
       """
-      Athina did not ask: this hour's spend limit is reached. It can ask again at \
+      Owlside did not ask: this hour's spend limit is reached. It can ask again at \
       \(until.formatted(date: .omitted, time: .shortened)).
       """
     case .noContextsDeclared:
       """
-      Athina did not ask: Owlside works only inside your contexts, and none is declared. Add \
-      one in Owlside settings.
+      Owlside did not ask: it works only inside your contexts, and none is declared. Add one in \
+      Owlside settings.
       """
     case .notAChangeMoment, .stale, .tooSoon, .nearIdentical:
-      "Athina did not ask this time. Try again in a moment."
+      "Owlside did not ask this time. Try again in a moment."
     }
   }
 
@@ -129,7 +129,7 @@ public enum UserFacing {
     "\(provider.name) declined to answer this question."
   }
 
-  private static let couldNotReadSentence = "Athina could not read the answer. Try asking again."
+  private static let couldNotReadSentence = "Owlside could not read the answer. Try asking again."
 
   /// The line that confirms Not Now or Never for This, saying what it did and
   /// until when, so its consequence is never only in a tooltip.
@@ -175,7 +175,7 @@ public enum UserFacing {
   private static func holdSentence(forLabel label: String) -> String? {
     if let hold = holdsByLabel[label] { return sentence(for: hold) }
     guard label.hasPrefix(spendCapPrefix) else { return nil }
-    return "Athina did not ask: this hour's spend limit is reached. It can ask again at "
+    return "Owlside did not ask: this hour's spend limit is reached. It can ask again at "
       + String(label.dropFirst(spendCapPrefix.count)) + "."
   }
 

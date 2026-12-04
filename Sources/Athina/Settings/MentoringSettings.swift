@@ -136,7 +136,7 @@ struct NeverRulesSection: View {
         Text("Turned off with Never for This")
       },
       footer: {
-        Text("Remove a category to let Athina suggest it in that app again.")
+        Text("Remove a category to let Owlside suggest it in that app again.")
       }
     )
   }

@@ -69,7 +69,7 @@ struct AthinaApp: App {
     // watch and send, before any permission is asked about, walking on
     // through the permissions, the model and what to expect. It is titled by
     // its page (`SetupPage.title`); this title is only its name.
-    Window("Set Up Athina", id: WindowID.setup) {
+    Window("Set Up Owlside", id: WindowID.setup) {
       SetupView()
         .environment(state)
         .readsWindowRoom()
@@ -122,10 +122,10 @@ struct MenuBarLabel: View {
         MenuBarLabelImage(mark: mark)
         Text(badge)
       }
-      .accessibilityLabel("Athina, \(badge), \(statusLine)")
+      .accessibilityLabel("Owlside, \(badge), \(statusLine)")
     } else {
       MenuBarLabelImage(mark: mark)
-        .accessibilityLabel("Athina, \(statusLine)")
+        .accessibilityLabel("Owlside, \(statusLine)")
     }
   }
 }

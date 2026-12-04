@@ -21,14 +21,14 @@ public enum JournalClearOutcome: Equatable, Sendable {
   public var sentence: String {
     switch self {
     case .cleared:
-      "Everything Athina had kept was deleted."
+      "Everything Owlside had kept was deleted."
     case .notOpen:
       """
-      Nothing was deleted, since Athina could not open what it keeps on this Mac. Quit and \
-      reopen Athina, then try again.
+      Nothing was deleted, since Owlside could not open what it keeps on this Mac. Quit and \
+      reopen Owlside, then try again.
       """
     case .failed:
-      "Athina could not delete everything it has kept. Try again."
+      "Owlside could not delete everything it has kept. Try again."
     }
   }
 

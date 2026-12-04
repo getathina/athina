@@ -65,7 +65,7 @@ import Testing
     )
     #expect(
       UserFacing.sentence(for: .transport("offline"), provider: .openCode)
-        == "Athina could not reach OpenCode. Check the internet connection and try again."
+        == "Owlside could not reach OpenCode. Check the internet connection and try again."
     )
     #expect(
       UserFacing.sentence(for: Self.errors[7], provider: .anthropic).contains("run out of credit")
@@ -123,30 +123,30 @@ import Testing
   @Test(arguments: [
     (
       MentorScheduler.Hold.paused,
-      "Athina did not ask: it is paused. Choose Resume Watching in the Athina menu, then ask again."
+      "Owlside did not ask: it is paused. Choose Resume Watching in the Owlside menu, then ask again."
     ),
-    (.idle, "Athina did not ask: it is idle. Ask again in a moment."),
+    (.idle, "Owlside did not ask: it is idle. Ask again in a moment."),
     (
       .excludedApp,
       """
-      Athina did not ask: the app in front is excluded. Ask from another app, or remove this one \
+      Owlside did not ask: the app in front is excluded. Ask from another app, or remove this one \
       from Excluded apps in Privacy settings.
       """
     ),
     (
       .waitingForPermissions,
-      "Athina did not ask: it is waiting for permissions. Choose Permissions in the Athina menu."
+      "Owlside did not ask: it is waiting for permissions. Choose Permissions in the Owlside menu."
     ),
-    (.notSensing, "Athina did not ask: it is not watching right now. Ask again in a moment."),
+    (.notSensing, "Owlside did not ask: it is not watching right now. Ask again in a moment."),
     (
       .callInFlight,
-      "Athina did not ask: it was still waiting for an earlier answer. Ask again in a moment."
+      "Owlside did not ask: it was still waiting for an earlier answer. Ask again in a moment."
     ),
     (
       .noContextsDeclared,
       """
-      Athina did not ask: Owlside works only inside your contexts, and none is declared. Add \
-      one in Owlside settings.
+      Owlside did not ask: it works only inside your contexts, and none is declared. Add one in \
+      Owlside settings.
       """
     ),
   ])
@@ -176,14 +176,14 @@ import Testing
       #expect(
         UserFacing.followUpError(hold.label, provider: .openAI) == UserFacing.sentence(for: hold)
       )
-      #expect(UserFacing.sentence(for: hold).hasPrefix("Athina did not ask"))
+      #expect(UserFacing.sentence(for: hold).hasPrefix("Owlside did not ask"))
     }
     let until = Date(timeIntervalSince1970: 1_790_000_000)
     let capped = UserFacing.followUpError(
       MentorScheduler.Hold.spendCapReached(until: until).label,
       provider: .anthropic
     )
-    #expect(capped.hasPrefix("Athina did not ask: this hour's spend limit is reached."))
+    #expect(capped.hasPrefix("Owlside did not ask: this hour's spend limit is reached."))
     #expect(capped.hasSuffix("\(until.formatted(date: .omitted, time: .shortened))."))
   }
 
@@ -203,7 +203,7 @@ import Testing
     #expect(capped.hasSuffix("3:00 PM."))
     #expect(
       UserFacing.sentence(for: .notSent("the model is unknown"), provider: provider)
-        == "Athina did not ask, since the model is unknown."
+        == "Owlside did not ask, since the model is unknown."
     )
   }
 
@@ -218,7 +218,7 @@ import Testing
     )
     #expect(
       UserFacing.followUpError("could not parse the follow-up reply", provider: .openAI)
-        == "Athina could not read the answer. Try asking again."
+        == "Owlside could not read the answer. Try asking again."
     )
     #expect(UserFacing.followUpError("something new", provider: .anthropic) == "something new")
   }
@@ -246,7 +246,7 @@ import Testing
   @Test(arguments: ModelProvider.allCases)
   func aFollowUpsFailureReadsFromItsKind(asked: ModelProvider) {
     let now: ModelProvider = asked == .anthropic ? .openAI : .anthropic
-    let couldNotRead = "Athina could not read the answer. Try asking again."
+    let couldNotRead = "Owlside could not read the answer. Try asking again."
     let until = Date(timeIntervalSince1970: 1_790_000_000)
     let expected: [(FollowUp.Failure, String)] =
       Self.errors.map { (.failed($0), UserFacing.sentence(for: $0, provider: asked)) }

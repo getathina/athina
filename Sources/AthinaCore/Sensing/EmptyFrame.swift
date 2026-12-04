@@ -19,11 +19,11 @@ public struct EmptyFrame: Equatable, Sendable {
       switch mode {
       case .watching, .screenOnly:
         journalCleared
-          ? "The next capture appears here." : "Frames appear here as Athina captures them."
+          ? "The next capture appears here." : "Frames appear here as Owlside captures them."
       case .accessibilityOnly, .waitingForPermissions:
         "Frames appear here once Screen Recording is granted."
       case .waitingForConsent:
-        "Frames appear here once you allow Athina to watch."
+        "Frames appear here once you allow Owlside to watch."
       case .paused:
         "Frames appear here once watching resumes."
       case .idle:
@@ -31,7 +31,7 @@ public struct EmptyFrame: Equatable, Sendable {
       case .excluded:
         "Nothing is captured while an excluded app is in front."
       case .stopped:
-        "Frames appear here once Athina starts watching."
+        "Frames appear here once Owlside starts watching."
       }
   }
 }

@@ -31,7 +31,7 @@ struct MentorshipContextsSection: View {
           Text("Use Owlside only inside these contexts")
           Text(
             """
-            Athina stays silent unless it can place what you are doing in one of the \
+            Owlside stays silent unless it can place what you are doing in one of the \
             contexts below.
             """
           )
@@ -94,7 +94,7 @@ struct MentorshipContextsSection: View {
         Text(
           settingsMarkdown:
             """
-            Each moment is placed in one of your contexts as part of the quick look Athina \
+            Each moment is placed in one of your contexts as part of the quick look Owlside \
             already takes, at no extra cost. To keep an app from being looked at at all, \
             exclude it in \(SettingsPane.privacy.link("Privacy settings")).
             """

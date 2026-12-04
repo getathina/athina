@@ -76,7 +76,7 @@
         run.check(
           "a click on Never for This lands",
           true,
-          try await control.click(.identifier("toast.never", in: "Athina suggestion")).ok
+          try await control.click(.identifier("toast.never", in: "Owlside suggestion")).ok
         )
         run.check("Never for This makes a rule", 1, try await run.settled(1, rules))
         let ruleRemoveLabel = {

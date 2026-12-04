@@ -17,7 +17,7 @@
     @Test func `toast-menu-answers`() async {
       await Run.scenario("toast-menu-answers") { run in
         let control = run.control
-        let toast = "Athina suggestion"
+        let toast = "Owlside suggestion"
         let toastUp = { (present: Bool) in
           try await control.waitWindow(toast, present: present, timeout: 5)
         }
