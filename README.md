@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="Resources/Mark/ReadmeIcon.png" alt="Athina's app icon" width="128" height="128">
+  <img src="Resources/Mark/ReadmeIcon.png" alt="Owlside's app icon" width="128" height="128">
 </p>
 
-# Athina
+# Owlside
 
 Think owlside the box. Owlside watches how you work, and shows you a better way when there is one.
 
@@ -10,7 +10,7 @@ Think owlside the box. Owlside watches how you work, and shows you a better way 
 [![Latest release](https://img.shields.io/github/v/release/getathina/owlside)](https://github.com/getathina/owlside/releases/latest)
 [![License](https://img.shields.io/github/license/getathina/owlside)](./LICENSE)
 
-Athina lives in the menu bar while you work in any app: a terminal, an editor, a document, a spreadsheet, email. It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.
+Owlside lives in the menu bar while you work in any app: a terminal, an editor, a document, a spreadsheet, email. It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.
 
 There are no privacy or billing surprises. Nothing is watched or sent until you choose Allow, what it sees is kept on your Mac, and model calls use your own API keys with a spending limit of $1 an hour by default.
 
@@ -20,7 +20,7 @@ Releases are not yet notarized by Apple, so the first open takes one extra step.
 
 - [Installation](#installation)
 - [Quickstart](#quickstart)
-- [Using Athina](#using-athina)
+- [Using Owlside](#using-owlside)
 - [Configuration](#configuration)
 - [Permissions](#permissions)
 - [Privacy](#privacy)
@@ -33,7 +33,7 @@ Releases are not yet notarized by Apple, so the first open takes one extra step.
 Requires macOS 26 or later, on Apple silicon or Intel, an API key from Anthropic, OpenAI or OpenCode, and one from [TypeSafe](https://typesafe.ai) for the quick look at each new screen.
 
 1. Download `Athina-<version>.dmg` from the [latest release](https://github.com/getathina/owlside/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
-2. Open the disk image and drag Athina onto Applications.
+2. Open the disk image and drag Athina, as the app is still named on disk, onto Applications.
 3. Open Athina. macOS says it cannot check it: choose **Done**.
 4. Go to System Settings > Privacy & Security, choose **Open Anyway** next to Athina, and confirm.
 
@@ -46,11 +46,11 @@ On first launch the Setup window walks you through four pages:
 1. **Athina and Your Privacy**: read what is sent and to whom, then choose **Allow**.
 2. **Permissions**: choose **Open System Settings…** for Screen Recording and Accessibility and turn each on.
 3. **Connect a model**: pick a provider, paste its key into **API key** and choose **Save**, then paste your TypeSafe key into **TypeSafe API key** and choose **Save**. **Test Connection** under each key checks it.
-4. **All Set**: the eyes in the menu bar open. Athina is watching.
+4. **All Set**: the eyes in the menu bar open. Owlside is watching.
 
-Go back to work. When Athina has something worth saying, a note appears under the menu bar.
+Go back to work. When Owlside has something worth saying, a note appears under the menu bar.
 
-To try Athina without a key or any spending, run it from source on recorded answers (needs Xcode 26 or later):
+To try Owlside without a key or any spending, run it from source on recorded answers (needs Xcode 26 or later):
 
 ```bash
 git clone https://github.com/getathina/owlside.git
@@ -58,7 +58,7 @@ cd owlside
 make run
 ```
 
-## Using Athina
+## Using Owlside
 
 - **Answer a note**: **Tell Me More** shows the full reasoning, **Not Now** quiets that kind of note in this app for an hour, and **Never for This** stops it in this app for good.
 - **Missed one**: choose **Show Last Suggestion** in the menu. **Suggestions** lists every past note and your answers.
@@ -78,8 +78,8 @@ Open **Settings…** from the menu bar (⌘,). The settings people change most:
 | Not Now pauses a category for | Owlside | 1 hour | How long Not Now keeps that kind of note quiet |
 | Show callouts on screen | Owlside | On | Outlines the spot a note is about |
 | Pause shortcut | Privacy | ⌃⌥⌘P | Pauses and resumes watching from any app |
-| Excluded apps | Privacy | Keychain Access, Passwords, common password managers | Apps Athina never captures or reads |
-| Keep screenshots for / Keep text and events for | Privacy | 6 hours / 7 days | How long your Mac keeps what Athina saw |
+| Excluded apps | Privacy | Keychain Access, Passwords, common password managers | Apps Owlside never captures or reads |
+| Keep screenshots for / Keep text and events for | Privacy | 6 hours / 7 days | How long your Mac keeps what Owlside saw |
 | Provider | Models | Anthropic | Who answers everything but the quick look: Anthropic, OpenAI or OpenCode |
 | Spend at most | Models | $1 an hour | The most model calls may cost per clock hour |
 | Send the latest screenshot | Models | On | Whether the strong model also sees the latest screenshot |
@@ -88,24 +88,24 @@ Every setting is described in [how Owlside works](./docs/mentor-loop.md) and [th
 
 ## Permissions
 
-You grant these in System Settings. Athina explains each one first and asks for none until you press its button.
+You grant these in System Settings. Owlside explains each one first and asks for none until you press its button.
 
-| Permission | What it lets Athina do | Without it |
+| Permission | What it lets Owlside do | Without it |
 | --- | --- | --- |
-| Screen Recording | Take a screenshot of the display you are working on and read its text on your Mac: after you switch apps or windows, after you stop typing, and every few seconds while you are active. A screenshot is kept only when the screen changed. | Athina works from window titles and the focused field only |
-| Accessibility | Read the front window's title and the text of the field you are working in, find where a callout goes, and notice that a key was pressed, never which one, to take a note down | Athina works from screenshots only, with no callouts |
+| Screen Recording | Take a screenshot of the display you are working on and read its text on your Mac: after you switch apps or windows, after you stop typing, and every few seconds while you are active. A screenshot is kept only when the screen changed. | Owlside works from window titles and the focused field only |
+| Accessibility | Read the front window's title and the text of the field you are working in, find where a callout goes, and notice that a key was pressed, never which one, to take a note down | Owlside works from screenshots only, with no callouts |
 | Microphone (optional) | Hear you while you hold the talk-back shortcut, and only then | No talking back |
 | Speech Recognition (optional) | Turn what you say into text on your Mac | No talking back |
 
-With neither Screen Recording nor Accessibility, Athina watches nothing. Noticing when you step away needs no permission, and Input Monitoring is never requested. See [Permissions](./docs/privacy.md#permissions).
+With neither Screen Recording nor Accessibility, Owlside watches nothing. Noticing when you step away needs no permission, and Input Monitoring is never requested. See [Permissions](./docs/privacy.md#permissions).
 
 ## Privacy
 
 - **Nothing before Allow.** Nothing is watched or sent until you choose Allow. Withdraw Consent in Settings > Privacy stops both at once.
-- **What leaves your Mac.** The app name, window title, the text of the field you are in, the text on screen, a summary of recent activity, Athina's own running summary of your work, any question you ask, and by default the latest screenshot. Window titles and screen text often show file names, so those can be sent too.
-- **What never leaves.** Keystrokes, password fields, earlier screenshots, your audio, your keys, and the journal itself. Athina does not read file paths.
+- **What leaves your Mac.** The app name, window title, the text of the field you are in, the text on screen, a summary of recent activity, Owlside's own running summary of your work, any question you ask, and by default the latest screenshot. Window titles and screen text often show file names, so those can be sent too.
+- **What never leaves.** Keystrokes, password fields, earlier screenshots, your audio, your keys, and the journal itself. Owlside does not read file paths.
 - **Who receives it.** Only the provider you chose: Anthropic, OpenAI, or OpenCode, which passes each call on to Anthropic or OpenAI, whichever makes the model you picked. TypeSafe receives the quick look's text, never a screenshot, and does not train Jev on it.
-- **Excluded apps.** While one is in front, Athina captures and reads nothing and notes only the app's name, which can be sent. Its windows are left out of every screenshot, in front or not.
+- **Excluded apps.** While one is in front, Owlside captures and reads nothing and notes only the app's name, which can be sent. Its windows are left out of every screenshot, in front or not.
 - **Pause and idle.** Pausing, or a minute away, stops all watching: no screenshots and no app or window noted. A call already on its way may finish, but its note is not shown while paused.
 - **Your data.** It stays on your Mac, in `~/Library/Application Support/athina`. Choose **Delete Everything…** in Settings > Privacy to erase it at any time.
 
@@ -113,7 +113,7 @@ The full model is in [the privacy model](./docs/privacy.md). Report a security i
 
 ## Models and cost
 
-Athina uses your own keys, so calls are billed to your accounts with the provider you chose and with TypeSafe. Jev, a model by TypeSafe, takes a quick look at most every 20 seconds, and only when the screen changed, whichever provider you chose. A strong model from your provider takes a closer look at most every 2 minutes, and only when the quick look finds something worth it.
+Owlside uses your own keys, so calls are billed to your accounts with the provider you chose and with TypeSafe. Jev, a model by TypeSafe, takes a quick look at most every 20 seconds, and only when the screen changed, whichever provider you chose. A strong model from your provider takes a closer look at most every 2 minutes, and only when the quick look finds something worth it.
 
 | Provider | Quick look | Note | Understanding |
 | --- | --- | --- | --- |
@@ -141,4 +141,4 @@ make check
 
 ## License
 
-Athina is licensed under the [Apache License 2.0](./LICENSE).
+Owlside is licensed under the [Apache License 2.0](./LICENSE).
