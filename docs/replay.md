@@ -1,7 +1,7 @@
 # Iterating without the network
 
-Working on Athina needs no live call to Anthropic, OpenAI or OpenCode to
-build, test, or verify.
+Working on Athina needs no live call to Anthropic, OpenAI, OpenCode or
+TypeSafe to build, test, or verify.
 The app, its tests, and every verification run use **replay**: each model call
 is answered from a recorded fixture, with no network, no API key, and no spend.
 Replay is the default way to exercise the app, including the end-to-end checks
@@ -29,14 +29,14 @@ bytes, which differ on every run. The fixtures of a kind are served in file-name
 order, then from the first again, so a long session keeps working and the same
 sequence of calls always gets the same answers. Each answer arrives after the
 recorded latency, so the in-flight states look the way they do live. Suggestions
-from replayed answers become toasts, take feedback, and land in the history like
-live ones. Test Connection replays the recorded test call, to the provider or
+from replayed answers become toasts, take feedback, and land in the Suggestions
+window like live ones. Test Connection replays the recorded test call, to the provider or
 to TypeSafe as the button asks.
 
 **Replay latency.** `--replay-latency immediate` answers every replayed call
 at once instead, for a scripted check that waits on what the calls bring: the
 mentor call that raises the first toast in the committed set was recorded at
-41 seconds, which the end-to-end harness has no use for (see [End-to-end
+12 seconds, which the end-to-end harness has no use for (see [End-to-end
 harness](e2e.md)). `recorded`, the default, names the usual, so `make run` still
 looks like a live session. The flag on a live or recording launch is refused,
 like the clock flags: nothing there is replayed, and the menu's Refused line,
@@ -179,7 +179,7 @@ of them disturbs another or the live app:
   already using. A launch says where it put its files on the line it writes as
   it starts, `Athina started: pid <pid> in <directory>`, and everything past
   the first ` in ` is the path, so a script reads it without quoting however
-  the path is spelled. `make run` prints it, the debug panel's Athina
+  the path is spelled. `make run` prints it, the debug panel's Mentor
   card shows it, and the log at launch records it. A replay holds its directory
   for as long as it runs, with a lock on `athina.pid` inside it that holds its
   pid, which is what keeps a later launch's sweep off a directory still in use.
@@ -258,7 +258,7 @@ make record SPEND=1 RECORD_DIR=recordings    # into ./recordings, which git igno
 Without `SPEND=1` it refuses and starts nothing; with it, it prints the hourly
 spend cap from Settings > Models before it launches.
 
-`--record` runs live, with the saved key and real spend, and
+`--record` runs live, with the saved keys and real spend, and
 `RecordingClaudeClient` writes each call to its own JSON file named
 `<UTC time>-<kind>-<id>.json`. A file holds the fixture format version, the
 call's kind and prompt version, the time, the model, the request exactly as it

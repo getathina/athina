@@ -22,7 +22,7 @@
   text of the screen the suggestion was made from; it is journaled as a
   talk-back event too, so for up to ten minutes it is among the recent events
   that triage, mentor and understanding calls are sent. Transcripts are
-  journaled locally with the answers so the history window can show the
+  journaled locally with the answers so the Suggestions window can show the
   exchange.
 - **What leaves the machine.** Triage, which goes to TypeSafe, receives text
   only: the frontmost app and window title, the accessibility summary (focused

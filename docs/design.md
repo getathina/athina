@@ -92,8 +92,8 @@ particular to this app:
   app. The colour is a step stronger than macOS 26's vibrant secondary label
   there, so it keeps 4.5:1 as the glass darkens or lightens over a busier
   desktop.
-  The history window and Never for This in Settings > Mentoring mark each
-  suggestion with the same tile and name its kind in words, and the history
+  The Suggestions window and Never for This in Settings > Mentoring mark each
+  suggestion with the same tile and name its kind in words, and the Suggestions
   window lists suggestions under the day they were made.
 - **The callout is a click-through overlay** that draws its own frame, since
   nothing in the system frames a spot in another app's window: a halo, then a
@@ -111,7 +111,7 @@ particular to this app:
   and talking back; Mentoring what it mentors in, how its suggestions show and
   what Never for This turned off; Privacy consent, the pause shortcut, excluded
   apps, the journal and the two permissions it needs to watch; Models the
-  provider, spend and models; Advanced the debug panel, then capture timing.
+  provider, the TypeSafe key for the first look, spend and models; Advanced the debug panel, then capture timing.
   Rows use the form's own label and subtitle styling, and a place elsewhere in
   Settings is a link, not a description. A duration row given
   its setting's range offers only what that setting accepts: its unit pop-up

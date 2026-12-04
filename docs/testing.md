@@ -24,8 +24,8 @@ No test of the suite waits on real time (see [A faster clock](replay.md#a-faster
 end-to-end tests, which `swift test` builds only with the `E2EAPI` trait, poll
 the app they launch in real time, as UI polling does. The tests
 exercise the pure parts
-(hashing, cadence, journal, retention and its in-place migration, Clear
-Journal and retention reaching every table, a journal made from every table's
+(hashing, cadence, journal, retention and its in-place migration, Delete
+Everything and retention reaching every table, a journal made from every table's
 oldest shape opening with a new journal's columns and indexes, settings and
 an older settings file keeping every value, the ruleset drift check, the
 quarantine list's shape, the

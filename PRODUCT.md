@@ -31,12 +31,12 @@ It speaks up unprompted. Athina watches the user's real screen live and offers g
 
 - Lives in the macOS menu bar all day, beside whatever the user is working in. Notes appear under the menu bar, and callouts outline a spot on the real screen.
 - Reads the front app, its window, the focused element and the text on screen through Screen Recording and Accessibility, which the user grants in System Settings. Microphone and Speech Recognition are optional, for talking back.
-- Model calls use the user's own API key for Anthropic, OpenAI or OpenCode, chosen in Settings > Models, capped at $1 an hour by default.
+- Model calls use the user's own API key for Anthropic, OpenAI or OpenCode, chosen in Settings > Models, and a TypeSafe key for the first look at each new screen, capped at $1 an hour by default.
 - Installed as a direct download from GitHub Releases; there is no App Store edition.
 
 ## Capabilities and Constraints
 
-- Notes under the menu bar, on-screen callouts, talking back by voice with a push-to-talk shortcut, a History of past suggestions, mentorship contexts, and a standing understanding of what the user appears to be working toward (docs/mentor-loop.md).
+- Notes under the menu bar, on-screen callouts, talking back by voice with a push-to-talk shortcut, a Suggestions window of past suggestions, mentorship contexts, and a standing understanding of what the user appears to be working toward (docs/mentor-loop.md).
 - Consent comes first: nothing is captured or sent until the user chooses Allow, and Settings > Privacy withdraws it. Pause stops all sensing, excluded apps and secure text fields are never read, and the journal stays on the Mac (docs/privacy.md).
 - A replay mode answers from recorded model calls, with no key and no spend.
 - A debug panel exists for development, in Settings, off by default.
