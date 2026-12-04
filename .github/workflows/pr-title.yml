@@ -30,7 +30,7 @@ jobs:
             exit 1
           fi
           scope="${BASH_REMATCH[3]}"
-          if [[ "$scope" == athina || "$scope" == mentor ]]; then
+          if [[ "$scope" == owlside || "$scope" == athina || "$scope" == mentor ]]; then
             echo "::error::The title \"$TITLE\" is scoped ($scope), the app's name. A scope names one section of the codebase, such as e2e, ci, settings, debug-panel, consent, replay, history, menu, snapshots or release; drop it when the change spans the app (CONTRIBUTING.md \"Conventional Commits\")."
             exit 1
           fi
