@@ -1,102 +1,225 @@
 # Continuous integration
 
-CI runs five checks on GitHub's `macos-26` runner, which ships Xcode 26 and
-the macOS 26 SDK this package targets: `test` runs `make test`: `swift test`, then
-`scripts/check-no-control-api.sh`, which must find no control API in a build
-without the `ControlAPI` trait, for which it takes the debug `Athina` the
-tests' build already made rather than compiling the package again; `lint`
-runs `make lint`, which fails on any Swift style finding (see [Code
+CI runs on GitHub's `macos-26` runner, which ships Xcode 26 and the macOS 26
+SDK this package targets, as four gates, each answering one question at its
+own time:
+
+1. **The code follows the rules**: it compiles and it lints, on every pull
+   request and push, and on a Mac before each commit if you opt in (see [Gate 1:
+   the code follows the rules](#gate-1-the-code-follows-the-rules)).
+2. **This change works**: on a pull request, only the unit tests its change
+   can affect, with its required checks meant to finish within five minutes
+   (see [Gate 2: this change works](#gate-2-this-change-works)).
+3. **Everything on main works**: after every push to main, the full suite,
+   with a record of every commit it passed. When it fails, main is fixed
+   forward, and a version is released only from a commit it passed (see [Gate
+   3: everything on main works](#gate-3-everything-on-main-works) and [Releases
+   only from green commits](#releases-only-from-green-commits)).
+4. **The product is ready to release**: feature gates and phased rollouts.
+   Nothing does this yet; every release goes to everyone at once
+   ([Releasing](releasing.md)).
+
+A pull request merges on gates 1 and 2: the `main` ruleset requires `lint`,
+`pr-title` and `test`, and nothing slower, so a change lands within minutes of
+its last push, and main can go red now and then. The end-to-end scenarios and
+both screenshot gates run on main after the merge, where a failure is fixed by
+the next pull request rather than reverted.
+
+## Gate 1: the code follows the rules
+
+`lint` runs `make lint`, which fails on any Swift style finding (see [Code
 style](code-style.md)), on an import a target does not list among its
 dependencies, on a relative link or anchor in the Markdown that does not
-resolve and on any shellcheck finding in a shell script, then checks the rules GitHub enforces on main against the
-committed ruleset (see below); `test-e2e` builds the development bundle with the bundle script,
-checks that it carries the control API, runs every API-tier scenario of the
-end-to-end harness and compares their checkpoints with approved baselines (see
-[Checkpoints](#checkpoints));
-`snapshots-smoke`, the fast UI check, draws every
-snapshot inside a test process with swift-snapshot-testing and compares each
-with its reference image (see [UI snapshot smoke test](#ui-snapshot-smoke-test)); and `snapshots`, the
-full-fidelity UI check, renders every snapshot with `Athina --snapshot`
-through the window server, so Liquid Glass and materials are in them,
-replay-mode renders on a scaled clock included, compares the renders with the
-approved baselines, and uploads them (see [UI snapshot baselines](#ui-snapshot-baselines)).
-`snapshots` is split across four runners that each take a quarter of the
-snapshots, by the `SnapshotShard` table, and `snapshots-smoke` draws them
-all on one. Both draw the same list of snapshots, so a UI change drifts both,
-and often `test-e2e`'s checkpoints too; each has its own approved images, and
-`make snapshots-approve` takes all three from the runner, never from a Mac: the
-`snapshots` baselines from HEAD's newest completed, non-cancelled
-snapshots.yml run, and the `snapshots-smoke` references and the checkpoints
-from HEAD's newest completed, non-cancelled CI run. It fetches and checks all
-three before it changes any approved image, so when one has no run to take
-(a run still going, a snapshots.yml run never started because the pull
-request is still a draft, a job that published nothing), it changes nothing
-and fails naming each one missing and why. Once all three are fetched, it
-lists every image it would add, change or delete in each set before it writes
-any, and on a terminal asks first. It recompresses every image it fetched
-with oxipng before listing any, losslessly: an approved image takes less
-room than CI's render but holds the same pixels in the same 8-bit RGBA
-format, and every gate compares decoded pixels, never file bytes. The format
-stays because the smoke test's swift-snapshot-testing cannot load a
+resolve and on any shellcheck finding in a shell script, then checks the rules
+GitHub enforces on main against the committed ruleset (see [The
+ruleset](#the-ruleset)). `pr-title` checks the pull request's title (see "The
+pull request title", below). `test` starts by compiling the package and its
+tests (`swift build --build-tests`), so a change that does not compile fails
+there, before any test runs.
+
+**The pre-commit hook.** `make hooks` installs an opt-in Git pre-commit hook
+(`scripts/install-hooks.sh`) that runs `scripts/pre-commit.sh` before each
+commit: `make lint`, then the same compile, which it skips when everything
+staged is documentation. It goes where Git looks for the clone's hooks (`git
+rev-parse --git-path hooks`), which every worktree of the clone shares, and in
+a checkout without `scripts/pre-commit.sh` it does nothing. It never replaces a
+hook it did not write; deleting the file it names removes it. Nothing installs
+it but `make hooks`.
+
+## Gate 2: this change works
+
+On a pull request, `.github/workflows/ci.yml` runs `lint`; `test`, unless the
+change is docs-only (see [Docs-only pull requests](#docs-only-pull-requests)):
+the compile, then `make test TARGETS=<targets>`, the unit test targets the
+change can affect; and `budget`, which reports how long those two took.
+`pr-title` runs beside them in a workflow of its own. Draft or ready, every
+push runs the same checks. Nothing slower runs on a pull request: the
+end-to-end scenarios, `snapshots-smoke` and the `snapshots` shards cannot fit
+its budget, so they run in gate 3, and on a branch by hand (see [Running the
+full suite on a branch](#running-the-full-suite-on-a-branch)).
+
+**Choosing the tests.** `scripts/relevant-tests.sh` reads what the pull
+request changes, its merge commit against its base, and the package's targets
+from `swift package dump-package`. Each changed file belongs to the target whose
+directory holds it, and a change to a target can change every target that
+depends on it, however far, so the tests that run are those of every test
+target reachable from the changed targets over the reversed dependency edges,
+found breadth first. The graph has every edge a build has: `make lint`'s
+import check fails an import a target does not list among its dependencies,
+and a dependency with a trait condition counts as an edge too. Documentation
+selects nothing. Any other file outside the package's targets, such as a
+script, a workflow, `Resources`, `Package.swift`, `.xcode-version`, the
+quarantine list or an approved image, runs every unit test: tests read such
+files as they run (the ruleset, the scripts, the app icon), and no list of
+which would stay true. A change only to a target no test depends on runs no
+test after the compile. `RelevantTestsTests` checks these rules, and the job's
+summary names the targets it chose. On main every unit test runs.
+
+The choice saves the tests' run, not the compile: SwiftPM builds every test
+target into one bundle, so the compile is the same whatever is chosen, and
+every unit test together runs in about 30 seconds on the runner.
+
+**The budget.** A pull request's required checks are meant to finish within
+five minutes of its push. The `budget` job, which no ruleset requires, reads
+the run's jobs and puts a table in its summary of how long `lint` and `test`
+each waited for a runner, how long each ran and when each finished
+(`scripts/pr-budget.sh`). Over five minutes it adds a warning to the run that
+names the largest part, a check's wait for a runner or one of its steps, and
+still passes: an over-budget pull request is visible, never red. Measured on
+the runner in December 2026:
+
+| Change | Its required checks take | Within five minutes |
+| --- | --- | --- |
+| documentation only | `lint`, about a minute | yes |
+| Swift, with main's build cache | `test`, 1.5 to 3.5 minutes: a compile of 25 to 130 seconds, about 30 seconds of tests, and setup | yes, once a runner starts within about a minute and a half |
+| `Package.swift`, the pinned Xcode, or an evicted cache | `test`, 4.5 to 5.5 minutes: the compile starts empty, 160 to 250 seconds | not reliably |
+| the end-to-end scenarios or either screenshot gate | 5 to 11 minutes each | no, so they are gate 3's |
+
+The largest risk is the wait for a macOS runner. The account runs five at
+once, and main's full suite takes nine, so a pull request pushed while it runs
+waits; the table shows that as the wait. When the budget is exceeded, the
+table says where to look: a test grown slow, a compile that missed the cache,
+or runners busy with main.
+
+## Gate 3: everything on main works
+
+Every push to main runs the full suite in one `ci.yml` run: `lint`; `test`,
+with every unit test; `test-e2e` (see [Checkpoints](#checkpoints));
+`snapshots-smoke` (see [UI snapshot smoke test](#ui-snapshot-smoke-test)); and
+`snapshots`, which `ci.yml` calls from `.github/workflows/snapshots.yml` on
+four runners, `snapshots / snapshots (1/4)` to `snapshots / snapshots (4/4)`
+(see [UI snapshot baselines](#ui-snapshot-baselines)). Then `full-suite`
+passes only when every one of them passed. Every push keeps its own run, never
+cancelled or skipped, so every commit on main gets its own verdict, and a
+failure points at the one pull request that landed it. Every push to main also
+runs `release-build` (`.github/workflows/release.yml`), which builds a
+snapshot of the direct-download release with `make release`, signed and
+notarized when the Apple secrets exist (see [Releasing](releasing.md#ci)),
+outside the verdict.
+
+**The record.** When `full-suite` passes on a push to main, the `record` job,
+the only job in `ci.yml` that can write to the repository, adds
+`refs/full-suite-passed/<sha>`, a ref pointing at the commit
+(`scripts/full-suite-record.sh`). The record is a ref because GitHub deletes
+check runs, workflow runs and commit statuses once the repository's retention
+period has passed, and the record has to outlast them. It is outside
+`refs/heads` and `refs/tags`, so no clone fetches it and no branch or tag list
+shows it: `git ls-remote origin 'refs/full-suite-passed/*'` lists every commit
+that passed, and `scripts/full-suite-record.sh check <sha>` asks about one. A
+run re-run by hand that then passes is recorded; nothing in CI runs anything
+again by itself (see "Flaky tests", below). Anyone who can push to the
+repository could add such a ref, as they could push a tag.
+
+**Fix forward.** When `full-suite` fails on a push to main, the `main-is-red`
+job opens the issue "Main is red", or comments on it while it is open, naming
+the commit, the run and who merged it (`scripts/failure-issue.sh`), so the
+failure reaches whoever is on duty through GitHub's notifications. Nothing is
+reverted by itself: the fix is a pull request like any other, and pull
+requests keep merging on their fast checks meanwhile. Close the issue by hand
+once the `full-suite` check of main's newest commit passes; runs can finish
+out of order, so it is not closed for you.
+
+### Running the full suite on a branch
+
+`gh workflow run ci.yml --ref <branch>` runs the same full suite on the
+branch's head and records nothing.
+It is how an intended UI change gets its images approved before it merges:
+when the branch has an open pull request, the snapshots drift comment goes on
+it, and `make snapshots-approve` takes all three image sets from the run (see
+[UI snapshot baselines](#ui-snapshot-baselines)). Without it, the change
+merges, main's full suite fails on the drift, and the next pull request
+approves the images from main's run of that commit. Its checks show on the
+branch's head commit, and no ruleset reads them.
+
+`make snapshots-approve` takes all three image sets from one run: HEAD's
+newest completed, non-cancelled full-suite run of `ci.yml`, a push to main or
+a run by hand, never a pull request's, which renders nothing. It fetches and
+checks all three before it changes any approved image, so when one has no run
+to take (a run still going, no full suite run on HEAD, a job that published
+nothing), it changes nothing and fails naming each one missing and why. Once
+all three are fetched, it lists every image it would add, change or delete in
+each set before it writes any, and on a terminal asks first. It recompresses
+every image it fetched with oxipng before listing any, losslessly: an approved
+image takes less room than CI's render but holds the same pixels in the same
+8-bit RGBA format, and every gate compares decoded pixels, never file bytes.
+The format stays because the smoke test's swift-snapshot-testing cannot load a
 reference reduced to a palette or to grey. `swift
 scripts/png-lossless-check.swift <before> <after>` proves a recompression
 lossless: the same pixels, and the same format.
-`scripts/snapshots.sh baselines-approve`,
-`smoke-approve` and `checkpoints-approve` each take one alone, from HEAD's
-newest run or the run id given, for a change that drifts only some, listing
-theirs the same way.
+`scripts/snapshots.sh baselines-approve`, `smoke-approve` and
+`checkpoints-approve` each take one alone, from HEAD's newest full-suite run
+or the run id given, for a change that drifts only some, listing theirs the
+same way.
 
-All five run on every push to main and on every run the merge queue
-starts (see "The merge queue", below), and every push to main also runs
-`release-build` (`.github/workflows/release.yml`), which builds a snapshot of the direct-download release
-with `make release`, signed and notarized when the Apple secrets exist, and
-which a version tag, one release-please makes with a draft release, turns into a published GitHub Release (see
-[Releasing](releasing.md#ci)); no pull request runs it or waits for it. On a
-pull request, the fast lane, `test`, `lint`, `test-e2e` and
-`snapshots-smoke` (`.github/workflows/ci.yml`), runs on every push, draft
-or not, and the slow `snapshots` (`.github/workflows/snapshots.yml`)
-runs only while the pull request is ready for review: marking a draft ready
-runs it, and so does every push while it is ready, and a pull request opened
-ready runs it at once. A draft's own runs never render it, so the four runners
-it takes stay free for the fast lane while a change is still moving. In a
-stack only the top pull request runs the screenshot tests (see [Stacked pull
-requests](#stacked-pull-requests)). A pull request
-goes through it in these steps, whoever opens it:
+## Releases only from green commits
 
-1. Open it as a draft. The no-mistakes pipeline does, since
-   `.no-mistakes.yaml` sets `providers.github.draft_pull_requests`; by hand,
-   `gh pr create --draft` (or `gh-axi pr create --draft`).
-2. Wait for the fast lane to pass on its head. The no-mistakes pipeline's CI
-   step reports `checks-passed` then, since a draft's `snapshots` passes
-   without rendering.
-3. Mark it ready: `gh pr ready <number>` (or `gh-axi pr ready <number>`). That
-   runs `snapshots` on the same head; the fast lane does not run again.
-4. Wait for `snapshots` to pass. A push after this runs both again, and
-   should the change need more work first, `gh pr ready --undo <number>`
-   makes it a draft again.
-5. Add it to the merge queue: `gh pr merge --auto --squash <number>` (or
-   `gh-axi pr merge <number> --auto --squash`), which queues it as soon as it
-   is green, or the Merge when ready button once it is. The
-   queue runs every required check once more on it merged with main and everything
-   queued ahead of it, then squashes it onto main; nobody merges by hand.
+A version is released only from a commit main's full suite passed.
+`scripts/release.sh`, which every release runs with `ATHINA_RELEASE_TAG` set,
+from CI or from a Mac, refuses a commit without its
+`refs/full-suite-passed/<sha>`. In CI, release-please tags the release commit
+on the very push whose full suite is still running, so `release.yml` first
+waits for that commit's verdict, polling its record and its run every minute
+on Ubuntu (`scripts/full-suite-record.sh wait`): it goes on once the record is
+there, and fails, building and publishing nothing, when the suite failed the
+commit, never ran on it, or has not passed it within 120 minutes. A version
+whose commit failed stays an unpublished draft: fix forward, then either
+re-run the failed jobs and run the release workflow for the tag again, or
+delete the draft and its tag so the next release pull request proposes the
+next version (see [Releasing](releasing.md#each-release)). A snapshot build,
+without a tag, as on every push to main, is not refused.
 
-Only the pull request's draft state and its place in a stack decide: editing
-it, labelling it, changing its title or linking it into a stack starts and
-cancels nothing.
+## The checks and their make targets
 
-All five, and `pr-title` (see "The pull request title", below), must pass at
-a pull request's head before it can enter the merge queue, and again in its
-merge queue run before it lands: the `main` ruleset requires them, with no
-bypass. On a draft, `snapshots` keeps its one name and passes without
-rendering, its job summary saying it skipped the gate. That pass is never what
-lets a change land: a draft cannot merge, marking it ready runs the gate on
-the same head, whose `snapshots` replaces the draft's, and the merge queue
-runs the full gate again on its group whatever the head reported. A
-`workflow_dispatch` run of the same job does not count: its checks are on the
-commit, but a pull request's required checks ignore them. A pull request
-into main, outside a stack, that touches only documentation runs `lint` and `pr-title` alone and skips the other four on
-purpose, with the names they are required under (see [Docs-only pull
-requests](#docs-only-pull-requests)).
+Each check is named for the make target that does its work on a Mac, so a
+failing check says what to run:
+
+| Check | Gate | On a Mac | In CI |
+| --- | --- | --- | --- |
+| `lint` | 1 | `make lint` | the same, then the ruleset check; on every pull request and push |
+| `pr-title` | 1 | none | the pull request title (see "The pull request title", below) |
+| `test` | 1, 2 and 3 | `make test`; `TARGETS=<names>` for some test targets only | a compile, then on a pull request the test targets its change can affect, and every one on main |
+| `budget` | 2 | none | on a pull request, how long `lint` and `test` took against five minutes; over it, a warning, never a failure |
+| `test-e2e` | 3 | `make test-e2e`, the end-to-end scenarios | the API tier twice, its checkpoints compared with their baselines (see [Checkpoints](#checkpoints)) |
+| `snapshots-smoke` | 3 | `make snapshots-smoke` | the same |
+| `snapshots / snapshots (k/4)` | 3 | `make snapshots`, the smoke set drawn at HEAD and at main | the full-fidelity gate on four runners (see [UI snapshot baselines](#ui-snapshot-baselines)) |
+| `full-suite` | 3 | none | `lint`, `test`, `test-e2e`, `snapshots-smoke` and the shards all passed, on a push to main or a run by hand; on main, recorded |
+
+`make snapshots-approve` takes the images the three image checks publish.
+`.github/workflows/ci.yml` holds every check but `pr-title`, which is in
+`.github/workflows/pr-title.yml`, and the shards, which ci.yml calls from
+`.github/workflows/snapshots.yml`.
+
+## The ruleset
+
+The `main` ruleset requires `lint`, `pr-title` and `test`, each from GitHub
+Actions itself (integration 15368), so a commit status of the same name cannot
+stand in for one. It allows only squash merges, through its `pull_request`
+rule, which requires no review, so main keeps one commit per pull request,
+titled with its title; and it has no bypass. It does not require a branch to
+be up to date with main, so a pull request is not rerun each time another
+merges: main's full suite catches what two pull requests break together. There
+is no merge queue; gate 3 runs after the merge instead. A skipped required
+check counts as passed, which is how a docs-only pull request passes `test`.
 
 The ruleset is kept in `.github/rulesets/main.json`; after a change to it,
 apply it with
@@ -106,52 +229,19 @@ gh api -X PUT "repos/getathina/owlside/rulesets/$(gh api repos/getathina/owlside
 ```
 
 (`gh api -X POST repos/getathina/owlside/rulesets --input .github/rulesets/main.json`
-creates it if it is gone). It requires each check from GitHub Actions itself
-(integration 15368), so a commit status of the same name cannot stand in for
-one, and it does not require a branch to be up to date with main, so a pull
-request is not rerun each time another merges: the merge queue tests it
-against main instead. GitHub never reads the file, so
-the `lint` job ends by checking that the two still agree:
-`scripts/check-ruleset.sh` reads the rules GitHub applies to main from the
-public `repos/getathina/owlside/rules/branches/main` endpoint and fails,
+creates it if it is gone). The PUT replaces the live ruleset as a whole. GitHub
+never reads the file, so the `lint` job ends by checking that the two still
+agree: `scripts/check-ruleset.sh` reads the rules GitHub applies to main from
+the public `repos/getathina/owlside/rules/branches/main` endpoint and fails,
 naming each one, when the required checks (each a context and its integration)
 differ from the file's, even after a lint failure, so both are reported at
 once. It compares nothing else: that endpoint merges the rules of every active
 ruleset on main, so another ruleset, or a parameter GitHub adds to a rule, must
-not fail it. A pull request that changes the file therefore
-fails `lint` until the change is applied with the command above, which is the
-order it goes in: apply, then run the job again, then merge.
+not fail it. A pull request that changes the file therefore fails `lint` until
+the change is applied with the command above, which is the order it goes in:
+apply, then run the job again, then merge.
 
-**The merge queue.** The `main` ruleset's `merge_queue` rule makes every pull request land through
-GitHub's merge queue, so a merge to main never knocks the other open pull
-requests out of date. A pull request enters it once its required checks
-pass at its head (step 5 above); the queue then tests it on top of main plus
-every pull request queued ahead of it, on a temporary
-`gh-readonly-queue/main/...` branch, and runs the three workflows there as a
-`merge_group` event, where `pr-title` checks the subject of the squash commit
-that would land. There is no draft there, so `snapshots` always runs in
-full, and no pull request, so no drift comment is posted and no image is
-approved from it: approval stays with the ready pull request's own runs. Each
-queue run keeps its own concurrency group, so a push to a pull request never
-cancels a queued run.
-
-The rule's settings: squash merges, so main keeps one commit per pull request
-titled with its number; one pull request per run and one run at a time
-(`max_entries_to_merge` and `max_entries_to_build` both 1); and all green
-(`ALLGREEN`), so each queued pull request is tested in its own run and lands in
-turn once that run passes. A required check that has not reported
-within 60 minutes counts as failed. A failure removes only that pull request
-from the queue; the ones behind it are tested again without it and keep their
-place. A removed pull request needs a fix pushed and step 5 again.
-
-The queue runs one at a time because each run takes eight macOS jobs (four
-fast-lane jobs and four `snapshots` shards), the account runs five at once,
-and pull requests' own runs want the same runners: a second run alongside
-would mostly wait for them, and a check still queued after 60 minutes fails
-like any other failure. Testing each pull request in its own run also keeps
-attribution precise, so a flaky screenshot job ejects only the pull request it
-ran for. Owlside lands a handful of pull requests a day, so a run of roughly ten
-minutes each is fine.
+## How the checks run
 
 **The pull request title.** `pr-title` (`.github/workflows/pr-title.yml`)
 fails unless a pull request's title follows Conventional Commits 1.0.0 as
@@ -161,11 +251,9 @@ title scoped with the app's name, `athina` or `mentor`, since the title
 becomes the squash commit's subject on main: the repository's squash commit
 title setting, which the owner keeps in the repository's settings rather than
 a file, is the pull request title. It runs again when the title is edited,
-in a workflow of its own so an edit never restarts the fast lane. The
-`main` ruleset requires it, so it also runs on every merge queue group, where
-it checks the first line of the group's head commit, the squash commit that
-lands on main, so a title edited after the pull request entered the queue
-fails there. It runs on GitHub's Ubuntu runner, in seconds.
+in a workflow of its own so an edit never restarts `ci.yml`'s checks, so the
+title it last passed is the subject that lands. It runs on GitHub's Ubuntu
+runner, in seconds.
 
 **Dependency updates.** Renovate (`.github/renovate.json5`) opens the update
 pull requests, weekly on Monday morning: one for the GitHub Actions the
@@ -189,8 +277,8 @@ committed fixtures](replay.md#the-committed-fixtures)) and the strict replay
 of the committed set through the loop. It is replay only: no key, no call to a
 model, no spend. When it fails it opens one issue, "Nightly: the replay
 fixtures no longer match the current prompts", or comments the failed run on
-that issue while it is open; close the issue once a run passes. No check
-requires it.
+that issue while it is open (`scripts/failure-issue.sh`, as main's full suite
+does); close the issue once a run passes. No check requires it.
 
 **Flaky tests.** Nothing in CI or the end-to-end harness runs a failed test
 or scenario again to get a pass. A flaky one goes on the quarantine list,
@@ -222,9 +310,11 @@ lint` fails on such an import (see the import check below). The key names the jo
 fixes the configurations and traits it builds), the Xcode and Swift versions,
 `Package.swift`, and the sources: a run of sources already cached restores
 that cache and saves none, and otherwise the newest cache of the same job,
-toolchain and manifest is restored, a pull request's own before main's, and a
-successful run saves its own. GitHub evicts the least recently used caches
-beyond the repository's 10 GB.
+toolchain and manifest is restored. Only a successful run on a push to main
+saves its own: a pull request's run and a run by hand only restore, so their
+caches never push main's out of the repository's 10 GB, past which GitHub
+evicts the least recently used, and a pull request's check spends no time
+saving one.
 
 **One Xcode, pinned.** Every macOS job selects the Xcode that `.xcode-version`
 names, as `xcodebuild -version` prints it (26.6 today), through the shared
@@ -239,9 +329,10 @@ swift-format (see [Code style](code-style.md) and [UI snapshot baselines](#ui-sn
 27 image leaves preview, CI moves to it in such a commit.
 
 **Superseded runs.** A new push to a pull request cancels that pull request's
-runs still going, in both workflows, so a superseded commit stops holding runners: the account
-runs five macOS jobs at once. Pushes to main are never cancelled; each keeps
-its own run, and so does every merge queue run.
+CI run still going, and a new run by hand on a branch the one before it, so a
+superseded commit stops holding runners: the account runs five macOS jobs at
+once. Pushes to main are never cancelled; each keeps its own run, so every
+commit on main gets its verdict.
 
 Local validation, the no-mistakes pipeline a change goes through before its
 pull request, never runs the Xcode project steps, the full `snapshots` gate,
@@ -250,45 +341,23 @@ the checkpoint gate (`scripts/snapshots.sh checkpoints`) or `make snapshots-appr
 with main's on the Mac itself (see [UI snapshot smoke test](#ui-snapshot-smoke-test));
 `test.instructions` in `.no-mistakes.yaml` carries that rule to its test step.
 
-## The checks and their make targets
-
-Each check is named for the make target that does its work on a Mac, so a
-failing check says what to run:
-
-| Check | On a Mac | In CI |
-| --- | --- | --- |
-| `test` | `make test` | the same |
-| `lint` | `make lint` | the same, then the ruleset check above |
-| `test-e2e` | `make test-e2e`, the end-to-end scenarios | the API tier twice, its checkpoints compared with their baselines (see [Checkpoints](#checkpoints)); below a stack's top, once and compared with nothing |
-| `snapshots-smoke` | `make snapshots-smoke` | the same; below a stack's top, nothing |
-| `snapshots` | `make snapshots`, the smoke set drawn at HEAD and at main | the full-fidelity gate on four runners, `snapshots (1/4)` to `snapshots (4/4)`, rolled up into `snapshots` (see [UI snapshot baselines](#ui-snapshot-baselines)) |
-| `pr-title` | none | the pull request title (see "The pull request title", above) |
-
-`make snapshots-approve` takes the images the three image checks publish.
-`.github/workflows/snapshots.yml`, the Snapshots workflow, holds `snapshots`;
-`.github/workflows/ci.yml` holds the others but `pr-title`, which is in
-`.github/workflows/pr-title.yml`.
 
 ## Stacked pull requests
 
 In a [stack](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests),
-only the top pull request runs the screenshot tests: `snapshots`,
-`snapshots-smoke` and the comparison of `test-e2e`'s checkpoints. Every layer
-runs `test`, `lint`, `pr-title` and the scenarios of `test-e2e`. Below the top,
-`test-e2e` runs the scenarios once and publishes no checkpoints, and the other
-two pass without taking a macOS runner. All six checks report under their
-required names, and each of those three says in its job summary what it
-skipped and why.
+every layer is a pull request like any other, and nothing in CI reads a
+stack's metadata. Each layer runs gates 1 and 2 on its own change, its merge
+commit against the layer below, so a layer that changes only documentation
+is docs-only. No layer runs the screenshot tests, the top included, since no
+pull request does: a layer whose images need approving runs the full suite on
+its branch (see [Running the full suite on a
+branch](#running-the-full-suite-on-a-branch)). Each layer that lands on main
+gets its own full-suite run there, since every push to main keeps its run, so
+a failure points at the layer that landed it; a layer landed after another's
+run failed builds on a red main.
 
-**Every future stack gets this with nothing to set.** The rule is permanent
-and reads nothing of a stack but a pull request's position and the stack's
-size: no stack or pull request number and no branch name, so there is nothing
-to add for a new stack or to remove after one. A pull request's workflows come
-from its merge ref, which holds its trunk, every layer below it and its own
-change, so every stack on a trunk that has these workflows follows the rule,
-whenever its branches were cut. Open the layers as drafts, each based on the
-branch below it, link them bottom to top, and only then push or mark them
-ready:
+Open each layer as a pull request based on the branch below it, and link them
+bottom to top:
 
 ```sh
 gh api -X POST repos/getathina/owlside/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'
@@ -297,59 +366,12 @@ gh api -X POST repos/getathina/owlside/stacks -F 'pull_requests[]=<bottom>' -F '
 A layer added later is linked with the same fields, for it alone, to
 `repos/getathina/owlside/stacks/<stack>/add`.
 
-**What decides.** The `changes` job of each workflow gives the event's payload
-to `scripts/stack-checks.sh`, whose rules `StackChecksTests` checks. It skips
-only when the payload has the pull request's stack and its `position` is below
-the stack's `size`. Everything else runs everything: no stack, one that cannot
-be read or does not add up, the top, a push to main and a merge queue's group.
-A `changes` job that failed, was cancelled or gave no answer never counts as
-a skip, and `snapshots` passes as one only if its shards were skipped.
-
-The payload is the stack as it stood when the event fired, so:
-
-- **Linking starts nothing.** `stacked` is a webhook action but no activity an
-  Actions `pull_request` trigger takes. A run from before linking has no stack
-  and runs everything, and its results stand until the next push, or for
-  `snapshots` the next push or marking ready.
-- **A rerun skips nothing it re-runs.** It replays the first attempt's payload,
-  so it proves no position and never skips. To run or approve the screenshots
-  of a layer below the top, mark it ready, then re-run all jobs of the newest
-  CI run and the newest Snapshots run (`gh run rerun <run id>`): all, since
-  re-running only some leaves the skipped shards skipped, and the newest,
-  since a draft's Snapshots run replays as a draft's.
-- **Positions never renumber.** `position` and `size` still count the layers
-  that merged or closed. After lower layers merge the top is still the top and
-  the rest are still below it.
-- **The top changes unannounced.** An added top has what it ran before it was
-  linked, which was everything, and the old top keeps its results until its
-  next push, when it skips. Closing the top leaves the layer under it reading
-  as below, even after a push, so either re-run all its jobs as above or
-  dissolve the stack, link what remains and push.
-
-**A skip never lands untested.** A green skip can outlive the layer's place in
-the stack, and it lets that layer into the merge queue, no further. The queue
-is the only way onto main, with no bypass, gives each layer a run of its own,
-and that run skips nothing. Drift that a higher layer hid shows there, and is
-fixed in the layer that caused it. Taking the queue out of the ruleset, or
-skipping inside it, would end this guarantee.
-
-A linked layer is never docs-only. Its merge ref's first parent is the layer
-below merged, so the diff is that layer's alone, and a top that changes only
-documentation would otherwise skip the screenshots of the whole stack. For the
-same reason a pull request based on a branch other than main, which may be a
-layer not linked yet, is never docs-only. Drafts are as elsewhere: no run that
-started on a draft renders `snapshots`, the top included, and a rerun of one
-that started ready still renders. Each layer is a pull request with concurrency
-groups of its own, so a push to one cancels only its own runs.
-
 ## Docs-only pull requests
 
-A pull request into main, outside a stack, that changes only documentation
-cannot change a test result or a pixel, so it runs `lint`, whose `make lint` checks its links, and
-`pr-title`, and nothing that builds: `test`, `test-e2e`,
-`snapshots-smoke` and the four `snapshots` shards are skipped, and the
-`snapshots` roll-up passes without them. It gets every required check in a
-few minutes, as `lint` takes.
+A pull request that changes only documentation cannot change a test result,
+so it runs `lint`, whose `make lint` checks its links, and `pr-title`, and
+nothing that builds: `test` is skipped. It gets every required check in about
+a minute, as `lint` takes.
 
 Documentation is a Markdown file at the top of the repository or anything
 under `docs/`, except what a test, a script or a build step reads, which is
@@ -357,24 +379,21 @@ code: `README.md`, whose icon `MarkAssetTests` checks against
 `Resources/Mark`, and `docs/release-notes/`, which `scripts/release.sh` puts in
 a release's notes. A Markdown file anywhere else, beside the sources, tests,
 scripts or workflows, is code as well. A pull request with any code in it runs
-everything; nothing is skipped part of the way. `scripts/docs-only.sh` holds
-these rules and `DocsOnlyTests` checks them, so a new doc that something
-reads goes into its `case` in the same change.
+`test`, its documentation selecting no test (see [Gate 2: this change
+works](#gate-2-this-change-works)). `scripts/docs-only.sh` holds these rules
+and `DocsOnlyTests` checks them, so a new doc that something reads goes into
+its `case` in the same change; the pre-commit hook asks it too, to skip its
+compile.
 
-A first job in each workflow, `changes`, when `scripts/stack-checks.sh` allows
-it (see [Stacked pull requests](#stacked-pull-requests)), asks `scripts/docs-only.sh` about
-the diff between the pull request's merge commit and its base, its first
-parent, and the jobs above read its answer in their `if`. The skip is a job's,
-never the workflow's: `paths-ignore` on a workflow would leave the required
-checks never reported, so the pull request would wait for them for ever. A
-skipped job still reports a check run under its own name, and a skipped
-required check counts as passed; the `snapshots` roll-up, which fails on
-skipped shards otherwise, passes when `changes` says docs-only or below a
-stack's top. When `changes`
-itself fails, the jobs get no answer and run, and only a `pull_request` event
-is ever docs-only: pushes to main, the nightly run, releases and a merge
-queue's `merge_group` run everything. A draft is still a draft: its
-`snapshots` passes without rendering until it is ready for review, as above.
+A first job in `ci.yml`, `changes`, asks `scripts/docs-only.sh` about the
+diff between the pull request's merge commit and its base, its first parent,
+and `test` reads its answer in its `if`. The skip is a job's, never the
+workflow's: `paths-ignore` on a workflow would leave the required checks never
+reported, so the pull request would wait for them for ever. A skipped job
+still reports a check run under its own name, and a skipped required check
+counts as passed. When `changes` itself fails, `test` gets no answer and runs,
+and only a `pull_request` event is ever docs-only: pushes to main, runs by
+hand, the nightly run and releases run everything.
 
 The link check (`scripts/check-links.swift`), part of `make lint` and so of
 `lint` on every pull request and push, reads every tracked Markdown file, not only the changed ones, so a
@@ -388,7 +407,8 @@ The import check (`scripts/check-imports.swift`), also part of `make lint`,
 reads the package from `swift package dump-package` and every target's Swift
 files, and fails when a target imports a module of this package, or a package
 product, that is not among its own dependencies, whatever their conditions
-(see [A build cache](#continuous-integration)). SwiftPM's own
+(see "A build cache" in [How the checks run](#how-the-checks-run)), and which
+keeps the graph the test selection reads whole. SwiftPM's own
 `--explicit-target-dependency-import-check` accepts any module a target
 reaches through its dependencies, so it cannot catch this.
 
@@ -396,8 +416,9 @@ reaches through its dependencies, so it cannot catch this.
 
 `Tests/Snapshots` holds the approved render of every snapshot, light and dark,
 rendered on the CI runner, which is the one reference environment. The
-`snapshots` check runs on four runners at once, the `snapshots (1/4)` to
-`snapshots (4/4)` jobs, and passes only when all four do. Each (`scripts/snapshots.sh
+`snapshots` gate runs in the full suite (gate 3) on four runners at once, the
+`snapshots / snapshots (1/4)` to `snapshots / snapshots (4/4)` jobs, and
+passes only when all four do. Each (`scripts/snapshots.sh
 gate <k>/4`) builds the app, renders its own snapshots twice and fails unless
 the two renders are the same picture, then compares each render with its
 baseline and fails on any drift. Which shard renders a snapshot is fixed in
@@ -421,9 +442,10 @@ difference (changed pixels in red over a faded copy), one folder each, with an
 `snapshot-diff` (`Sources/SnapshotDiff`, with unit tests), and the renderer
 uses the same rule.
 
-On a pull request, the `snapshots drift comment` job, which runs once
-every shard has finished and is not required, puts the drift where the
-reviewer already is: one comment on the pull request, updated in place by
+On a full suite run by hand on a branch with an open pull request, the
+`snapshots drift comment` job, which runs once every shard has finished and
+is not required, puts the drift where the reviewer already is: one comment on
+the pull request, updated in place by
 every later run, with a row per drifted snapshot showing its approved image,
 the new render and the difference inline
 (`scripts/snapshot-drift-comment.sh`). A comment's image needs a public
@@ -433,7 +455,7 @@ ref outside `refs/heads` that no clone fetches and no branch list shows,
 replaced on each run, and the comment reads them from
 `raw.githubusercontent.com` at that commit. Once a run finds no drift, it says
 so in the comment and deletes the ref; with no comment yet, it posts none. A
-pull request from a fork gets no comment, since its token cannot write.
+push to main has no pull request, and gets no comment.
 
 A render is the same on every run because nothing in it depends on when or
 where it was made:
@@ -476,13 +498,14 @@ where it was made:
   glass differently, so a run never mixes them: a ScreenCaptureKit capture
   that fails is taken again, never drawn the other way.
 
-**Approving an intended change.** Push the change to a pull request ready
-for review (see [Continuous integration](#continuous-integration)), and let `snapshots`
-fail on the drift (below a stack's top, once re-run: see [Stacked pull
-requests](#stacked-pull-requests)), look at the drift comment or the report, then run `make snapshots-approve` (see
-[Continuous integration](#continuous-integration); `scripts/snapshots.sh baselines-approve [<run id>]`
-takes these alone), which downloads the renders of all four
-shards of HEAD's newest snapshots.yml run, the `snapshots-shard-<k>`
+**Approving an intended change.** Push the change, run the full suite on
+its branch (`gh workflow run ci.yml --ref <branch>`, see [Running the full
+suite on a branch](#running-the-full-suite-on-a-branch)), let `snapshots`
+fail on the drift, look at the drift comment or the report, then run `make
+snapshots-approve` (see [Gate 3: everything on main
+works](#gate-3-everything-on-main-works); `scripts/snapshots.sh
+baselines-approve [<run id>]` takes these alone), which downloads the renders
+of all four shards of HEAD's newest full-suite run, the `snapshots-shard-<k>`
 artifacts, and makes `Tests/Snapshots` match them: a changed or new
 snapshot's render replaces its baseline, a removed snapshot's baseline is
 deleted, and every other file is left alone.
@@ -490,11 +513,12 @@ A shard publishes its renders only once both its renders finished and agree,
 and approve refuses a run unless every shard did, since a missing shard's
 snapshots would read as removed; so a run that failed, timed out or was
 cancelled before then has nothing to approve, and the renders name the source tree they were made from, which
-approve refuses unless it is HEAD's own. A pull request's run renders the
-branch merged with main, so once main has moved on since the branch, merge or
-rebase onto main and push before approving. Commit the images with the change
-that caused them; the pull request then shows each one before and after, and
-CI passes. Baselines never come from a developer's Mac, and there is no local
+approve refuses unless it is HEAD's own. A run renders the commit it ran on,
+the branch's head, so after a later push run the full suite again before
+approving. Commit the images with the change that caused them; the pull
+request then shows each one before and after, and main's full suite passes
+once it lands. A UI change that lands without them fails main's full suite,
+and the next pull request approves them from main's run of that commit. Baselines never come from a developer's Mac, and there is no local
 comparison: a Mac on another macOS, at another display scale, renders text
 edges and glass differently everywhere, so only the runner's renders are
 compared or approved.
@@ -513,9 +537,8 @@ which would add a download quota and an extra step to every checkout.
 
 ## UI snapshot smoke test
 
-`snapshots-smoke` is the fast UI check, run on every push to a pull request
-and to main, except below a stack's top (see [Stacked pull
-requests](#stacked-pull-requests)). `make snapshots-smoke` (`scripts/snapshots.sh smoke`) runs
+`snapshots-smoke` is the fast UI check, run in the full suite on every push to
+main and on a branch by hand (gate 3). `make snapshots-smoke` (`scripts/snapshots.sh smoke`) runs
 the `UISnapshotsSmokeTests` target, which draws every snapshot `--snapshot`
 renders, from the same list (`Snapshots.specs()`) and the same sample data,
 light and dark, in the same kind of window, settled by the same rule, and
@@ -524,10 +547,10 @@ compares each with its reference image in
 [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing).
 The two gates cannot drift apart: a snapshot added to the list is in both.
 
-In CI it runs on one runner, the `snapshots-smoke` job, the check the
-ruleset requires, which runs `make snapshots-smoke` and draws every
-snapshot. Most of that job is fetching and compiling, which the build cache
-cuts to what changed (see [Continuous integration](#continuous-integration)); drawing every image takes
+In CI it runs on one runner, the `snapshots-smoke` job, which runs `make
+snapshots-smoke` and draws every snapshot. Most of that job is fetching and
+compiling, which the build cache cuts to what changed (see "A build cache" in
+[How the checks run](#how-the-checks-run)); drawing every image takes
 about a minute, where four runners each compiled the test again for a quarter
 of the drawing.
 `make snapshots-smoke SHARD=<k>/4` still draws only the snapshots
@@ -572,10 +595,10 @@ fetch, build or run it. It is pinned to one release in `Package.swift`, and
 the package's `Package.resolved` is not committed, since a committed one would
 have every build fetch every package it names.
 
-**Approving an intended change.** Push the change and let
-`snapshots-smoke` fail on the drift, look at the report, then run `make
+**Approving an intended change.** Run the full suite on the change's branch
+and let `snapshots-smoke` fail on the drift, look at the report, then run `make
 snapshots-approve` (`scripts/snapshots.sh smoke-approve [<run id>]` takes these alone),
-which downloads the set HEAD's newest CI run published (`snapshots-smoke-set`)
+which downloads the set HEAD's newest full-suite run published (`snapshots-smoke-set`)
 and makes the references folder match it exactly: the run's render of every
 snapshot that drifted or was new, the reference of every one that matched,
 which comes back unchanged, and nothing else, so a removed snapshot's
@@ -584,7 +607,7 @@ only once every snapshot has rendered, the set names the source tree it was
 made from, and approving refuses any tree but HEAD's, as it does for the
 baselines, and a set that names a shard, which holds only that
 shard's snapshots. A UI change drifts both gates, and `make snapshots-approve` takes
-both, each from its own run of HEAD; commit the images together
+both from the same run of HEAD; commit the images together
 with the change that caused them. References never come from a Mac: they are the
 runner's, rendered at its 1x scale on its macOS, and a Mac on another macOS or
 display scale draws differently everywhere, so `make snapshots-smoke` on a
@@ -654,9 +677,8 @@ renders that differ), and on any drift of a checkpoint from its approved
 baseline in `Tests/Checkpoints/<scenario>/`, by the rule and in the report
 `snapshots` uses (see [UI snapshot baselines](#ui-snapshot-baselines)): a changed, new or removed
 checkpoint fails until approved. The job, from a clean runner to the answer,
-takes about four minutes with the build cache, so it runs on every push to a
-pull request, comparing nothing below a stack's top (see [Stacked pull
-requests](#stacked-pull-requests)). On the runner, whose display is 1024 by 768, it hides the Dock
+takes five to eleven minutes, more than a pull request's budget, so it runs in
+the full suite on every push to main and on a branch by hand (gate 3). On the runner, whose display is 1024 by 768, it hides the Dock
 first, through System Events: with it showing, the room left is less than the tallest Settings
 panes need, so they shrink to fit it and every checkpoint of them would be a picture of a shorter
 window than its baseline.
@@ -672,10 +694,11 @@ only that, in the runner's TCC database, so a checkpoint is captured with
 ScreenCaptureKit, glass, title bar and toolbar included, as `snapshots`
 captures a snapshot.
 
-**Approving an intended change.** Push the change and let `test-e2e` fail on
-the drift, look at the report, then run `make snapshots-approve`
-(`scripts/snapshots.sh checkpoints-approve [<run id>]` takes these alone),
-which downloads the `checkpoints` artifact of HEAD's newest CI run and makes
+**Approving an intended change.** Run the full suite on the change's branch
+and let `test-e2e` fail on the drift, look at the report, then run `make
+snapshots-approve` (`scripts/snapshots.sh checkpoints-approve [<run id>]`
+takes these alone), which downloads the `checkpoints` artifact of HEAD's
+newest full-suite run and makes
 `Tests/Checkpoints` match it the way it makes `Tests/Snapshots` match the
 `snapshots` renders. The job publishes the artifact only once
 both runs passed and agree, it names the source tree it was taken from, and

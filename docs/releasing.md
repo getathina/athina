@@ -95,8 +95,8 @@ notes leave out, such as `refactor!:`, also appears under that type).
    proposed, such as 1.0.0, set `"release-as": "1.0.0"` in
    `release-please-config.json` in a pull request, and take it out again
    after that release.
-2. Close and reopen the release pull request, then take it through the merge
-   queue like any other ([Continuous integration](ci.md)). GitHub runs no
+2. Close and reopen the release pull request, then merge it like any other
+   once its checks pass ([Continuous integration](ci.md)). GitHub runs no
    workflow for what the workflow's own `GITHUB_TOKEN` does, so a pull request
    release-please opened or pushed to has no checks until a person reopens
    it, which runs them all on its head; do it again after any later push to
@@ -105,9 +105,12 @@ notes leave out, such as `refactor!:`, also appears under that type).
    GitHub Actions to create and approve pull requests.
 3. Once it lands, the next run of the workflow tags its commit `v<version>`
    and makes the GitHub Release as a draft, with its changelog entry as the
-   notes, then calls the release workflow for the tag, which builds and
-   verifies, adds the download's files to the draft, sets its notes and
-   publishes it (see [CI](#ci)). Until then nobody but the repository's
+   notes, then calls the release workflow for the tag, which waits for main's
+   full suite to pass that commit, then builds and verifies, adds the
+   download's files to the draft, sets its notes and publishes it (see
+   [CI](#ci)). A version is released only from a commit main's full suite
+   passed ([Releases only from green
+   commits](ci.md#releases-only-from-green-commits)). Until then nobody but the repository's
    writers sees the release.
 
 If a run fails between the tag and the release workflow's publish, only the
@@ -122,6 +125,9 @@ publishes it, as the call from the release-please workflow would have. When
 the commit itself has to change, delete the draft and its tag (`gh release
 delete v<version> --cleanup-tag`) and land the fix on main; that version is
 never published, and the next release pull request proposes the one after it.
+The release workflow also refuses a commit main's full suite failed. When a
+re-run of the suite's failed jobs passes it, run the release workflow for the
+tag again; otherwise delete the draft and its tag, and fix forward.
 
 The tag is what the next release's build number has to exceed and what
 stops a version being released twice. Between releases main still carries the
@@ -143,7 +149,9 @@ To release from the Mac instead, or to rehearse one first:
    it is found. The release refuses a worktree with changes, and a build
    number no higher than the last release's; `ATHINA_RELEASE_TAG` says it is
    the release of that version, so it also refuses a tag other than
-   `v<version>` and a version whose tag already points at another commit.
+   `v<version>`, a version whose tag already points at another commit, and a
+   commit main's full suite has not passed (no
+   `refs/full-suite-passed/<sha>` on origin).
    Without it the build is a snapshot, as CI builds main.
 2. Check the release build itself end to end, in replay as always:
    `ATHINA_E2E_APP=build/release/Athina.app scripts/e2e/athina-e2e run all`.
@@ -181,8 +189,8 @@ but missing, fails before anything is built.
 `.github/workflows/release.yml` runs `make release` on GitHub's `macos-26`
 runner:
 
-- **On every push to main**, beside the whole suite that `ci.yml` and
-  `snapshots.yml` run there ([Continuous integration](ci.md)), so the
+- **On every push to main**, beside the full suite that `ci.yml` runs there
+  ([Continuous integration](ci.md)), so the
   artifact a release would ship is proven on every merge. With the secrets
   below it signs and notarizes; without them it builds signed ad hoc, as
   above, passes, and the job summary names the missing secrets. The job
@@ -192,8 +200,11 @@ runner:
 - **For a version tag** (`v1.2.3`), one release-please made, for which
   `.github/workflows/release-please.yml` calls this workflow (or it is run by
   hand for the tag when that run failed first, see [Each
-  release](#each-release)), or one pushed by hand, it first checks that the
-  tag is on a commit on main. Then it builds with `ATHINA_RELEASE_TAG` set
+  release](#each-release)), or one pushed by hand, it first waits for main's
+  full suite to pass the tag's commit, up to two hours, and fails, building
+  nothing, when the suite failed it or never ran on it ([Releases only from
+  green commits](ci.md#releases-only-from-green-commits)). Then it checks that
+  the tag is on a commit on main, and builds with `ATHINA_RELEASE_TAG` set
   to the tag, so the build fails unless the tag is `v` and the version
   `Resources/Info.plist` sets, and verifies, and publishes a GitHub Release
   named `Athina <version>` with the disk image, the zip, the checksums file

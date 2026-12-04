@@ -2,8 +2,14 @@ name: Release
 
 # Builds the direct-download release with make release (scripts/release.sh,
 # docs/releasing.md), the artifact people would be sent, on every push to main
-# as well as for a release, so a release never finds a broken build. ci.yml and
-# snapshots.yml run the whole suite on the same pushes.
+# as well as for a release, so a release never finds a broken build. ci.yml
+# runs the full suite on the same pushes (gate 3).
+#
+# A version is released only from a commit main's full suite passed (docs/ci.md
+# "Releases only from green commits"): for a tag, the first job waits, up to
+# two hours, for the record of that pass, since release-please tags the release
+# commit on the very push whose full suite is still running, and fails when the
+# suite failed the commit; release.sh checks the record again before it builds.
 #
 # It signs and notarizes when the Apple secrets exist, and otherwise builds it
 # signed ad hoc and says so in the job summary; on a push to main a missing
@@ -56,7 +62,30 @@ permissions:
   contents: read
 
 jobs:
+  full-suite:
+    # Only for a tag: waits for main's full suite to pass the tag's commit,
+    # polling its record and its run every minute, and fails, so nothing is
+    # built or published, when the suite failed it, never ran on it, or has not
+    # passed it in 120 minutes (scripts/full-suite-record.sh wait).
+    if: inputs.tag || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Wait for main's full suite to pass the tag's commit
+        timeout-minutes: 125
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/full-suite-record.sh wait "$(git rev-parse HEAD)"
+
   release-build:
+    # After full-suite for a tag; at once on a push to main, which skips it.
+    needs: full-suite
+    if: ${{ !cancelled() && needs.full-suite.result != 'failure' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7

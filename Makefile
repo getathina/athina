@@ -9,7 +9,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help doctor build all run test test-e2e snapshots check snapshots-approve \
-	lint format run-live record snapshots-smoke icons demo measure release clean
+	lint format hooks run-live record snapshots-smoke icons demo measure release clean
 
 help:
 	@awk -f scripts/make-help.awk $(MAKEFILE_LIST)
@@ -39,8 +39,9 @@ run: build ## the app on recorded model answers: no key, nothing spent
 LANE ?= replay
 
 test: ## unit tests, as CI runs them
-	@scripts/test.sh "$(FILTER)"
+	@scripts/test.sh "$(FILTER)" "$(TARGETS)"
 ##= FILTER=<name> only the tests matching it
+##= TARGETS=<names> only these test targets, or none to only compile (CI's choice on a pull request)
 
 test-e2e: ## end-to-end scenarios driving the app, replays only (docs/e2e.md)
 	scripts/e2e/athina-e2e run $(SCENARIO) --jobs $(JOBS)
@@ -66,6 +67,9 @@ format: ## fix the Swift style of every file in place
 	@scripts/swift-format.sh format
 
 ##@ Occasional
+
+hooks: ## opt in to a pre-commit hook that runs make lint and a compile before each commit
+	@scripts/install-hooks.sh
 
 run-live: $(if $(filter 1,$(SPEND)),build) ## the app on your API key: SPENDS CREDITS, so it needs SPEND=1
 	@scripts/launch.sh live $(if $(filter 1,$(SPEND)),--spend)

@@ -88,10 +88,12 @@ jobs:
 
   release:
     # The release release-please just made: built, verified and given its files
-    # by release.yml, as a pushed tag would be.
+    # by release.yml, as a pushed tag would be, once main's full suite has
+    # passed its commit (actions: read, for release.yml to find that run).
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     permissions:
+      actions: read
       contents: write
     uses: ./.github/workflows/release.yml
     with:

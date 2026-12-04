@@ -46,14 +46,15 @@ make doctor                  # start here: names what this Mac is missing (Xcode
 make                         # lists every command with its variables under it, grouped Everyday and Occasional
 make build                   # builds build/Athina.app, the development bundle (make all is the same)
 make run                     # builds and launches a replay: recorded fixtures, no network, no key, no spend (TIME_SCALE=60 runs its clock faster)
-make test                    # runs swift test, the replayed loop and the fixture freshness check included (FILTER=<name> for some), then checks a build without the ControlAPI trait carries no control API, as CI's test check does
+make test                    # runs swift test, the replayed loop and the fixture freshness check included (FILTER=<name> for some tests, TARGETS=<names> for some test targets), then checks a build without the ControlAPI trait carries no control API, as CI's test check does
 make test-e2e                # runs the end-to-end scenarios, replays only (SCENARIO=<name>, JOBS=<n>; see docs/e2e.md)
 make snapshots               # the smoke set drawn on this Mac at HEAD and at main, and every changed screen reported
 make check                   # lint, test and snapshots: the one command to run before a push, and what local validation runs
-make snapshots-approve       # after an intended UI change, takes the snapshots baselines, smoke references and e2e checkpoints from CI's runs of HEAD, all or none, listing each image before it writes it (see docs/ci.md)
+make snapshots-approve       # after an intended UI change, takes the snapshots baselines, smoke references and e2e checkpoints from CI's full-suite run of HEAD, all or none, listing each image before it writes it (see docs/ci.md)
 make lint                    # checks every Swift file against the style without changing it, that every target lists each module it imports among its dependencies, then that every relative link and anchor in the Markdown resolves, then shellcheck over every shell script, offline, as CI does
 make format                  # formats every Swift file in place to Google's Swift style (see docs/code-style.md)
 
+make hooks                   # opts in to a pre-commit hook that runs make lint and a compile of the package and its tests before each commit (see docs/ci.md)
 make run-live SPEND=1        # builds and launches the live app, replacing only the copy this checkout's run-live or record launched (spends API credits, up to the spend cap it prints first; refused without SPEND=1)
 make record SPEND=1          # the same, writing every model call to a fixture file (spends API credits; refused without SPEND=1)
 make snapshots-smoke         # the UI smoke test as CI runs it, compared with the runner's references, which a Mac unlike the runner drifts from
@@ -188,32 +189,31 @@ For example `feat(history): search past suggestions`,
    main and reports every screen the change altered, added or removed.
    Local validation never runs the full `snapshots` gate, the checkpoint gate
    or `make snapshots-approve`, which only CI proves, nor the Xcode project steps.
-2. **On the pull request**, opened as a draft, CI runs the fast lane,
-   `test`, `lint`, `test-e2e` and `snapshots-smoke`, each named for its make
-   target, on every push, and a newer push cancels the runs still going.
-3. **Ready for review**: once the fast lane passes, mark the pull request
-   ready (`gh pr ready <number>`), which runs `snapshots`, the full-fidelity
-   gate, on four runners, and runs it on every push after; on a draft it
-   passes without rendering and its job summary says it skipped. The
-   `main` ruleset requires all five checks at the pull request's head, and
-   `pr-title`, which checks the title on every push and every edit of it. In
-   a stack only the top runs the screenshot tests, and the layers below pass
-   them saying they skipped (see [Stacked pull
-   requests](docs/ci.md#stacked-pull-requests)). A pull request into main,
-   outside a stack, that changes only documentation runs `lint` and `pr-title`
-   alone and reports the other four as skipped, which passes them (see [Docs-only pull
-   requests](docs/ci.md#docs-only-pull-requests)).
-4. **An intended UI change** fails the image gates until it is approved: read
-   each report, then `make snapshots-approve` takes the `snapshots`
-   baselines, the smoke references and the e2e checkpoints from CI's runs of
-   HEAD, all or none, naming any run it is missing. Commit the images with the change.
-   Approve only a drift the change meant.
-5. **The merge queue** lands it: once the pull request is green,
-   `gh pr merge --auto --squash <number>`, or the Merge when ready button,
-   queues it. The queue runs every required check again on it merged with main and
-   everything queued ahead of it, one run at a time, then squashes it onto
-   main in turn. A failure removes only that pull request; the others stay
-   queued.
+2. **On the pull request**, CI runs gates 1 and 2 on every push, draft or
+   ready, and a newer push cancels the run still going: `lint`, `pr-title`,
+   which also checks every edit of the title, and `test`, which compiles the
+   package and its tests and runs only the test targets the change can
+   affect. They are the three checks the `main` ruleset requires, meant to
+   finish within five minutes; `budget` reports how long they took. A pull
+   request that changes only documentation runs `lint` and `pr-title` alone
+   (see [Docs-only pull requests](docs/ci.md#docs-only-pull-requests)), and a
+   stack's layers run the same as any other pull request (see [Stacked pull
+   requests](docs/ci.md#stacked-pull-requests)).
+3. **An intended UI change**: run the full suite on the branch (`gh workflow
+   run ci.yml --ref <branch>`), read each image report, then `make
+   snapshots-approve` takes the `snapshots` baselines, the smoke references
+   and the e2e checkpoints from that run of HEAD, all or none, naming any it
+   is missing. Commit the images with the change. Approve only a drift the
+   change meant.
+4. **Merge** once the required checks pass: `gh pr merge --squash <number>`,
+   or `--auto --squash` to merge as soon as they do. Squash is the only
+   merge the ruleset allows. There is no merge queue.
+5. **On main**, every push runs the full suite (gate 3): `test-e2e`,
+   `snapshots-smoke` and the `snapshots` shards with the rest, and records
+   each commit it passed, from which alone a version is released. When it
+   fails, the "Main is red" issue says so, and the fix is the next pull
+   request (see [Gate 3: everything on main
+   works](docs/ci.md#gate-3-everything-on-main-works)).
 
 [Continuous integration](docs/ci.md) has the detail, and
 [Testing](docs/testing.md) says what each layer proves.

@@ -26,8 +26,9 @@
 #                   a checkpoint from its baseline in Tests/Checkpoints; the
 #                   options go to `athina-e2e run`, as CI's --launch open does
 #   approve         what `make snapshots-approve` runs: every approval below, each
-#                   from the newest completed, non-cancelled run of HEAD that
-#                   publishes it; all three are fetched and checked before any
+#                   from HEAD's newest completed, non-cancelled full-suite CI
+#                   run, a push to main or a run by hand on a branch (docs/ci.md
+#                   "Gate 3: everything on main works"); all three are fetched and checked before any
 #                   approved image changes, and when one has no run to take,
 #                   nothing changes and it fails naming each one missing.
 #                   Every fetched image is first recompressed losslessly with
@@ -37,8 +38,8 @@
 #                   Every approval lists the images it would add, change or
 #                   delete before it writes any, and on a terminal asks first
 #   baselines-approve [<run>]
-#                   make the baselines match the renders of snapshots.yml run
-#                   <run>, every shard's together, by default HEAD's newest
+#                   make the baselines match the renders of CI run <run>, every
+#                   snapshots shard's together, by default HEAD's newest
 #   smoke-approve [<run>]
 #                   make the smoke test's references match the set CI run <run>
 #                   published for every snapshot, by default HEAD's newest
@@ -167,20 +168,20 @@ compress() {
     || die "could not recompress the images in $dir with oxipng"
 }
 
-# Prints the newest completed run of <workflow> for HEAD that was neither
-# cancelled nor skipped, or dies naming <what> it was wanted for and <hint> on
-# how to get one.
+# Prints HEAD's newest completed full-suite CI run, a push to main or a run by
+# hand (a pull request's run renders no image), that was neither cancelled nor
+# skipped, or dies naming <what> it was wanted for and how to get one.
 newest_run() {
-  local workflow="$1" what="$2" hint="$3" head run going
+  local what="$1" workflow=ci.yml head run going
   head="$(git -C "$ROOT" rev-parse HEAD)" || die "no HEAD commit"
-  run="$(gh run list --workflow "$workflow" --commit "$head" --status completed --limit 20 --json databaseId,conclusion \
-    --jq 'map(select(.conclusion != "skipped" and .conclusion != "cancelled")) | .[0].databaseId // empty')" \
+  run="$(gh run list --workflow "$workflow" --commit "$head" --status completed --limit 20 --json databaseId,conclusion,event \
+    --jq 'map(select(.event != "pull_request" and .conclusion != "skipped" and .conclusion != "cancelled")) | .[0].databaseId // empty')" \
     || die "could not list the $workflow runs of HEAD ($head)"
   if [ -z "$run" ]; then
-    going="$(gh run list --workflow "$workflow" --commit "$head" --limit 20 --json databaseId,status \
-      --jq 'map(select(.status != "completed")) | .[0].databaseId // empty' 2>/dev/null)" || going=""
+    going="$(gh run list --workflow "$workflow" --commit "$head" --limit 20 --json databaseId,status,event \
+      --jq 'map(select(.event != "pull_request" and .status != "completed")) | .[0].databaseId // empty' 2>/dev/null)" || going=""
     [ -z "$going" ] || die "the $workflow run of HEAD ($head) to take $what from, run $going, has not finished; wait for it"
-    die "no finished $workflow run of HEAD ($head) to take $what from; $hint"
+    die "no finished full-suite $workflow run of HEAD ($head) to take $what from; push the branch and run the full suite on it (gh workflow run ci.yml --ref <branch>), or take them from main's run of the same commit"
   fi
   echo "$run"
 }
@@ -247,14 +248,13 @@ preview_smoke() {
   echo "$count"
 }
 
-# The snapshots baselines, from snapshots.yml run <run> or HEAD's newest.
+# The snapshots baselines, from CI run <run> or HEAD's newest full suite.
 fetch_baselines() {
   local run="${1:-}" tree first count k dir run_tree extra
   need_gh
   need_oxipng
   if [ -z "$run" ]; then
-    run="$(newest_run snapshots.yml "the snapshots baselines" \
-      "push it to a pull request ready for review and let the run finish")" || exit 2
+    run="$(newest_run "the snapshots baselines")" || exit 2
   fi
   tree="$(head_tree)" || exit 2
   # Each shard uploads the renders of its own snapshots as
@@ -275,7 +275,7 @@ fetch_baselines() {
     run_tree="$(cat "$dir/source-tree" 2>/dev/null)" \
       || die "shard $k of CI run $run does not name the source tree it rendered, so its renders cannot be matched to HEAD"
     [ "$run_tree" = "$tree" ] \
-      || die "CI run $run rendered source tree $run_tree, not HEAD's ($tree), and approving it would bake another tree's UI into these baselines; a pull request's run renders the branch merged with main, so merge or rebase onto main, push, and approve the run CI makes of that"
+      || die "CI run $run rendered source tree $run_tree, not HEAD's ($tree), and approving it would bake another tree's UI into these baselines; run the full suite on HEAD (gh workflow run ci.yml --ref <branch>) and approve that run"
     cp "$dir"/*.png "$OUT/approved-run/" || die "could not copy the renders of shard $k of CI run $run"
   done
   extra="$(find "$OUT/approved-shards" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
@@ -287,13 +287,13 @@ apply_baselines() {
   diff_tool approve "$BASELINES" "$OUT/approved-run" >/dev/null
 }
 
-# The snapshots-smoke references, from CI run <run> or HEAD's newest.
+# The snapshots-smoke references, from CI run <run> or HEAD's newest full suite.
 fetch_smoke() {
   local run="${1:-}" tree run_tree
   need_gh
   need_oxipng
   if [ -z "$run" ]; then
-    run="$(newest_run ci.yml "the snapshots-smoke references" "push it and let CI finish")" || exit 2
+    run="$(newest_run "the snapshots-smoke references")" || exit 2
   fi
   tree="$(head_tree)" || exit 2
   # CI's one smoke runner uploads the set for every snapshot as
@@ -308,7 +308,7 @@ fetch_smoke() {
   run_tree="$(cat "$SMOKE_OUT/approved-set/source-tree" 2>/dev/null)" \
     || die "CI run $run does not name the source tree it rendered, so its renders cannot be matched to HEAD"
   [ "$run_tree" = "$tree" ] \
-    || die "CI run $run rendered source tree $run_tree, not HEAD's ($tree), and approving it would bake another tree's UI into the references; a pull request's run renders the branch merged with main, so merge or rebase onto main, push, and approve the run CI makes of that"
+    || die "CI run $run rendered source tree $run_tree, not HEAD's ($tree), and approving it would bake another tree's UI into the references; run the full suite on HEAD (gh workflow run ci.yml --ref <branch>) and approve that run"
   mkdir -p "$SMOKE_OUT/approved-run" || die "could not make $SMOKE_OUT/approved-run"
   cp "$SMOKE_OUT"/approved-set/*.png "$SMOKE_OUT/approved-run/" || die "CI run $run published a smoke set with no images"
   compress "$SMOKE_OUT/approved-run"
@@ -323,13 +323,13 @@ apply_smoke() {
   cp "$SMOKE_OUT"/approved-run/*.png "$SMOKE_REFERENCES/"
 }
 
-# The test-e2e checkpoints, from CI run <run> or HEAD's newest.
+# The test-e2e checkpoints, from CI run <run> or HEAD's newest full suite.
 fetch_checkpoints() {
   local run="${1:-}" tree run_tree
   need_gh
   need_oxipng
   if [ -z "$run" ]; then
-    run="$(newest_run ci.yml "the test-e2e checkpoints" "push it and let CI finish")" || exit 2
+    run="$(newest_run "the test-e2e checkpoints")" || exit 2
   fi
   tree="$(head_tree)" || exit 2
   rm -rf "$CHECKPOINTS_OUT/approved-run"
@@ -339,7 +339,7 @@ fetch_checkpoints() {
   run_tree="$(cat "$CHECKPOINTS_OUT/approved-run/source-tree" 2>/dev/null)" \
     || die "CI run $run does not name the source tree its checkpoints were taken from, so they cannot be matched to HEAD"
   [ "$run_tree" = "$tree" ] \
-    || die "CI run $run took its checkpoints of source tree $run_tree, not HEAD's ($tree), and approving them would bake another tree's UI into the baselines; a pull request's run tests the branch merged with main, so merge or rebase onto main, push, and approve the run CI makes of that"
+    || die "CI run $run took its checkpoints of source tree $run_tree, not HEAD's ($tree), and approving them would bake another tree's UI into the baselines; run the full suite on HEAD (gh workflow run ci.yml --ref <branch>) and approve that run"
   compress "$CHECKPOINTS_OUT/approved-run"
 }
 
