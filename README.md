@@ -102,7 +102,7 @@ With neither Screen Recording nor Accessibility, Owlside watches nothing. Notici
 ## Privacy
 
 - **Nothing before Allow.** Nothing is watched or sent until you choose Allow. Withdraw Consent in Settings > Privacy stops both at once.
-- **What leaves your Mac.** The app name, window title, the text of the field you are in, the text on screen, a summary of recent activity, Owlside's own running summary of your work, any question you ask, and by default the latest screenshot. Window titles and screen text often show file names, so those can be sent too.
+- **What leaves your Mac.** The app name, window title, the text of the field you are in, the text on screen, a summary of recent activity, Owlside's own running summary of your work, your answers to its recent notes, the contexts you name if you limit Owlside to them, any question you ask, and by default the latest screenshot. Window titles and screen text often show file names, so those can be sent too.
 - **What never leaves.** Keystrokes, password fields, earlier screenshots, your audio, your keys, and the journal itself. Owlside does not read file paths.
 - **Who receives it.** Only the provider you chose: Anthropic, OpenAI, or OpenCode, which passes each call on to Anthropic or OpenAI, whichever makes the model you picked. TypeSafe receives the quick look's text, never a screenshot, and does not train Jev on it.
 - **Excluded apps.** While one is in front, Owlside captures and reads nothing and notes only the app's name, which can be sent. Its windows are left out of every screenshot, in front or not.
