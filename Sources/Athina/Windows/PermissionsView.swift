@@ -14,10 +14,10 @@ struct PermissionsPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SetupGrid.sectionSpacing) {
-      SetupHero(icon: .symbol("eye.circle.fill"), title: "Athina needs two permissions") {
+      SetupHero(icon: .symbol("eye.circle.fill"), title: "Owlside needs two permissions") {
         Text(
           """
-          Athina watches what you are doing so it can understand your work. What it sees stays \
+          Owlside watches what you are doing so it can understand your work. What it sees stays \
           on this Mac, for as long as you choose. It sends to \
           \(state.settings.mentor.provider.name) only, and only after you save an API key.
           """
@@ -56,7 +56,7 @@ struct PermissionsPage: View {
         text:
           """
           Idle detection needs no permission. If a permission you turned on in System Settings \
-          still shows as not granted after a few seconds, quit and reopen Athina.
+          still shows as not granted after a few seconds, quit and reopen Owlside.
           """,
         secondary: true
       )

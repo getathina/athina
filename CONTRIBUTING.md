@@ -1,7 +1,7 @@
-# Contributing to Athina
+# Contributing to Owlside
 
 This file owns the development loop: setup, the everyday commands, the rules,
-and how a change reaches `main`. The [README](README.md) introduces Athina,
+and how a change reaches `main`. The [README](README.md) introduces Owlside,
 `docs/` holds the reference (listed under the README's
 [Develop](README.md#develop)), and [AGENTS.md](AGENTS.md) holds the rules for
 coding agents, with pointers into these docs.
@@ -69,14 +69,14 @@ counted and where its evidence is, and on a failure the command to run next;
 swift's own output goes to `build/logs/<name>.log` unless `VERBOSE=1` is set,
 or `CI` is, as it is in GitHub Actions (`scripts/quietly.sh`).
 
-None of the launch targets quits an Athina it did not start: each one stops
+None of the launch targets quits an Owlside it did not start: each one stops
 only the copy its own lane launched earlier from this checkout, by the pid
 `scripts/launch.sh` wrote to `build/<lane>.pid`, so other checkouts, other
-replays, and an Athina started any other way keep running. `make run-live`
+replays, and an Owlside started any other way keep running. `make run-live`
 and `make record` share the lane `live`; `make run` uses `replay`, or
 `LANE=<name>` (see [Replays side by side](docs/replay.md#replays-side-by-side)). Because two live Athinas would share
 one journal, one settings file, and one API bill, a live launch refuses to
-start while another live Athina runs and names it; a build from before the
+start while another live Owlside runs and names it; a build from before the
 rename, running as Mentor, counts as one. Nothing stops a person
 launching a second copy from Finder, which was equally true before.
 
@@ -105,7 +105,7 @@ is how a panel gets screenshotted from a shell
 whatever Settings > Advanced says; a live launch opens it only while
 the switch there is on (see [Debug panel](docs/debug-panel.md)). Keep the `--replay`: a bare `open -n`
 goes round `scripts/launch.sh`, so nothing stops it starting a second live
-Athina on the live journal, the live settings and the same API bill. The live
+Owlside on the live journal, the live settings and the same API bill. The live
 app's own windows open from its menu bar item, on the copy `make run-live`
 already started; the debug panel opens there and from Settings > Advanced only once it
 is turned on in that pane. `--record [<dir>]` chooses where model calls go,
@@ -130,7 +130,7 @@ itself and says which on the line it writes as it starts.
   [The committed fixtures](docs/replay.md#the-committed-fixtures)).
 - **The end-to-end harness, never hand-written driving.** Check the running
   app with `scripts/e2e/athina-e2e`, called bare. A change's evidence runs the
-  API tier for anything in Athina's own windows, and the real-screen tier only
+  API tier for anything in Owlside's own windows, and the real-screen tier only
   for a change to the menu bar item, toast dismissal, the Settings links or
   sensing (see [End-to-end harness](docs/e2e.md)).
 - **Google's Swift style.** `make format` applies it and `make lint` must
@@ -154,7 +154,7 @@ strictly:
 
 - **The header** is `type(scope)!: description`, all lowercase up to the
   colon, with one space after it; the scope and the `!` are optional.
-- **`feat`** is only a new feature of the Athina app, and **`fix`** only a
+- **`feat`** is only a new feature of the Owlside app, and **`fix`** only a
   bug fix in the app. Everything else takes `build`, `chore`, `ci`, `docs`,
   `perf`, `refactor`, `revert`, `style` or `test`: a new test harness or
   scenario is `test`, developer tooling is `build` or `chore`.

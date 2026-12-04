@@ -21,7 +21,7 @@ struct ModelSettings: View {
       Section(
         content: {
           TierRows(
-            tier: "Mentor",
+            tier: "Owlside",
             choices: ModelCatalog.choices(for: .mentor, provider: provider),
             provider: provider,
             model: $state.settings.mentor.tierModels.mentor,
@@ -41,9 +41,9 @@ struct ModelSettings: View {
         footer: {
           Text(
             """
-            The mentor model writes a suggestion when the first look finds a moment worth a \
+            Owlside's model writes a suggestion when the first look finds a moment worth a \
             closer look, and answers your questions about it. The understanding model rewrites \
-            what Athina believes you are working toward, only when the mentor model has not \
+            what Owlside believes you are working toward, only when Owlside's model has not \
             done so recently. Effort sets how much a model thinks before answering, for the \
             models that offer the choice. Each provider keeps its own choices.
             """
@@ -61,19 +61,19 @@ struct ModelSettings: View {
             unit: .seconds,
             help:
               """
-              Athina takes a first look when you switch windows or pause after typing, never \
+              Owlside takes a first look when you switch windows or pause after typing, never \
               more often than this.
               """
           )
           NumberRow(
-            "Mentor at most every",
+            "Owlside at most every",
             value: $state.settings.mentor.mentorMinInterval,
             range: MentorSettings.mentorMinIntervalRange,
             step: 10,
             unit: .seconds,
             help:
               """
-              The mentor model runs only when the first look finds something that may be worth \
+              Owlside runs only when the first look finds something that may be worth \
               saying.
               """
           )
@@ -115,11 +115,11 @@ struct ModelSettings: View {
           )
           Toggle(isOn: $state.settings.mentor.sendThumbnail) {
             Text("Send the latest screenshot")
-            Text("The mentor model also receives the most recent screenshot as an image.")
+            Text("Owlside also receives the most recent screenshot as an image.")
           }
         },
         header: {
-          Text("What the mentor model sees")
+          Text("What Owlside sees")
         },
         footer: {
           Text(
@@ -182,7 +182,7 @@ struct ProviderSection: View {
   static func footer(for provider: ModelProvider) -> String {
     var text =
       """
-      Everything Athina asks, except the first look, is billed to your own account with \
+      Everything Owlside asks, except the first look, is billed to your own account with \
       \(provider.name), with the key you add here, and choosing a provider that sends to \
       another company asks for your consent again. The key is kept safely on this Mac, shown \
       to no one, and sent only to \(provider.name), and nothing is sent until one is saved.
@@ -206,8 +206,8 @@ struct TriageKeySection: View {
   /// it is built.
   static let footer =
     """
-    Athina takes a first look each time what you are doing changes, using Jev, a model by \
-    TypeSafe, to decide whether the mentor model should look closer. It is billed to your \
+    Owlside takes a first look each time what you are doing changes, using Jev, a model by \
+    TypeSafe, to decide whether Owlside should look closer. It is billed to your \
     TypeSafe account, with the key you add here. The key is kept safely on this Mac, shown to \
     no one, and sent only to TypeSafe, and nothing is sent until one is saved.
     """
@@ -406,7 +406,7 @@ private struct APIKeySection<Leading: View>: View {
       message: {
         Text(
           """
-          Athina stops asking \(provider.name) until you paste a key again, and a removed key \
+          Owlside stops asking \(provider.name) until you paste a key again, and a removed key \
           can only be copied again from your \(provider.name) account.
           """
         )
@@ -493,9 +493,9 @@ private struct ReplayConnectionSection<Leading: View>: View {
         } else {
           Text(
             """
-            Athina was launched to replay recorded calls, so every call is answered from \
+            Owlside was launched to replay recorded calls, so every call is answered from \
             fixture files, whichever provider is chosen. No key is read, nothing is sent to any \
-            provider, and nothing is billed. Launch Athina without --replay to use your saved \
+            provider, and nothing is billed. Launch Owlside without --replay to use your saved \
             keys.
             """
           )
@@ -603,7 +603,7 @@ struct SpendSection: View {
           step: 0.25,
           help:
             """
-            Athina asks less often as the hour's estimated spend nears this amount and stops \
+            Owlside asks less often as the hour's estimated spend nears this amount and stops \
             at it until the next hour begins.
             """,
           identifier: "models.spendCap"

@@ -42,8 +42,8 @@ struct UnderstandingSection: View {
           range: MentorSettings.refreshIntervalRange,
           help:
             """
-            Whenever the mentor model looks closer it also rewrites the understanding, at no \
-            extra cost. After at least this much active use without that, Athina asks for a \
+            Whenever Owlside looks closer it also rewrites the understanding, at no \
+            extra cost. After at least this much active use without that, Owlside asks for a \
             refresh of its own.
             """,
           identifier: "understanding.refreshInterval"
@@ -81,11 +81,11 @@ struct UnderstandingSection: View {
         Text(
           settingsMarkdown:
             """
-            Athina keeps a short written record of what you appear to be working toward and \
+            Owlside keeps a short written record of what you appear to be working toward and \
             what has happened so far, so it can judge what you do against that goal rather \
-            than recent screens alone. The model writes it, and once it is forgotten Athina \
+            than recent screens alone. The model writes it, and once it is forgotten Owlside \
             starts a fresh one. Earlier versions stay on this Mac until they are reset here, \
-            age out, or are cleared with everything else Athina keeps in \
+            age out, or are cleared with everything else Owlside keeps in \
             \(SettingsPane.privacy.link("Privacy settings")).
             """
         )
@@ -131,7 +131,7 @@ struct ResetUnderstandingButton: View {
       message: {
         Text(
           """
-          Athina forgets the goals, history, and concerns it has worked out, and starts a new \
+          Owlside forgets the goals, history, and concerns it has worked out, and starts a new \
           understanding from what you do next. You can't undo this action.
           """
         )

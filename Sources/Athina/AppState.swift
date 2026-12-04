@@ -906,7 +906,9 @@ final class AppState {
     case .openDebugPanel: windows.open(WindowID.debug)
     case .about:
       AppActivation.request()
-      NSApp.orderFrontStandardAboutPanel(nil)
+      // The panel names the app as people know it; the bundle keeps its old name until the
+      // app itself is renamed.
+      NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Owlside"])
     case .quit: NSApp.terminate(nil)
     }
   }
@@ -1050,7 +1052,7 @@ final class AppState {
   /// One tiny request to `provider`, the provider in force or TypeSafe; the
   /// result is the answering model's id or the API's error text.
   func testConnection(for provider: ModelProvider) async -> Result<String, ClaudeClientError> {
-    guard let mentor else { return .failure(.transport("the mentor loop is not running")) }
+    guard let mentor else { return .failure(.transport("Owlside is not running")) }
     return provider == .typeSafe
       ? await mentor.testTriageConnection() : await mentor.testConnection()
   }
@@ -1687,8 +1689,8 @@ final class AppState {
     }
     switch talkBack {
     case .listening: return "Talk back: listening…"
-    case .waiting: return "Talk back: waiting for Athina to finish…"
-    case .thinking: return "Talk back: Athina is thinking…"
+    case .waiting: return "Talk back: waiting for Owlside to finish…"
+    case .thinking: return "Talk back: Owlside is thinking…"
     case .idle: return "Talk back: hold \(key.displayString)"
     }
   }
@@ -1736,7 +1738,7 @@ final class AppState {
       return
     }
     guard activeSuggestion != nil || lastShownSuggestion != nil else {
-      toast.showNote("Nothing to reply to yet: Athina has not made a suggestion.")
+      toast.showNote("Nothing to reply to yet: Owlside has not made a suggestion.")
       return
     }
     if case .unavailable(let reason) = speechAvailability {
@@ -1755,12 +1757,12 @@ final class AppState {
       toast.showNote(
         asking
           ? """
-          Athina needs Microphone and Speech Recognition to hear you. Answer the system's \
+          Owlside needs Microphone and Speech Recognition to hear you. Answer the system's \
           request, then hold the shortcut again.
           """
           : """
-          Athina needs Microphone and Speech Recognition to hear you. Choose Set Up Talk \
-          Back in the Athina menu to allow them.
+          Owlside needs Microphone and Speech Recognition to hear you. Choose Set Up Talk \
+          Back in the Owlside menu to allow them.
           """,
         untilClicked: true
       )
@@ -1786,7 +1788,7 @@ final class AppState {
         "listening failed to start: \(String(describing: error), privacy: .public)"
       )
       toast.showNote(
-        "Athina could not start listening. Hold the shortcut to try again.",
+        "Owlside could not start listening. Hold the shortcut to try again.",
         untilClicked: true
       )
       return
@@ -1811,29 +1813,29 @@ final class AppState {
     switch mode {
     case .paused:
       """
-      Athina is paused, so it is not listening. Choose Resume Watching in the Athina menu, then \
+      Owlside is paused, so it is not listening. Choose Resume Watching in the Owlside menu, then \
       hold the shortcut again.
       """
     case .excluded:
       """
-      Athina is not watching the app in front, so it is not listening. Switch to another app, \
+      Owlside is not watching the app in front, so it is not listening. Switch to another app, \
       then hold the shortcut again.
       """
     case .waitingForPermissions:
       """
-      Athina is waiting for permissions, so it is not listening. Choose Permissions in the \
-      Athina menu.
+      Owlside is waiting for permissions, so it is not listening. Choose Permissions in the \
+      Owlside menu.
       """
     case .waitingForConsent:
       """
-      Athina is not listening: it is not allowed to watch. Choose Allow Watching in the Athina \
+      Owlside is not listening: it is not allowed to watch. Choose Allow Watching in the Owlside \
       menu.
       """
     case .idle:
-      "Athina is idle, so it is not listening. Hold the shortcut again in a moment."
+      "Owlside is idle, so it is not listening. Hold the shortcut again in a moment."
     case .stopped, .watching, .accessibilityOnly, .screenOnly:
       """
-      Athina is not watching right now, so it is not listening. Hold the shortcut again in a \
+      Owlside is not watching right now, so it is not listening. Hold the shortcut again in a \
       moment.
       """
     }
@@ -1853,7 +1855,7 @@ final class AppState {
       suggestion = latest
       show(latest, autoExpires: false)
     } else {
-      toast.showNote("Nothing to reply to yet: Athina has not made a suggestion.")
+      toast.showNote("Nothing to reply to yet: Owlside has not made a suggestion.")
       return nil
     }
     toastTask?.cancel()
@@ -1967,7 +1969,7 @@ final class AppState {
     guard let text, let match else {
       lastTranscript = TranscriptRecord(at: clock.date, text: text ?? "", handling: "nothing heard")
       toast.showNote(
-        "Athina did not catch that. Hold the shortcut and speak again.",
+        "Owlside did not catch that. Hold the shortcut and speak again.",
         untilClicked: true
       )
       return
@@ -1986,7 +1988,7 @@ final class AppState {
         Task { await mentor?.setTalkingBack(true) }
       }
     case .question(let question):
-      lastTranscript = TranscriptRecord(at: clock.date, text: text, handling: "asked the mentor")
+      lastTranscript = TranscriptRecord(at: clock.date, text: text, handling: "asked Owlside")
       AppState.log.notice("transcript asked the mentor")
       setTalkBack(.thinking(question: question))
       guard let mentor else {
@@ -2040,7 +2042,7 @@ final class AppState {
 
   /// One line for the menu while the settings cannot be saved, or nil.
   var settingsSaveLine: String? {
-    settingsSaveFailure == nil ? nil : "Settings not saved: Athina reopens with the earlier ones"
+    settingsSaveFailure == nil ? nil : "Settings not saved: Owlside reopens with the earlier ones"
   }
 
   /// A short word beside the menu bar icon while calls are not plain live
@@ -2208,14 +2210,14 @@ final class AppState {
   /// One line for the menu: spend this hour against the cap, or why the loop is off.
   var mentorLine: String {
     if clientMode.isOffline {
-      return settings.mentor.enabled ? "Mentor: replay mode, nothing billed" : "Mentor: off"
+      return settings.mentor.enabled ? "Owlside: replay mode, nothing billed" : "Owlside: off"
     }
     switch mentorStatus.availability {
     case .ready, .capReached:
       let spend = Formatting.dollars(mentorStatus.spendThisHour)
       let cap = Formatting.dollars(settings.mentor.hourlySpendCap)
       let line =
-        "Mentor: \(spend) of \(cap) this hour via \(settings.mentor.provider.name) and TypeSafe"
+        "Owlside: \(spend) of \(cap) this hour via \(settings.mentor.provider.name) and TypeSafe"
       if case .capReached = mentorStatus.availability {
         return "\(line), limit reached"
       }
@@ -2224,10 +2226,10 @@ final class AppState {
         return "\(line), waiting \(longer) longer to stay under the limit"
       }
       return line
-    case .disabled: return "Mentor: off"
-    case .noConsent: return "Mentor: not allowed to send"
-    case .noAPIKey: return "Mentor: no \(settings.mentor.provider.name) API key"
-    case .noTriageKey: return "Mentor: no TypeSafe API key"
+    case .disabled: return "Owlside: off"
+    case .noConsent: return "Owlside: not allowed to send"
+    case .noAPIKey: return "Owlside: no \(settings.mentor.provider.name) API key"
+    case .noTriageKey: return "Owlside: no TypeSafe API key"
     }
   }
 
@@ -2242,7 +2244,7 @@ final class AppState {
     let mentor = settings.mentor
     guard mentor.onlyMentorInsideContexts else { return nil }
     var notJudgedYet: String {
-      if mentor.contexts.isEmpty { return "Context: none declared, so nothing is mentored" }
+      if mentor.contexts.isEmpty { return "Context: none declared, so Owlside stays quiet" }
       guard let appName = focus?.appName else { return "Context: not judged yet" }
       return "Context: not yet judged in \(appName)"
     }

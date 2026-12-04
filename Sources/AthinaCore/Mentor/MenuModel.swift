@@ -200,15 +200,15 @@ public struct MenuModel: Equatable, Sendable {
     // Athina has no app menu, so its menu carries the app menu's About and Quit.
     items += [
       .separator,
-      .command("About Athina", .about),
-      .command("Quit Athina", .quit, shortcut: .command("q")),
+      .command("About Owlside", .about),
+      .command("Quit Owlside", .quit, shortcut: .command("q")),
     ]
     self.items = items
   }
 
   /// One line naming the model that answered the latest call, the backend it
   /// went by and the tier that asked, such as "Last answer: Claude Opus 5.5
-  /// via Anthropic (Mentor), 3:23:06 PM", or nil before any call has answered.
+  /// via Anthropic (Owlside), 3:23:06 PM", or nil before any call has answered.
   ///
   /// A call that failed got no answer, so the line passes over it. A
   /// replayed call names the model its recording came from and says it was a

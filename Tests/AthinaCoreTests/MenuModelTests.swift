@@ -11,7 +11,7 @@ import Testing
   static let pause = HotKey(keyCode: 35, modifiers: [.command, .shift])
 
   func state(
-    mentor: MenuModel.State.Either = .line("Mentor: replay mode, nothing billed"),
+    mentor: MenuModel.State.Either = .line("Owlside: replay mode, nothing billed"),
     answerLine: String? = nil,
     talkBack: MenuModel.State.Either = .line("Talk back: no shortcut set"),
     isPaused: Bool = false,
@@ -46,7 +46,7 @@ import Testing
       titles(MenuModel(state())) == [
         "Watching",
         "Replaying 7 recorded calls",
-        "Mentor: replay mode, nothing billed",
+        "Owlside: replay mode, nothing billed",
         "Goal: not worked out yet",
         "Talk back: no shortcut set",
         "-",
@@ -60,8 +60,8 @@ import Testing
         "Permissions…",
         "Settings…",
         "-",
-        "About Athina",
-        "Quit Athina",
+        "About Owlside",
+        "Quit Owlside",
       ]
     )
   }
@@ -114,7 +114,7 @@ import Testing
   @Test func anItemOfTheMenuIsFound() {
     let model = MenuModel(state())
     #expect(model.target("Settings…") == .command(.openSettings(pane: nil)))
-    #expect(model.target("Quit Athina") == .command(.quit))
+    #expect(model.target("Quit Owlside") == .command(.quit))
   }
 
   @Test func aMissingStepIsRefusedByName() {
@@ -195,7 +195,7 @@ import Testing
         state(answerLine: "Last answer: Claude Haiku 4.5 via replay (First look), 15:23:06")
       )
     )
-    let index = lines.firstIndex(of: "Mentor: replay mode, nothing billed")!
+    let index = lines.firstIndex(of: "Owlside: replay mode, nothing billed")!
     #expect(lines[index + 1] == "Last answer: Claude Haiku 4.5 via replay (First look), 15:23:06")
     #expect(
       MenuModel(
@@ -218,7 +218,7 @@ import Testing
     // The log is newest first, but the line reads the times, not the order.
     #expect(
       MenuModel.answerLine(calls: [triage, mentor], now: now)
-        == "Last answer: Claude Opus 5.5 via Anthropic (Mentor), \(mentor.timestamp.formatted(date: .omitted, time: .standard))"
+        == "Last answer: Claude Opus 5.5 via Anthropic (Owlside), \(mentor.timestamp.formatted(date: .omitted, time: .standard))"
     )
   }
 
@@ -258,7 +258,7 @@ import Testing
     let openAI = call(.mentor, "gpt-6-sol", at: now, outcome: .suggested, provider: .openAI)
     #expect(
       MenuModel.answerLine(calls: [openAI], now: now)
-        == "Last answer: GPT-6 Sol via OpenAI (Mentor), \(now.formatted(date: .omitted, time: .standard))"
+        == "Last answer: GPT-6 Sol via OpenAI (Owlside), \(now.formatted(date: .omitted, time: .standard))"
     )
     let zen = call(.triage, "claude-haiku-4-5", at: now, provider: .openCode)
     #expect(

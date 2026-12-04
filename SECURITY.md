@@ -1,23 +1,23 @@
 # Security policy
 
-Athina watches the screen: it captures frames, reads the focused window
+Owlside watches the screen: it captures frames, reads the focused window
 through Accessibility, keeps a journal of what it saw on this Mac, and sends
 text (and by default one screenshot) to the model provider chosen in
 Settings > Models (Anthropic, OpenAI or OpenCode), and text to TypeSafe for
 triage, each with a key the user pasted in. A flaw in any of that can expose someone's work, so reports
 are welcome and taken seriously. [Privacy model](docs/privacy.md) says what
-Athina promises; a way to break one of those promises is a security issue.
+Owlside promises; a way to break one of those promises is a security issue.
 
 ## Reporting a vulnerability
 
 Report privately through GitHub's private vulnerability reporting: open the
 repository's **Security** tab and choose **Report a vulnerability**
-(<https://github.com/getathina/athina/security/advisories/new>). Only the
+(<https://github.com/getathina/owlside/security/advisories/new>). Only the
 maintainer sees the report. Please do not open a public issue, pull request or
 discussion for a vulnerability until a fix has shipped.
 
-Include what you did, what you expected, what happened, the Athina version
-(About Athina in the menu bar menu) and the macOS version. Leave out real
+Include what you did, what you expected, what happened, the Owlside version
+(About Owlside in the menu bar menu) and the macOS version. Leave out real
 screen content, journals and API keys; a staged example is enough.
 
 Expect an acknowledgement within a week. The fix is worked out privately in
@@ -26,7 +26,7 @@ unless you ask otherwise.
 
 ## What counts
 
-Anything that sends, stores or shows what Athina sensed beyond what
+Anything that sends, stores or shows what Owlside sensed beyond what
 [Privacy model](docs/privacy.md) describes, for example:
 
 - Screen content, window titles, accessibility text, transcripts or the
@@ -44,8 +44,8 @@ Anything that sends, stores or shows what Athina sensed beyond what
 - Sensing that keeps running while paused or idle, or the microphone open
   when the talk-back key is not held.
 - The control API reachable in a release build, or any other way for another
-  process to drive Athina or read its state.
-- A way for screen content to make Athina act beyond showing a suggestion,
+  process to drive Owlside or read its state.
+- A way for screen content to make Owlside act beyond showing a suggestion,
   such as prompt injection that reaches a tool, a file or the network.
 
 Out of scope: what the model says in a suggestion (report that as a bug),

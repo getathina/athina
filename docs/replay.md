@@ -1,6 +1,6 @@
 # Iterating without the network
 
-Working on Athina needs no live call to Anthropic, OpenAI, OpenCode or
+Working on Owlside needs no live call to Anthropic, OpenAI, OpenCode or
 TypeSafe to build, test, or verify.
 The app, its tests, and every verification run use **replay**: each model call
 is answered from a recorded fixture, with no network, no API key, and no spend.
@@ -40,7 +40,7 @@ mentor call that raises the first toast in the committed set was recorded at
 harness](e2e.md)). `recorded`, the default, names the usual, so `make run` still
 looks like a live session. The flag on a live or recording launch is refused,
 like the clock flags: nothing there is replayed, and the menu's Refused line,
-the Mentor card, and the log say why. A value other than `immediate` or
+the Owlside card, and the log say why. A value other than `immediate` or
 `recorded` is refused in the same places, and the replay keeps the recorded
 latency. `ReplayLatencyMode` (`Sources/AthinaCore/System/ReplayLatencyMode.swift`)
 is the rule, under test.
@@ -63,7 +63,7 @@ Nothing about a replay can be mistaken for a live call:
 
 - the menu bar shows **Replay** beside the mark, and the menu says where the
   answers come from and that nothing is billed;
-- the debug panel's status bar and Mentor card carry a Replay badge, the card
+- the debug panel's status bar and Owlside card carry a Replay badge, the card
   lists the fixtures by kind with their directory, and every replayed row in
   the model call log is tagged Replay and shows "not billed";
 - every replayed call is journaled in `model_calls` with `replayed = 1` and a
@@ -73,7 +73,7 @@ Nothing about a replay can be mistaken for a live call:
 
 If the fixtures cannot be loaded, or the command line is contradictory (for
 example `--record` with `--replay`), every call is refused with the reason,
-which shows in the menu, the Mentor card, and the call log. The app never falls
+which shows in the menu, the Owlside card, and the call log. The app never falls
 back to live calls.
 
 **Stale fixtures.** Each fixture carries the `MentorPrompts.version` it was
@@ -91,7 +91,7 @@ iterating on prompts.
 Replay takes away the model's cost, and its latency when asked to, not the
 clock. A refresh that comes due after fifteen minutes of use, a Not now that
 lasts an hour, the spend hour, and a new day all still take that long. So every
-time-based behavior in Athina reads one time source, `AthinaClock`
+time-based behavior in Owlside reads one time source, `AthinaClock`
 (`Sources/AthinaCore/System/AthinaClock.swift`): the dates the journal is
 stamped with and the gates compare, the time awake a refresh counts, and every
 wait (a toast's countdown, the callout check, the sensing cadence and idle
@@ -130,10 +130,10 @@ open -n build/Athina.app --args --replay <dir> --time-scale 60 --advance-clock 1
   build serves none, so a script cannot move its clock; the
   Advance field still does. It exits 0 once the clock moved, 1 when the replay
   refused the interval, and 2 when no replay answered.
-- The debug panel's Mentor card has an **Advance** field (accessibility label
+- The debug panel's Owlside card has an **Advance** field (accessibility label
   "Advance clock"): type an interval and press Return, and the clock moves
   ahead at once, as if that much time went by with the Mac awake in the mode
-  Athina is in; the seconds since the last input are the system's, so moving
+  Owlside is in; the seconds since the last input are the system's, so moving
   ahead never makes sensing idle by itself. Every wait due in it ends: a toast
   expires, a snooze or the spend cap releases, the next capture falls due.
   While watching it counts as active use toward the next refresh; while paused
@@ -146,11 +146,11 @@ replay ever reads another's journal, so a faster clock in one never moves
 another's.
 
 The menu bar and the debug panel's Replay badges read **Replay 60x** while the
-clock is scaled, and the menu's Clock line and the Mentor card's Clock field
+clock is scaled, and the menu's Clock line and the Owlside card's Clock field
 say how fast it runs, how far it was moved ahead, and, in the card, the date it
 reads. A launch that asked for a replay it could not start keeps the replay's
 files, and so its clock. Either flag on a live or recording launch is
-refused: the app runs on real time, and the menu, the Mentor card, and the log
+refused: the app runs on real time, and the menu, the Owlside card, and the log
 say why, so a live or recording run can never use a controlled clock. A replay
 given a flag value it cannot use says why in the same places, and runs on its
 own clock at real time with nothing added ahead, which the Advance field and
@@ -210,8 +210,8 @@ of them disturbs another or the live app:
   that file's excluded apps.
 - **`--settings` applies only to a replay.** On a live or recording launch it
   is refused, like the clock flags: the app uses the live files, and the menu,
-  the Mentor card, and the log say why. The live app's files never move.
-- **Launching never quits another Athina.** `make run` replaces only the
+  the Owlside card, and the log say why. The live app's files never move.
+- **Launching never quits another Owlside.** `make run` replaces only the
   replay its lane (`LANE`, default `replay`) launched from this checkout, and
   finds that instance exactly: the launch carries a unique `--launch-token`,
   an argument the app ignores, so two launches from one checkout that overlap
@@ -244,7 +244,7 @@ scripts/advance-clock.sh a 2h                     # moves only lane a's clock, a
   [End-to-end harness](e2e.md)) rather than launching it itself: the harness already runs
   each check in a scratch home, excludes the owner's apps, and stops only the
   pids it started. A launch outside make uses `open -n` (a plain `open` can
-  bring an already running Athina forward instead of starting one) and finds
+  bring an already running Owlside forward instead of starting one) and finds
   its instance by pid: `lsof -p <pid> | grep journal.sqlite`, or `athina.pid`
   in the data directory. Stop a replay with `kill <pid>`, never by name.
 
@@ -264,7 +264,7 @@ spend cap from Settings > Models before it launches.
 call's kind and prompt version, the time, the model, the request exactly as it
 was sent (system blocks, messages with the screenshot, output format, effort;
 for a TypeSafe call, marked `"api": "systemone"`, its state and questions),
-the response as Athina decodes it or the error, usage, latency, and the
+the response as Owlside decodes it or the error, usage, latency, and the
 estimated cost. The key is never written: the recorder redacts it, and anything
 shaped like an Anthropic key, from the text before writing. Files are created
 with mode 0600, in a directory created with mode 0700. A relative
@@ -273,7 +273,7 @@ the working directory (which is `/` for an app started with `open`);
 `make record RECORD_DIR=...` passes an absolute path. Before the first call
 the app creates the directory and writes and removes a probe file there; if
 that fails, every call is refused with the reason, which shows in the menu,
-the Mentor card, and the call log, so a recording that could write nothing
+the Owlside card, and the call log, so a recording that could write nothing
 never spends anything. Those refused calls are journaled as live errors that
 cost nothing, not as replays. The menu bar shows **Recording** beside the mark
 while it runs. Deleting the app's own recordings directory,
@@ -322,7 +322,7 @@ is added, re-record the committed set live in the same change so the tests
 pass. It is a deliberate `make record` session of a few cents, on a staged
 scenario and an empty journal:
 
-1. Quit the live Athina and move the journal aside (keep it to put back).
+1. Quit the live Owlside and move the journal aside (keep it to put back).
    Triage and mentor requests carry recent journal events and screens, so a
    recording made on a lived-in journal carries that history too.
 2. Stage a synthetic scenario in real windows that fill the display (the
@@ -340,7 +340,7 @@ scenario and an empty journal:
    `understanding` kind, set Settings > Models > Refresh at most every to its
    lowest value before recording and leave the scenario in front for that whole
    interval after the last mentor call; setting Settings > Advanced > Idle after
-   above the interval keeps the loop watching with no input. Add Athina itself
+   above the interval keeps the loop watching with no input. Add Owlside itself
    to the excluded apps, so opening Settings for Test Connection is never
    captured.
 4. Read every file, text and screenshot, and every reply for quality (a model

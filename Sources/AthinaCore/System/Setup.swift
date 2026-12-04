@@ -180,17 +180,17 @@ public struct SetupReadiness: Equatable, Sendable {
   public var isSetUp: Bool { missingPermissions.isEmpty && !needsKey }
 
   /// The page's heading.
-  public var heading: String { isSetUp ? "Athina is set up" : "Athina is almost set up" }
+  public var heading: String { isSetUp ? "Owlside is set up" : "Owlside is almost set up" }
 
   /// A sentence for each thing still to do, empty when nothing is.
   public var stillToDo: [String] {
     var lines: [String] = []
     let titles = missingPermissions.map(\.title)
     if titles.count == 1 {
-      lines.append("\(titles[0]) is still off. Allow it from Permissions in the Athina menu.")
+      lines.append("\(titles[0]) is still off. Allow it from Permissions in the Owlside menu.")
     } else if !titles.isEmpty {
       lines.append(
-        "\(titles.joined(separator: " and ")) are still off. Allow them from Permissions in the Athina menu."
+        "\(titles.joined(separator: " and ")) are still off. Allow them from Permissions in the Owlside menu."
       )
     }
     if needsKey {

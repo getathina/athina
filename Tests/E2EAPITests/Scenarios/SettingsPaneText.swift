@@ -28,11 +28,11 @@
           return texts
         }
 
-        guard try await control.waitWindow("Mentoring", timeout: 20) else {
-          throw AppProcess.Failure("Settings never opened on the Mentoring pane")
+        guard try await control.waitWindow("Owlside", timeout: 20) else {
+          throw AppProcess.Failure("Settings never opened on the Owlside pane")
         }
-        let contexts = try await paneTexts("Mentoring", "contexts")
-        try await run.checkpoint("Mentoring", "contexts")
+        let contexts = try await paneTexts("Owlside", "contexts")
+        try await run.checkpoint("Owlside", "contexts")
         // Markdown that did not parse would show its brackets and the scheme.
         run.check(
           "the contexts footer shows no raw link Markdown",
@@ -42,7 +42,7 @@
         run.check(
           "the contexts footer shows its link to Privacy as a link",
           "AXLink",
-          try await control.first(.identifier("athina-settings:privacy", in: "Mentoring"))?.role
+          try await control.first(.identifier("athina-settings:privacy", in: "Owlside"))?.role
         )
 
         // Settings opens on the pane it last showed; the toolbar changes it. The toolbar's tabs
@@ -50,7 +50,7 @@
         run.check(
           "a click on the Models toolbar item lands",
           true,
-          try await control.click(.label("Models", in: "Mentoring")).ok
+          try await control.click(.label("Models", in: "Owlside")).ok
         )
         guard try await control.waitWindow("Models", timeout: 5) else {
           throw AppProcess.Failure("the Models pane never showed")

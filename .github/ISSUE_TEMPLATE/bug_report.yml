@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Athina does not work the way it should.
+description: Something in Owlside does not work the way it should.
 labels: [bug]
 body:
   - type: markdown
@@ -20,7 +20,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: From launching Athina, as exactly as you can.
+      description: From launching Owlside, as exactly as you can.
       placeholder: |
         1. Open ...
         2. Press ...
@@ -30,8 +30,8 @@ body:
   - type: input
     id: athina-version
     attributes:
-      label: Athina version
-      description: From About Athina in the menu bar menu, or the commit you built.
+      label: Owlside version
+      description: From About Owlside in the menu bar menu, or the commit you built.
       placeholder: 0.1.0 (1)
     validations:
       required: true
@@ -93,7 +93,7 @@ body:
       description: |
         Turn on Settings > Advanced > Enable debug panel and open it. Paste or
         attach what it shows about the problem: the status bar (mode,
-        permission state, last and next capture), the Mentor loop card, and
+        permission state, last and next capture), the Owlside card, and
         the Model Calls entries around the time it happened. A screenshot
         works; crop out screen content you would not share.
   - type: textarea

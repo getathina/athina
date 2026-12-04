@@ -2,21 +2,21 @@
 
 Every surface follows Apple's Human Interface Guidelines for macOS, audited
 against the live guidelines on 2026-09-15, so later changes keep to them
-rather than re-auditing. The sections Athina leans on are Designing for macOS,
+rather than re-auditing. The sections Owlside leans on are Designing for macOS,
 The menu bar (menu bar extras), Menus, Windows, Panels, Settings, Layout,
 Typography, Color, Dark Mode, Materials (Liquid Glass), Icons, SF Symbols,
 Buttons, Toggles, Pickers, Text fields, Lists and tables, Alerts, Feedback,
 Writing, Onboarding, Privacy, Accessibility, Keyboards, and Motion. The choices
 particular to this app:
 
-- **The menu bar extra is the app.** Athina has no Dock icon or app menu, so
+- **The menu bar extra is the app.** Owlside has no Dock icon or app menu, so
   its menu leads with dimmed status rows (a status that needs something, such
   as a missing key, is the command that fixes it), then commands, windows, and
   the app menu's About and Quit. Menu items use title case and an ellipsis only
   where more input follows, and no standard keyboard shortcut is repurposed.
   The icon is the Gaze as a template image, one variant per mode, with a word
   beside it only in replay or recording.
-- **The mark is the Gaze, and every asset comes from a vector.** Athina is
+- **The mark is the Gaze, and every asset comes from a vector.** Owlside is
   named for Athena, whom Homer calls owl-eyed, so the mark is two eyes drawn as
   one line: on a 64-unit grid, two circles of radius 13 centred at (20, 32) and
   (44, 32), their union outlined with one 4.5 stroke. Two masters hold every
@@ -31,7 +31,7 @@ particular to this app:
   `make icons` being run, since `make icons` records all three in
   `Resources/Mark/built-from.txt`.
 - **The app icon is the Gaze on its field, full bleed.** The field is glaukos,
-  Athina's grey-green, lit from above; the Gaze is a pale facial disc with gold
+  Owlside's grey-green, lit from above; the Gaze is a pale facial disc with gold
   irises and near-black pupils looking down at the work, two parts in the
   master so the script can lift the Gaze off the field with one soft shadow.
   macOS 26 masks a legacy `.icns` to the standard app icon shape itself and
@@ -46,22 +46,22 @@ particular to this app:
   and one file serves every display scale. The states are the eyes alone, one
   group each in the master, named for `MenuBarMark`'s cases; the outline never
   changes, which keeps the item one width throughout, so the other extras
-  never shift sideways when Athina's state changes. Watching looks down at the
+  never shift sideways when Owlside's state changes. Watching looks down at the
   work; idle, the person stepped away, closes the eyes in a curve, asleep;
   paused, the deliberate stop, shuts them to a line, as does waiting for
   consent, since nothing is captured either way; an excluded app in front
   makes them look away; a missing permission or key leaves them open and
   empty, unable to see; held half-lids them. Which variant a mode gets is
   `MenuBarMark.resolve`, a pure function with the whole table under test.
-- **Glaukos is Athina's accent, and its own colours stay in its own views.**
+- **Glaukos is Owlside's accent, and its own colours stay in its own views.**
   Glaukos, the grey-green of Homer's word for Athena's eyes, is the `AccentColor` in
   `Resources/Assets.xcassets` (`#11746B`, `#4BA297` in Dark Mode, darker and
   lighter again under Increase Contrast), which `Resources/Info.plist` names
   and `scripts/bundle.sh` compiles into the bundle. The HIG (Color) lets an app
   set an accent that controls use while the person keeps System Settings >
   Appearance at Multicolor, and any accent they pick instead still wins, so
-  Athina never overrides that choice. Beyond the accent, `AthinaColor` in
-  `Sources/Athina/Tokens.swift` holds the only other colours Athina draws, and
+  Owlside never overrides that choice. Beyond the accent, `AthinaColor` in
+  `Sources/Athina/Tokens.swift` holds the only other colours Owlside draws, and
   only its own views draw them: the callout's pointer, never the accent so it
   can never read as a focus ring, the three kind tiles, and the secondary
   lines on the toast's glass and the label on its prominent button (below).
@@ -92,7 +92,7 @@ particular to this app:
   app. The colour is a step stronger than macOS 26's vibrant secondary label
   there, so it keeps 4.5:1 as the glass darkens or lightens over a busier
   desktop.
-  The Suggestions window and Never for This in Settings > Mentoring mark each
+  The Suggestions window and Never for This in Settings > Owlside mark each
   suggestion with the same tile and name its kind in words, and the Suggestions
   window lists suggestions under the day they were made.
 - **The callout is a click-through overlay** that draws its own frame, since
@@ -107,8 +107,8 @@ particular to this app:
 - **Settings is the SwiftUI `Settings` scene**: a toolbar of five panes, the
   window titled by its pane, the last pane remembered, each pane a fixed-size
   grouped form that scrolls, made shorter on a screen that leaves less room so
-  the window never runs past its bottom edge. General holds whether Athina offers suggestions
-  and talking back; Mentoring what it mentors in, how its suggestions show and
+  the window never runs past its bottom edge. General holds whether Owlside offers suggestions
+  and talking back; Owlside where it helps, how its suggestions show and
   what Never for This turned off; Privacy consent, the pause shortcut, excluded
   apps, the journal and the two permissions it needs to watch; Models the
   provider, the TypeSafe key for the first look, spend and models; Advanced the debug panel, then capture timing.
@@ -133,7 +133,7 @@ particular to this app:
   call is billed to and that choosing a provider that sends to another company
   asks for consent again, which the Setup window's consent page then does (HIG
   Privacy: ask in context, and say why).
-- **Tools for looking inside Athina are opted into in the Advanced pane.** The
+- **Tools for looking inside Owlside are opted into in the Advanced pane.** The
   debug panel is offered only once Settings > Advanced > Enable debug panel
   is on, the pane last in the toolbar as Safari's is, whose Advanced pane holds
   "Show features for web developers" for the same reason: the HIG (Settings)
@@ -167,7 +167,7 @@ particular to this app:
   removal and its Undo, and a number corrected into range all go through
   `Announce`; news nobody asked for queues behind what VoiceOver is saying,
   and only the answer to something the person just asked interrupts.
-- **Errors are said in Athina's words.** A failed call or a held question
+- **Errors are said in Owlside's words.** A failed call or a held question
   says what it means and what to do (`UserFacing`), with the code's own text
   kept as the tooltip, in the call log and in the journal.
 - **What cannot be undone asks first.** Delete Everything…, Reset
@@ -199,7 +199,7 @@ particular to this app:
   for data collection to be explained before it starts; it says who receives
   what in short rows, leads with its answer as the default button (Allow)
   beside Not Now as the cancel button, and shows the menu bar's Gaze itself as
-  the sign that Athina is watching. Withdrawing is a button beside the
+  the sign that Owlside is watching. Withdrawing is a button beside the
   answer in Settings > Privacy with no confirmation, since Allow undoes it.
 - **Permissions explain before they ask.** The permissions page never prompts
   on its own, each permission has one button, and the purpose strings in
@@ -207,9 +207,9 @@ particular to this app:
 - **Words.** Buttons, menu items, window titles, and column headings use title
   case; labels, section headers, and status words use sentence case. The
   interface says keyboard shortcut rather than hotkey, names panes and places
-  plainly, and speaks of Athina in the third person, never "we". It says what
+  plainly, and speaks of Owlside in the third person, never "we". It says what
   a setting or control enables for the person and what they will see, never
-  how Athina does it: no hostnames, storage, component or panel names, or
+  how Owlside does it: no hostnames, storage, component or panel names, or
   framework and API terms. What a person needs in order to decide stays: the
   macOS permissions to grant by name, which company receives what and when,
   what stays on the Mac and for how long, and the names of the settings.

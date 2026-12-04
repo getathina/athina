@@ -819,7 +819,7 @@ public actor MentorLoop {
     let shownAt = clock.date
     var record = call.record
     var toShow: Suggestion?
-    switch TierReply<MentorVerdict>.read(call.result, reply: "mentor") {
+    switch TierReply<MentorVerdict>.read(call.result, reply: "Owlside") {
     case .noVerdict(let none):
       record.outcome = none.outcome
       record.detail = none.detail

@@ -46,8 +46,8 @@ struct TroubleshootingSection: View {
           Text("Enable debug panel")
           Text(
             """
-            A window for troubleshooting Athina: the latest screenshot and the text read from \
-            it, each question put to a model and why, and what Athina understands you to be \
+            A window for troubleshooting Owlside: the latest screenshot and the text read from \
+            it, each question put to a model and why, and what Owlside understands you to be \
             working toward.
             """
           )

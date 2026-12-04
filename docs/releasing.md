@@ -1,6 +1,6 @@
 # Releasing
 
-Athina's releases go out directly, as a download from outside the App Store:
+Owlside's releases go out directly, as a download from outside the App Store:
 signed with a Developer ID, notarized by Apple, with no App Sandbox and no App
 Review; until the Developer ID exists, CI releases them unsigned instead (see
 [Unsigned releases](#unsigned-releases)). `make release` (`scripts/release.sh`) does all of it, on the owner's
@@ -14,7 +14,7 @@ publishes a release for each version tag, which release-please makes (see
 2. Signs it under the hardened runtime, which notarization requires, with a
    secure timestamp and `Resources/Athina.entitlements`, whose comments say
    why each entitlement is there (only `device.audio-input` today, for the
-   talk-back microphone). Athina embeds no library yet; the libraries it will
+   talk-back microphone). Owlside embeds no library yet; the libraries it will
    load from `Contents/Frameworks`, such as the local speech models' runtime
    (whisper.cpp for Whisper and Parakeet), are signed first with the same
    identity, so library validation loads them.
@@ -87,9 +87,9 @@ than main's, so every release has a higher build number. Its entry in
 titles by the headings the release notes use (a breaking change of a type the
 notes leave out, such as `refactor!:`, also appears under that type).
 
-1. When Athina is ready to release, read the release pull request: the
+1. When Owlside is ready to release, read the release pull request: the
    version and its `CHANGELOG.md` entry. Anything more to say to the people
-   using Athina goes, if you like, in `docs/release-notes/<version>.md`
+   using Owlside goes, if you like, in `docs/release-notes/<version>.md`
    (`## What's new`, say), merged to main first, and is set before the titles
    in the notes the build writes. To release a version other than the one
    proposed, such as 1.0.0, set `"release-as": "1.0.0"` in
@@ -204,7 +204,7 @@ runner:
     and stapled, as `make release` does with the identity and the profile.
   - **Unsigned**, with none: signed ad hoc, not notarized, and its notes say
     so at the top (see [Unsigned releases](#unsigned-releases)). This is how
-    Athina releases until the Developer ID exists; setting the secrets
+    Owlside releases until the Developer ID exists; setting the secrets
     switches every later release to signed, with no other change.
 
   With only some of the secrets it fails, so a half-configured signing setup
@@ -233,7 +233,7 @@ signing](#code-signing)), and not notarized. Its notes open with what someone
 downloading it has to do:
 
 - **Open it the first time**, and after each update: Gatekeeper refuses an
-  app Apple has not notarized, so they open Athina, choose Done, then choose
+  app Apple has not notarized, so they open Athina.app, choose Done, then choose
   Open Anyway next to it in System Settings > Privacy & Security and confirm.
 - **Allow the key again after each update**: the keychain trusts an ad-hoc
   app by its exact binary, so each new version asks once to read each saved
@@ -268,7 +268,7 @@ A released copy is the same app as a development build: bundle identifier
 `~/Library/Application Support/athina`, the same preferences and the same
 keychain items. It shares the live journal, settings and bill with `make
 run-live`, so do not run both: `make run-live` refuses to start while a live
-Athina runs,
+Owlside runs,
 wherever it was installed.
 
 - **Grants.** A grant made to a released copy is recorded against its Developer
@@ -284,7 +284,7 @@ wherever it was installed.
   than its exact binary, so a released copy asks once, Always Allow, to read a
   key a development build saved, and later releases do not ask.
 
-Athina ships only this way, not through the App Store, whose App Sandbox
+Owlside ships only this way, not through the App Store, whose App Sandbox
 would move the app's data into a container, so the data move and the grants
 above work as written.
 
@@ -308,7 +308,7 @@ is signed by `make release` instead (see [Releasing](#releasing)).
 
 The keychain is stricter than TCC: for an app that is not Apple-signed it
 trusts a keychain item's readers by the hash of the exact binary, so the
-first time a rebuilt ad-hoc Athina reads each saved API key, the provider's
+first time a rebuilt ad-hoc Owlside reads each saved API key, the provider's
 and TypeSafe's, macOS can show its "Athina wants to access key" prompt. The
 app reads the keys off the main thread and keeps sensing behind the prompt, but makes no live call until it
 is answered. Always Allow adds that build to the item's list; Deny leaves the

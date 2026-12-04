@@ -87,7 +87,7 @@ the frame was captured for or is excluded.
 
 The screenshot's filter names the apps to show, not those to leave out: every
 app with a window, on screen or off, in a list fetched for that capture, less
-the excluded apps and Athina (any copy with its bundle identifier). So an app
+the excluded apps and Owlside (any copy with its bundle identifier). So an app
 the list does not name cannot be in that screenshot, one that appeared after it
 was fetched included, while a listed app's new windows are, and whatever lies
 behind a window left out shows in its place. Apple documents a filter of this

@@ -211,7 +211,7 @@ import Testing
     let granted = PermissionStatus(screenRecording: true, accessibility: true)
     let ready = SetupReadiness(permissions: granted, needsKey: false)
     #expect(ready.isSetUp)
-    #expect(ready.heading == "Athina is set up")
+    #expect(ready.heading == "Owlside is set up")
     #expect(ready.stillToDo.isEmpty)
 
     let noScreen = SetupReadiness(
@@ -219,10 +219,10 @@ import Testing
       needsKey: false
     )
     #expect(!noScreen.isSetUp)
-    #expect(noScreen.heading != "Athina is set up")
+    #expect(noScreen.heading != "Owlside is set up")
     #expect(
       noScreen.stillToDo == [
-        "Screen Recording is still off. Allow it from Permissions in the Athina menu."
+        "Screen Recording is still off. Allow it from Permissions in the Owlside menu."
       ]
     )
 
@@ -232,7 +232,7 @@ import Testing
     )
     #expect(
       nothing.stillToDo == [
-        "Screen Recording and Accessibility are still off. Allow them from Permissions in the Athina menu.",
+        "Screen Recording and Accessibility are still off. Allow them from Permissions in the Owlside menu.",
         "An API key is still needed. Add it in Settings > Models.",
       ]
     )

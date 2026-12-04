@@ -1,7 +1,7 @@
 import AthinaCore
 import SwiftUI
 
-/// The Mentoring pane: the kinds of work Athina mentors in, how its
+/// The Owlside pane: the kinds of work Athina mentors in, how its
 /// suggestions are shown, and the kinds of suggestion turned off with Never
 /// for This.
 struct MentoringSettings: View {
@@ -136,7 +136,7 @@ struct NeverRulesSection: View {
         Text("Turned off with Never for This")
       },
       footer: {
-        Text("Remove a category to let Athina suggest it in that app again.")
+        Text("Remove a category to let Owlside suggest it in that app again.")
       }
     )
   }

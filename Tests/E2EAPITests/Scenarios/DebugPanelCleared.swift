@@ -4,7 +4,7 @@
 
   extension Scenarios {
     /// Right after Delete Everything, the debug panel's Latest frame pane says the journal was cleared
-    /// and the next capture appears there, not that Screen Recording is missing; the Mentor loop
+    /// and the next capture appears there, not that Screen Recording is missing; the Owlside
     /// card names no observation, model call or callout Delete Everything deleted; and the next capture
     /// fills the pane again.
     ///
@@ -49,8 +49,8 @@
         let records = [
           ("First look gate", "First look gate, no observation yet"),
           ("Last first look", "Last first look, none yet"),
-          ("Mentor gate", "Mentor gate, not reached yet"),
-          ("Last mentor", "Last mentor, none yet"),
+          ("Owlside gate", "Owlside gate, not reached yet"),
+          ("Last Owlside call", "Last Owlside call, none yet"),
           ("Callout", "Callout, none yet"),
         ]
 

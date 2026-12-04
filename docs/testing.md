@@ -12,7 +12,7 @@ API tier's checkpoints with images CI approved ([Continuous integration](ci.md))
 | --- | --- | --- |
 | Lint, `make lint` | one Swift style, public declarations' doc comments included ([Code style](code-style.md)) | `make check`; CI's `lint` on every push |
 | Unit tests, `make test` | the pure logic, the whole loop against the committed replay fixtures, and that those fixtures are current ([below](#what-the-tests-and-snapshots-cover)); then that a build without the `ControlAPI` trait carries no control API | `make check`; CI's `test` on every push |
-| API-tier end-to-end, `athina-e2e run --tier api` | what a person does in Athina's own windows works, driven through the control API in a hermetic replay; in CI, also that its checkpoints did not drift, except below a [stack's top](ci.md#stacked-pull-requests) | a change's evidence, where checkpoints are pictures only; CI's `test-e2e` on every push |
+| API-tier end-to-end, `athina-e2e run --tier api` | what a person does in Owlside's own windows works, driven through the control API in a hermetic replay; in CI, also that its checkpoints did not drift, except below a [stack's top](ci.md#stacked-pull-requests) | a change's evidence, where checkpoints are pictures only; CI's `test-e2e` on every push |
 | UI smoke pixels, `make snapshots` and `make snapshots-smoke` | layout, text, colour and state did not drift, every snapshot drawn in a test process | `make check` draws them at HEAD and at main on this Mac and reports each change; CI's `snapshots-smoke` (`make snapshots-smoke`) fails on a drift from its approved references, on every push except below a [stack's top](ci.md#stacked-pull-requests) |
 | Full pixels, `snapshots` | the same snapshots as the window server draws them, glass and materials included | CI, on four runners, on a pull request once it is ready for review, unless it is below a [stack's top](ci.md#stacked-pull-requests), and on every push to main |
 | Real-screen end-to-end, `athina-e2e run --tier screen` | what only macOS's own routing decides (the menu bar item and the menu the system runs for it, clicks in other apps, the item's width), and sensing on the real screen (`capture-race`) | on a Mac, for a change to the menu bar item, toast dismissal, the Settings links or sensing |
@@ -72,13 +72,13 @@ tracks. It is a JSON array of entries like
   {
     "test": "AthinaCoreTests.ToastCountdownTests/aToastRunsForItsTimeout",
     "owner": "ahcarpenter",
-    "issue": "https://github.com/getathina/athina/issues/123",
+    "issue": "https://github.com/getathina/owlside/issues/123",
     "reason": "misses the last tick about once in twenty runs on a loaded runner"
   },
   {
     "scenario": "toast-buttons",
     "owner": "ahcarpenter",
-    "issue": "https://github.com/getathina/athina/issues/124"
+    "issue": "https://github.com/getathina/owlside/issues/124"
   }
 ]
 ```

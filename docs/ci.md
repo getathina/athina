@@ -102,10 +102,10 @@ The ruleset is kept in `.github/rulesets/main.json`; after a change to it,
 apply it with
 
 ```sh
-gh api -X PUT "repos/getathina/athina/rulesets/$(gh api repos/getathina/athina/rulesets --jq '.[] | select(.name == "main") | .id')" --input .github/rulesets/main.json
+gh api -X PUT "repos/getathina/owlside/rulesets/$(gh api repos/getathina/owlside/rulesets --jq '.[] | select(.name == "main") | .id')" --input .github/rulesets/main.json
 ```
 
-(`gh api -X POST repos/getathina/athina/rulesets --input .github/rulesets/main.json`
+(`gh api -X POST repos/getathina/owlside/rulesets --input .github/rulesets/main.json`
 creates it if it is gone). It requires each check from GitHub Actions itself
 (integration 15368), so a commit status of the same name cannot stand in for
 one, and it does not require a branch to be up to date with main, so a pull
@@ -113,7 +113,7 @@ request is not rerun each time another merges: the merge queue tests it
 against main instead. GitHub never reads the file, so
 the `lint` job ends by checking that the two still agree:
 `scripts/check-ruleset.sh` reads the rules GitHub applies to main from the
-public `repos/getathina/athina/rules/branches/main` endpoint and fails,
+public `repos/getathina/owlside/rules/branches/main` endpoint and fails,
 naming each one, when the required checks (each a context and its integration)
 differ from the file's, even after a lint failure, so both are reported at
 once. It compares nothing else: that endpoint merges the rules of every active
@@ -150,7 +150,7 @@ and pull requests' own runs want the same runners: a second run alongside
 would mostly wait for them, and a check still queued after 60 minutes fails
 like any other failure. Testing each pull request in its own run also keeps
 attribution precise, so a flaky screenshot job ejects only the pull request it
-ran for. Athina lands a handful of pull requests a day, so a run of roughly ten
+ran for. Owlside lands a handful of pull requests a day, so a run of roughly ten
 minutes each is fine.
 
 **The pull request title.** `pr-title` (`.github/workflows/pr-title.yml`)
@@ -291,11 +291,11 @@ branch below it, link them bottom to top, and only then push or mark them
 ready:
 
 ```sh
-gh api -X POST repos/getathina/athina/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'
+gh api -X POST repos/getathina/owlside/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'
 ```
 
 A layer added later is linked with the same fields, for it alone, to
-`repos/getathina/athina/stacks/<stack>/add`.
+`repos/getathina/owlside/stacks/<stack>/add`.
 
 **What decides.** The `changes` job of each workflow gives the event's payload
 to `scripts/stack-checks.sh`, whose rules `StackChecksTests` checks. It skips
@@ -613,7 +613,7 @@ alone. The pixel comparison with the runner's references stays in CI.
 
 ## Checkpoints
 
-A checkpoint is a picture of one of Athina's windows at a step of an API-tier
+A checkpoint is a picture of one of Owlside's windows at a step of an API-tier
 scenario, in a state `--snapshot`'s sample data cannot show: a pane after its
 switch was pressed, a sheet with a name typed into it. A scenario takes one
 with `run.checkpoint(<window>, <step>)`, which asks the control API's
@@ -666,7 +666,7 @@ under `sandbox-exec`: the runner image grants Accessibility to the job's
 shell, and an app exec'd from it inherits that grant, so the run could never
 catch a change that made the API tier need one; opened, the app is as
 untrusted as the hermetic copy is on a Mac. `--launch open` runs the app
-outside the sandbox, so the harness refuses it on a Mac that holds Athina
+outside the sandbox, so the harness refuses it on a Mac that holds Owlside
 data. The job does grant the hermetic copy's identifier Screen Recording, and
 only that, in the runner's TCC database, so a checkpoint is captured with
 ScreenCaptureKit, glass, title bar and toolbar included, as `snapshots`

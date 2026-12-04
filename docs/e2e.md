@@ -1,6 +1,6 @@
 # End-to-end harness
 
-Checking Athina against the real app is what takes the time, not building it:
+Checking Owlside against the real app is what takes the time, not building it:
 a scratch home has to be prepared, the app launched in replay under a sandbox,
 a toast waited for, a real click posted, and the journal read. Every one of
 those was written again by hand for each check until now.
@@ -83,7 +83,7 @@ Scenarios come in two tiers:
   `Tests/E2EAPITests/Scenarios`, named as the scenario with a raw identifier
   (``func `toast-buttons`()``), the first paragraph of its doc comment saying
   what it proves, as `list` shows it. It launches a hermetic replay and drives
-  Athina through its control API (see [The control API](#the-control-api)) with a typed client
+  Owlside through its control API (see [The control API](#the-control-api)) with a typed client
   (`Control`, in `Tests/E2EAPITests/Harness`), each check a `run.check` that
   logs itself and, when it fails, fails the test at its own line and lets the
   scenario go on. The app finds a control in its own accessibility tree and
@@ -102,14 +102,14 @@ Scenarios come in two tiers:
   `scripts/e2e/scenarios`, driving real HID clicks and presses through
   accessibility from outside, for what only macOS's own routing can prove: the
   menu bar item and the menu the system runs for it, clicks in other apps that
-  reach Athina only through a system-wide listener, and the item's width in
+  reach Owlside only through a system-wide listener, and the item's width in
   the real menu bar.
 
 `run --tier api|screen|all` runs every scenario of that tier, or, with
 scenarios named, those of them on it; `all`, as when no tier is given, runs
 both, leaving out a scenario that says `SCENARIO_ON_REQUEST=yes`, which runs
 only when named (`demo`). A validation's live evidence runs the API tier for anything in
-Athina's own windows (the menu as the app builds it, the toast and its
+Owlside's own windows (the menu as the app builds it, the toast and its
 buttons, Settings, the debug panel, the About panel): `run --tier api
 --jobs 4`, or the API-tier scenarios the change touches by name. It holds no
 lock, shows nothing and never waits on whoever is at the Mac. The real screen
@@ -122,21 +122,21 @@ A change that touches none of those takes no screen time.
 
 | name | tier | what it proves |
 | --- | --- | --- |
-| `real-screen` | screen | everything only macOS's own routing proves, in one scenario, each step named in its checks: (1) a toast comes up; (2) an accessibility press on the menu bar item keeps it; (3) a real click on the item keeps it, and the menu macOS draws matches the one the app built as the control API reads it; (4) Answer Suggestion > Tell Me More by hovering the submenu is recorded; (5) on a new suggestion from a relaunch, since the journal keeps only a suggestion's first answer, Show Last Suggestion, then a real click on empty menu bar space dismisses the toast, recorded as dismissed and attributed to a real mouse-down by a session tap; (6) Show Last Suggestion again, then a real click in a staged TextEdit window dismisses it, attributed to a real mouse-down, and the answer step 5 recorded stays; (7) the item keeps one width watching, in the excluded mode and paused, read from the real bar, with strips of the bar kept as evidence of what is drawn; (8) a real click on each Settings footer link (Mentoring to Privacy, Models to Privacy) changes the pane in place rather than handing the link to the system. On a quiet Mac it holds the screen for about a minute and a half |
-| `toast-menu-answers` | api | with a suggestion up from scripted sensing, the menu names the model that answered its mentor call under the mentor's spend, and its Answer Suggestion offers every answer; Tell Me More from it opens the explanation and keeps the toast up, Not Now is recorded and takes the toast down, and the answers are dimmed, and refused, once no suggestion is up |
-| `toast-buttons` | api | clicks on the toast's own buttons: Tell Me More opens the explanation and is recorded once however often Show Less folds it; Close takes it down without writing over the answer; Not Now and Never for This are recorded, add a snooze and a never rule for that kind of suggestion in that app, and leave a note in the toast's place saying so; a click outside Athina's windows takes a toast brought back by Show Last Suggestion down; and VoiceOver hears the unasked suggestion, with its kind and app, after what it is saying, and the one brought back on request at once |
-| `about-panel` | api | About Athina, from the menu, opens the About panel, which shows the app's name |
+| `real-screen` | screen | everything only macOS's own routing proves, in one scenario, each step named in its checks: (1) a toast comes up; (2) an accessibility press on the menu bar item keeps it; (3) a real click on the item keeps it, and the menu macOS draws matches the one the app built as the control API reads it; (4) Answer Suggestion > Tell Me More by hovering the submenu is recorded; (5) on a new suggestion from a relaunch, since the journal keeps only a suggestion's first answer, Show Last Suggestion, then a real click on empty menu bar space dismisses the toast, recorded as dismissed and attributed to a real mouse-down by a session tap; (6) Show Last Suggestion again, then a real click in a staged TextEdit window dismisses it, attributed to a real mouse-down, and the answer step 5 recorded stays; (7) the item keeps one width watching, in the excluded mode and paused, read from the real bar, with strips of the bar kept as evidence of what is drawn; (8) a real click on each Settings footer link (Owlside to Privacy, Models to Privacy) changes the pane in place rather than handing the link to the system. On a quiet Mac it holds the screen for about a minute and a half |
+| `toast-menu-answers` | api | with a suggestion up from scripted sensing, the menu names the model that answered its Owlside call under Owlside's spend, and its Answer Suggestion offers every answer; Tell Me More from it opens the explanation and keeps the toast up, Not Now is recorded and takes the toast down, and the answers are dimmed, and refused, once no suggestion is up |
+| `toast-buttons` | api | clicks on the toast's own buttons: Tell Me More opens the explanation and is recorded once however often Show Less folds it; Close takes it down without writing over the answer; Not Now and Never for This are recorded, add a snooze and a never rule for that kind of suggestion in that app, and leave a note in the toast's place saying so; a click outside Owlside's windows takes a toast brought back by Show Last Suggestion down; and VoiceOver hears the unasked suggestion, with its kind and app, after what it is saying, and the one brought back on request at once |
+| `about-panel` | api | About Owlside, from the menu, opens the About panel, which shows the app's name |
 | `capture-race` | screen | counts the change moments kept and dropped while captures are in flight, on a scaled clock (see [A faster clock](replay.md#a-faster-clock)); a sensing scenario, kept apart from `real-screen`, for a change to sensing or its scheduling |
 | `understanding-surfaces` | api | the understanding the mentor call behind a scripted suggestion writes reaches the menu, the debug panel's card, and Settings > Models; the section's duration rows line up and hold a typed amount to the range the setting accepts; its footer link's target opens the Privacy pane, where the journal is, in place (`open-link`); and Reset Understanding… asks first, keeps everything on Cancel, and forgets every revision on Reset |
 | `debug-panel-access` | api | while Settings > Advanced > Enable debug panel is off, as it starts, the menu has no Debug Panel command and Open Debug Panel is dimmed, a click on it is refused, and one forced onto it opens nothing; turned on, the menu gains Debug Panel in a group of its own after Settings…, and it and the button each open the panel; turned off again, the panel closes and the command leaves the menu |
-| `debug-panel-cleared` | api | right after Delete Everything, chosen in Settings > Privacy, the debug panel's Latest frame pane says the journal was cleared and the next capture appears there, not that Screen Recording is missing, while the status bar still shows it granted; the Mentor loop card names no observation, model call or callout Delete Everything deleted; and the next scripted capture fills the pane again |
-| `settings-pane-text` | api | every link from one Settings pane's text to another (Mentoring to Privacy, Models to Privacy) shows as a link to that pane rather than Markdown, and a click on the one below the fold is refused until the pane is scrolled to it |
-| `settings-sheet` | api | Settings > Mentoring's Add Context… brings up the New Context sheet; while it is up, a click on Add Context… under it is refused as covered, a name typed into the sheet's Name field lands there, and the sheet's own Cancel lands in the sheet and takes it down, adding no context |
+| `debug-panel-cleared` | api | right after Delete Everything, chosen in Settings > Privacy, the debug panel's Latest frame pane says the journal was cleared and the next capture appears there, not that Screen Recording is missing, while the status bar still shows it granted; the Owlside card names no observation, model call or callout Delete Everything deleted; and the next scripted capture fills the pane again |
+| `settings-pane-text` | api | every link from one Settings pane's text to another (Owlside to Privacy, Models to Privacy) shows as a link to that pane rather than Markdown, and a click on the one below the fold is refused until the pane is scrolled to it |
+| `settings-sheet` | api | Settings > Owlside's Add Context… brings up the New Context sheet; while it is up, a click on Add Context… under it is refused as covered, a name typed into the sheet's Name field lands there, and the sheet's own Cancel lands in the sheet and takes it down, adding no context |
 | `shortcut-recorder` | api | the Settings shortcut recorders: Settings > General's talk-back recorder takes a combination pressed while it records into the settings, refuses the pause shortcut's combination with a line under the recorder that says why and to choose another, with no alert, keeping what it had, and clears on Delete, which takes the line away; Settings > Privacy's pause recorder clears on Delete too, which turns the pause shortcut off (a press of it is refused and the pane warns of nothing) while settings.json keeps its combination for earlier builds, and records it again |
-| `consent-first` | api | started without the seeded Allow, as a first launch is, the Setup window opens on its consent page ("Athina and Your Privacy"), with no permissions page ahead of it; windows scripted in front while it waits are not kept, and nothing is journaled or called however far the clock moves; the menu says Athina is not watching and offers Allow Watching…; Allow, clicked in the window, is recorded and, with every permission granted and no key needed in a replay, closes it, and the replay's first suggestion then comes up; Withdraw Consent in Settings > Privacy is recorded, the pane offers Review and Allow…, and nothing more is journaled or called |
+| `consent-first` | api | started without the seeded Allow, as a first launch is, the Setup window opens on its consent page ("Athina and Your Privacy"), with no permissions page ahead of it; windows scripted in front while it waits are not kept, and nothing is journaled or called however far the clock moves; the menu says Owlside is not watching and offers Allow Watching…; Allow, clicked in the window, is recorded and, with every permission granted and no key needed in a replay, closes it, and the replay's first suggestion then comes up; Withdraw Consent in Settings > Privacy is recorded, the pane offers Review and Allow…, and nothing more is journaled or called |
 | `provider-switch` | api | with Anthropic allowed, choosing OpenAI in the Models pane's provider pop-up (`choose`) is recorded, holds sensing and every call, and opens the Setup window's consent page naming OpenAI and its host; Allow is recorded for OpenAI alone, the replay's next suggestion comes up, and every call since goes by OpenAI in the journal, but triage, which goes by TypeSafe; choosing Anthropic again asks nothing |
-| `toast-note-dismissal` | api | started without the seeded Allow, a talk-back press brings up the note that says how to allow watching; it is still up after the replay's clock moves a minute on and after a key press in Athina's window, since no key is watched before Allow, and a click outside Athina's windows takes it down; launched in UK English, its Settings still say speech is available for English (United States), since a hermetic run never asks the Mac |
-| `settings-undo` | api | a context and a Never for This rule removed in Settings > Mentoring and Keychain Access removed from Settings > Privacy's excluded apps each come back with the Undo row under the list, Keychain Access at its own place, and VoiceOver hears each removal and each Undo; removed again, Keychain Access comes back with Restore Defaults, which keeps every other excluded app |
+| `toast-note-dismissal` | api | started without the seeded Allow, a talk-back press brings up the note that says how to allow watching; it is still up after the replay's clock moves a minute on and after a key press in Owlside's window, since no key is watched before Allow, and a click outside Owlside's windows takes it down; launched in UK English, its Settings still say speech is available for English (United States), since a hermetic run never asks the Mac |
+| `settings-undo` | api | a context and a Never for This rule removed in Settings > Owlside and Keychain Access removed from Settings > Privacy's excluded apps each come back with the Undo row under the list, Keychain Access at its own place, and VoiceOver hears each removal and each Undo; removed again, Keychain Access comes back with Restore Defaults, which keeps every other excluded app |
 | `settings-add-app` | api | Settings > Privacy's Add App… popover offers Choose Application… beside the running apps, and draws its field's label, Bundle identifier, above the field, which is the name VoiceOver reads for it; an identifier typed there and added is excluded, and Choose Application… takes the popover down for the file chooser, where the app picked (`choose-file`), an app bundle in the run's folder, is excluded by its bundle identifier |
 | `settings-corrections` | api | Settings > Models' Spend at most names its range, takes $5,000 and $0 typed as $1,000.00 and $0.05, saying so in the row and to VoiceOver, and takes $3 as typed with no correction; a replayed Test Connection's result is announced |
 | `debug-timeline` | api | the debug panel's Timeline, open from launch, lists each journal row once: its entry count matches the journal, and the startup Started row appears once, listed by the live query of the journal rather than once from a load and again from a write |
@@ -150,7 +150,7 @@ it took, every check it made, a `note` for every step it did again (see
 screenshots, event taps, announcements, and the journal as TSV and as a copy;
 for an API-tier run, its log in `log.txt`, every request and answer in
 `api.log`, its checkpoints in `checkpoints/<scenario>/` (see [Checkpoints](ci.md#checkpoints)) and
-the other pictures it took of Athina's windows, what it saw of the screen in
+the other pictures it took of Owlside's windows, what it saw of the screen in
 `hermetic-windows.log` and `hermetic-bar.log`, and its JSON line in
 `result.json`). An API-tier test writes its line where the harness finds it,
 and `swift test`'s own report goes to the standard error with the log; a
@@ -177,7 +177,7 @@ then lands in 1 second**. Re-warm with `warm --force` after a macOS upgrade.
 
 The settings every run starts from, `scripts/e2e/lib/settings.json`, carry an
 Allow to the current consent disclosure (see [Consent](privacy.md#consent)),
-so a scenario starts sensing as the owner's own Athina does; `consent-first`
+so a scenario starts sensing as the owner's own Owlside does; `consent-first`
 starts without one (`Run.scenario(consented: false)`), as a fresh install
 does. A disclosure version bump fails the unit tests until the seed is bumped
 with it.
@@ -233,7 +233,7 @@ checks this table against the commands the tool accepts.
 
 ## The control API
 
-An API-tier scenario drives Athina through a control API the app serves on a
+An API-tier scenario drives Owlside through a control API the app serves on a
 Unix socket, one request and one answer at a time, through the typed client
 its tests share (`Control`); a real-screen scenario that reads the app through
 it, as `real-screen` does, uses `athina-drive api <command> [key=value ...]`,
@@ -250,8 +250,8 @@ it.
 | command | what it does |
 | --- | --- |
 | `ping` | the protocol, the app's pid, and whether it is the active app |
-| `windows` | Athina's open windows: title, number, frame, level, key and main |
-| `find` | controls in `window=<title>` (every window when it is left out) by `identifier=`, or by `role=`, `subrole=` and `label=` (a control's description or title, whole, ignoring case), read from Athina's own accessibility tree: role, label, identifier, value, enabled, frame |
+| `windows` | Owlside's open windows: title, number, frame, level, key and main |
+| `find` | controls in `window=<title>` (every window when it is left out) by `identifier=`, or by `role=`, `subrole=` and `label=` (a control's description or title, whole, ignoring case), read from Owlside's own accessibility tree: role, label, identifier, value, enabled, frame |
 | `click` | a left click on the first such control, posted to the app's own event queue and dispatched by AppKit as a real click is after the window server; the answer comes once it has been handled. Refused as `disabled` when the control is dimmed, `offscreen` when a scroll area has it out of sight or it is outside its part of the window (the content, or the whole window for the toolbar and title bar), and `covered` when a sheet is up over its window or the window's own hit test at its centre lands on something else. A control inside a sheet is found under the title of the window the sheet covers, and judged against and clicked in the sheet; one inside a popover, under the title of the window it is shown from, and judged against and clicked in the popover. `force=true` clicks anyway, for proving a refusal |
 | `press` | an accessibility press on the first such control, as VoiceOver or Full Keyboard Access presses it: its own action, with no pointer. For the one kind of control a simulated click cannot drive: AppKit lets a destructive button (Reset Understanding…) act on no click into a window that is not in front, and a hermetic run's never are. Refused as `disabled` when the control is dimmed and `unsupported` when it offers no press |
 | `type` | `text=` as key presses to the first responder of `window=`, or of the sheet up over it or the popover shown from it, such as the field a click just focused; `modifiers=` holds `command`, `option`, `control` or `shift` down for each, a comma between two. A key held with Command goes first where AppKit offers a key equivalent, the window's controls and then the main menu, whose item for it acts from the window's first responder rather than the key window's, since a hermetic run's windows are never key: `text=a modifiers=command` is Edit > Select All in the field being typed into |
@@ -261,8 +261,8 @@ it.
 | `settings` | the live settings, or one of them with `key=<path>` |
 | `wait-setting` | waits until `key=<path>` reads `equals=<value>`, `null` for one that is unset, as `settings` reads it |
 | `wait-window` | waits until a window titled `window=` is open, or with `present=false` gone |
-| `snapshot` | a PNG of one of Athina's windows at `path=`, taken as `--snapshot` takes one once macOS has finished animating the window open (up to two seconds): once three of the display's frames in a row changed nothing in it, captured until two captures in a row are identical byte for byte, a wholly transparent capture counting as none, or, for a window that moves on its own, its last capture with `settled` false; never over an existing file. `appearance=light` or `dark` draws the app in that appearance for the picture, and when that switches the window's appearance, switches it away and back until two takes in a row are the same picture (see [Checkpoints](ci.md#checkpoints)); it gives the app its own appearance back after |
-| `outside-click` | a click outside Athina's windows at `x=`, `y=` (points from the top left of the main display, as frames are given), handed to the suggestion toast as its system-wide listener would hand it one, which a hermetic run does not have; `heard` says whether a toast was up |
+| `snapshot` | a PNG of one of Owlside's windows at `path=`, taken as `--snapshot` takes one once macOS has finished animating the window open (up to two seconds): once three of the display's frames in a row changed nothing in it, captured until two captures in a row are identical byte for byte, a wholly transparent capture counting as none, or, for a window that moves on its own, its last capture with `settled` false; never over an existing file. `appearance=light` or `dark` draws the app in that appearance for the picture, and when that switches the window's appearance, switches it away and back until two takes in a row are the same picture (see [Checkpoints](ci.md#checkpoints)); it gives the app its own appearance back after |
+| `outside-click` | a click outside Owlside's windows at `x=`, `y=` (points from the top left of the main display, as frames are given), handed to the suggestion toast as its system-wide listener would hand it one, which a hermetic run does not have; `heard` says whether a toast was up |
 | `observe` | what a hermetic run senses next (see [Scripted sensing](#scripted-sensing)): `app=` and `bundle=` in front, in `window=`, showing `text=`, captured at once; or `idle=true` or `idle=false` alone, input going idle or coming back. `kept` says whether the capture was journaled, `why` why not, and `after` is the newest event's sequence before it, for a `wait-event` on what it brings. Refused as `unscripted` in a run that senses the real Mac |
 | `wait-event` | waits for the first event named `name=` after the sequence `after=` (every event since launch when left out) whose fields hold every other argument: `wait-event name=feedback feedback=notNow`. The names are what the sensing pipeline and the mentor loop publish, each logged once the app has acted on it: `observation`, `focus`, `mode`, `event` (a journaled event, by `kind`), `status` (with the understanding's `revision` as `understanding`), `suggestion` (logged once its toast is up), `feedback`, `followUp` and `call` (by `tier` and `outcome`), and `announcement`, what the app asked VoiceOver to say (`text`, and `priority`: `medium` or `high`); the answer carries the event's `sequence` and fields |
 | `journal` | one of the harness's named journal queries (`journal - queries` in the drive helpers lists them), `query=<name>`, answered from the app's own journal connection, which refuses any statement that writes: the `columns`, and the `rows` as objects keyed by column |
@@ -293,10 +293,10 @@ destructive button takes no click into a window that is not in front, as
 AppKit keeps the click that only brings a window forward from destroying
 anything, so `press` presses it.
 
-**Who can use it.** The API lets a program click Athina's controls, type into
+**Who can use it.** The API lets a program click Owlside's controls, type into
 it, and read its state, so it must never reach anyone's own copy of the app.
 It is served only when all of these hold, and otherwise refused with the
-reason, which the menu, the debug panel's Mentor card and the log show as they
+reason, which the menu, the debug panel's Owlside card and the log show as they
 show a refused clock flag, and which the app also writes to stderr for the
 harness (`ControlMode`):
 
@@ -459,7 +459,7 @@ launched for these requests, failed at 2.05 seconds there.
   someone at it. A click by that person
   during a wait dismisses the toast through its global listener, which is
   them using their Mac rather than a failure, so `keep_toast_up` relaunches
-  Athina for a new toast (the earlier launch's journal and watcher logs are
+  Owlside for a new toast (the earlier launch's journal and watcher logs are
   kept as `journal-launch<n>.sqlite` and `<log>-launch<n>.log`, and the
   watchers start again on fresh logs, so the checks read only what the new
   launch saw) and waits again, up to three times. It relaunches rather than
@@ -476,7 +476,7 @@ launched for these requests, failed at 2.05 seconds there.
   restores it, even on failure. An API-tier run never touches it: it runs a
   copy of the app with a domain of its own (see [Hermetic runs](#hermetic-runs)).
 - **Nothing is stopped by name.** The harness launches the binary directly and
-  stops only the pids it started, never an Athina it did not launch (the make
+  stops only the pids it started, never an Owlside it did not launch (the make
   targets stop only their own lane, see [Replays side by side](replay.md#replays-side-by-side)).
 - **Leftover documents.** TextEdit brings back at its next launch every window
   it was stopped with, so a run closes the documents earlier runs left in it

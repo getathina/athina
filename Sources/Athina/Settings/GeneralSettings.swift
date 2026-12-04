@@ -6,7 +6,7 @@ import SwiftUI
 /// back.
 ///
 /// How suggestions are shown, what they are about and the kinds turned off
-/// with Never for This are in the Mentoring pane.
+/// with Never for This are in the Owlside pane.
 struct GeneralSettings: View {
   @Environment(AppState.self)
   private var state
@@ -19,7 +19,7 @@ struct GeneralSettings: View {
         Toggle(isOn: $state.settings.mentor.enabled) {
           Text("Offer suggestions")
           Text(
-            "Athina points out a more helpful way to do what you are doing when it notices one."
+            "Owlside points out a more helpful way to do what you are doing when it notices one."
           )
         }
       }

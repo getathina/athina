@@ -85,7 +85,7 @@ final class CalloutController {
     panel.becomesKeyOnlyIfNeeded = true
     panel.animationBehavior = .none
     panel.isMovableByWindowBackground = false
-    panel.setAccessibilityTitle("Athina callout")
+    panel.setAccessibilityTitle("Owlside callout")
     self.panel = panel
     return panel
   }
@@ -132,7 +132,7 @@ struct CalloutView: View {
     }
     .frame(width: layout.windowRect.width, height: layout.windowRect.height, alignment: .topLeading)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Athina callout, \(kind.label.lowercased()): \(note)")
+    .accessibilityLabel("Owlside callout, \(kind.label.lowercased()): \(note)")
   }
 }
 

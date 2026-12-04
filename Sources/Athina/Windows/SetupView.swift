@@ -177,7 +177,7 @@ struct ModelPage: View {
       SetupHero(icon: .symbol("key.circle.fill"), title: "Connect a model") {
         Text(
           """
-          Athina asks the model you choose, and Jev by TypeSafe for its quick look at each new \
+          Owlside asks the model you choose, and Jev by TypeSafe for its quick look at each new \
           screen, each with your own API key, and everything it asks is billed to your accounts. \
           Nothing is sent until the keys are saved, and spending stops at the hourly limit.
           """
@@ -228,7 +228,7 @@ struct ReadyPage: View {
 
       SetupCard(title: "In the menu bar") {
         VStack(alignment: .leading, spacing: SetupGrid.rowSpacing) {
-          SetupRow(icon: .mark(.watching), text: "Eyes open: Athina is watching.")
+          SetupRow(icon: .mark(.watching), text: "Eyes open: Owlside is watching.")
           SetupRow(icon: .mark(.idle), text: "Eyes closed in a curve: you stepped away.")
           SetupRow(icon: .mark(.paused), text: "Eyes shut: paused, or not allowed to watch.")
         }

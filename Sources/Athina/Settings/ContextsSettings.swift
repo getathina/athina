@@ -2,7 +2,7 @@ import AthinaCore
 import SwiftUI
 
 /// The kinds of work the user wants mentoring in, and the switch that makes
-/// them a hard boundary, as a section of the Mentoring pane.
+/// them a hard boundary, as a section of the Owlside pane.
 ///
 /// The editor works on a local copy and commits on save, because
 /// `MentorSettings.validated()` runs on each change and would trim and drop
@@ -28,22 +28,22 @@ struct MentorshipContextsSection: View {
     Section(
       content: {
         Toggle(isOn: $state.settings.mentor.onlyMentorInsideContexts) {
-          Text("Only mentor inside these contexts")
+          Text("Use Owlside only inside these contexts")
           Text(
             """
-            Athina stays silent unless it can place what you are doing in one of the \
+            Owlside stays silent unless it can place what you are doing in one of the \
             contexts below.
             """
           )
         }
         if enforcing, contexts.isEmpty {
           StatusLabel(
-            "No context is declared, so Athina mentors nowhere. Add a context, or turn this off.",
+            "No context is declared, so Owlside stays quiet everywhere. Add a context, or turn this off.",
             kind: .warning
           )
         }
         if contexts.isEmpty {
-          Text("None yet. Add a context to say what you want mentoring in.")
+          Text("None yet. Add a context to say where you want Owlside's help.")
             .foregroundStyle(.secondary)
         } else {
           ForEach(contexts) { context in
@@ -87,14 +87,14 @@ struct MentorshipContextsSection: View {
         )
       },
       header: {
-        Text("Mentorship contexts")
+        Text("Contexts")
       },
       footer: {
         // The link opens the Privacy pane in place rather than describing where it is.
         Text(
           settingsMarkdown:
             """
-            Each moment is placed in one of your contexts as part of the quick look Athina \
+            Each moment is placed in one of your contexts as part of the quick look Owlside \
             already takes, at no extra cost. To keep an app from being looked at at all, \
             exclude it in \(SettingsPane.privacy.link("Privacy settings")).
             """

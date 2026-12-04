@@ -46,7 +46,7 @@ import Testing
     )
     #expect(
       EmptyFrame(mode: .waitingForConsent, journalCleared: false).message
-        == "Frames appear here once you allow Athina to watch."
+        == "Frames appear here once you allow Owlside to watch."
     )
     #expect(
       EmptyFrame(mode: .watching, journalCleared: false).title == "Waiting for the First Capture"

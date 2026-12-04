@@ -218,7 +218,7 @@ public struct MentorScheduler: Equatable, Sendable {
     public func detail(title: String) -> String {
       switch self {
       case .blank(let category):
-        "the mentor reply had a \(category.rawValue) suggestion with an empty title or body"
+        "Owlside's reply had a \(category.rawValue) suggestion with an empty title or body"
       case .belowConfidence(let confidence):
         "\(title) (confidence \(Int((confidence * 100).rounded()))%)"
       case .suppressed(let reason): "\(title) (\(reason.label))"

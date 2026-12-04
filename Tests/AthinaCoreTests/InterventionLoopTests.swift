@@ -263,7 +263,7 @@ struct InterventionLoopTests {
     await h.client.enqueueTriage(worthALook: false)
     await h.observe(Fixtures.observation(at: h.clock.date), expectCalls: 1)
     let suggestion = try await journaledSuggestion(h)
-    let couldNotRead = "Athina could not read the answer. Try asking again."
+    let couldNotRead = "Owlside could not read the answer. Try asking again."
 
     await h.client.enqueue(
       .success(
@@ -632,7 +632,7 @@ struct InterventionLoopTests {
     #expect(status.lastMentor?.outcome == .error)
     #expect(
       status.lastMentor?.detail
-        == "the mentor reply had a risk suggestion with an empty title or body"
+        == "Owlside's reply had a risk suggestion with an empty title or body"
     )
     #expect(try await h.journal.recentSuggestions(limit: 5).isEmpty)
     #expect(try await h.journal.recentEvents(limit: 5).allSatisfy { $0.kind != .suggested })

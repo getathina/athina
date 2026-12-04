@@ -51,23 +51,23 @@
   panel, bounded by its token budget, expiring with the idle gap and at a new
   day, and removable at any time with Reset Understanding or Delete Everything.
   The menu bar menu shows its strongest goal, clipped, alongside the debug
-  panel and Settings > Models, whenever Athina is on and has a key.
+  panel and Settings > Models, whenever Owlside is on and has a key.
   Both prompts that write it, the mentor prompt and the refresh prompt, tell
   the model to leave out anything private, financial, medical, or personal,
   and anything about other people on screen.
 - Each provider's API key, and the TypeSafe key, lives in the login keychain,
-  in an item of its own under Athina's service (`AppPaths.keychainService`),
+  in an item of its own under Owlside's service (`AppPaths.keychainService`),
   is passed per request only to its own host (the TypeSafe key as a bearer
   token, never in the request body),
   and is never written to the journal, the logs, or the debug panel, which
-  show at most its last four characters. Athina never reads, writes, or looks
+  show at most its last four characters. Owlside never reads, writes, or looks
   for anything in another tool's setup, such as Claude Code's, Codex's, or
   OpenCode's settings and credentials.
-- Without a saved TypeSafe key, Athina neither takes a first look nor
+- Without a saved TypeSafe key, Owlside neither takes a first look nor
   refreshes its understanding, so nothing about the screen goes to TypeSafe or
   to the provider; only a question about a suggestion already made still goes
   out.
-- With **only mentor inside these contexts** on, the declared context names and
+- With **Use Owlside only inside these contexts** on, the declared context names and
   descriptions are the options of triage's context question, so they go to
   TypeSafe with every triage call. When triage places a moment inside one of
   them, the mentor call carries that one context's name and description so the
@@ -77,7 +77,7 @@
 - **Excluded apps** (Settings > Privacy) default to Keychain Access, Passwords,
   Automic Vault, and common password managers, each under the bundle identifier
   of every Mac app it ships, from its maker and from the App Store. While one is
-  frontmost Athina captures no frame, reads no window title or element, runs no
+  frontmost Owlside captures no frame, reads no window title or element, runs no
   OCR, and journals only which app it was. No window an excluded app owns is in
   any screenshot, in front or not, so none of that window's picture or text is
   recognized, saved, or sent; the app's name can be sent in the summary of
@@ -134,15 +134,15 @@
   replay on a build before this one.** Those builds kept one shared
   `journal.sqlite` there, holding thumbnails and recognized text from your real
   screen, and nothing ages it now: no launch opens it, so retention never runs
-  against it, and Athina will not remove it for you. It cannot: an older build
+  against it, and Owlside will not remove it for you. It cannot: an older build
   from another checkout may have that file open this minute, and a file's
   timestamps cannot tell that apart from one nobody has touched since the Mac
   went to sleep, so deleting it on a guess could pull the database out from
-  under a running instance. Quit every Athina on the Mac and remove the
+  under a running instance. Quit every Owlside on the Mac and remove the
   directory. Per-launch directories, the ones this build makes, are swept for
   you, because a launch holds a lock on its own and the sweep takes that lock
   before it removes anything.
-- The journal directory is created with mode 0700. Athina makes every one of
+- The journal directory is created with mode 0700. Owlside makes every one of
   them itself, the live one and each replay's, so there is no path someone
   else chose for a journal to land in.
 
@@ -166,7 +166,7 @@ to TypeSafe with the TypeSafe key, that TypeSafe handles it under the
 person's TypeSafe account and does not train Jev on it, and that no
 screenshot is sent there. It lists what leaves the Mac (see above),
 says what the journal keeps and for how long from the settings in force, and
-shows the menu bar's eyes open, the sign that Athina is watching, and shut,
+shows the menu bar's eyes open, the sign that Owlside is watching, and shut,
 the sign that it is not. Allow and Not Now are its only answers;
 closing it answers nothing.
 
@@ -207,17 +207,17 @@ policy, this document on the repository's main branch
 (`Consent.privacyPolicyURL`).
 
 The end-to-end harness seeds an Allow ([e2e](e2e.md) "The warm fixture home"),
-so its scenarios start sensing as the owner's own Athina does.
+so its scenarios start sensing as the owner's own Owlside does.
 
 ## Permissions
 
 The [README](../README.md#permissions) lists each permission, what it is used
-for, and how Athina works without it. Athina explains each on the Setup
+for, and how Owlside works without it. Owlside explains each on the Setup
 window's permissions page, which opens at launch whenever one is missing, once
 the person has allowed it (see [Consent](#consent)), and from the menu's
 Permissions… at any time. The page explains before it asks: no
 system prompt appears when it opens. Each missing permission has one button. For
-the sensing pair it is Open System Settings, which registers Athina in that
+the sensing pair it is Open System Settings, which registers the app, listed as Athina, in that
 permission's System Settings list (macOS may show its own note pointing there)
 and opens the matching pane; the page shows live status and re-checks every
 second while open and when the app regains focus. The two optional permissions
@@ -226,9 +226,9 @@ for them only when you press Request Access (Open System Settings once the
 system has asked) or first hold the talk-back shortcut.
 
 Idle detection uses `CGEventSource.secondsSinceLastEventType`, which needs no
-permission. While a note that names a next step is up, and only while Athina
+permission. While a note that names a next step is up, and only while Owlside
 is allowed to watch and is watching (never before Allow, while paused or while
-an excluded app is in front), Athina notices that a key went down, never
+an excluded app is in front), Owlside notices that a key went down, never
 which, to take the note down; presses in other apps are
 noticed only with the Accessibility access it already has
 ([mentor-loop.md](mentor-loop.md#talking-back)). Input Monitoring is never

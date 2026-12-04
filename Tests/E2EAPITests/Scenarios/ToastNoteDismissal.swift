@@ -27,7 +27,7 @@
         consented: false
       ) { run in
         let control = run.control
-        let note = "Athina note"
+        let note = "Owlside note"
         let recorder = Target.identifier("voice.talkBackShortcut", in: "General")
         let talkBack = ControlValue.object(["keyCode": .number(17), "modifiers": .number(11)])
         let noteUp = { (present: Bool) in
@@ -63,7 +63,7 @@
         run.check(
           "the note names the next step",
           true,
-          try await noteText().contains("Choose Allow Watching in the Athina menu")
+          try await noteText().contains("Choose Allow Watching in the Owlside menu")
         )
         run.check(
           "the replay's clock moves a minute on",
@@ -128,7 +128,7 @@
           return heard.isEmpty ? "no note" : heard.joined(separator: " | ")
         }
 
-        let notCaught = "Athina did not catch that. Hold the shortcut and speak again."
+        let notCaught = "Owlside did not catch that. Hold the shortcut and speak again."
         let beforeNotCaught = try await newestAnnouncement()
         run.check(
           "a press and release of the talk-back shortcut is heard",
@@ -142,7 +142,7 @@
         )
 
         let paused = """
-          Athina is paused, so it is not listening. Choose Resume Watching in the Athina menu, \
+          Owlside is paused, so it is not listening. Choose Resume Watching in the Owlside menu, \
           then hold the shortcut again.
           """
         run.check(

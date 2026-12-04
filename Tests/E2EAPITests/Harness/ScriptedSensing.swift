@@ -52,7 +52,7 @@
       guard let suggestion = try await control.waitEvent("suggestion", after: second.after),
         let id = suggestion.event["id"]
       else { throw AppProcess.Failure("no suggestion came after the second observation") }
-      guard try await control.waitWindow("Athina suggestion", timeout: 5) else {
+      guard try await control.waitWindow("Owlside suggestion", timeout: 5) else {
         throw AppProcess.Failure("suggestion \(id) showed no toast")
       }
       let elapsed = ContinuousClock.now - started
