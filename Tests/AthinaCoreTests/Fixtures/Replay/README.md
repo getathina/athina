@@ -25,7 +25,7 @@ The set is current at prompt version 11. It was recorded live on 2026-11-29 in
   - windows were raised through the accessibility API;
   - the follow-up was typed into the debug panel's Talk back field;
   - Test Connection was pressed in Settings > Models, once under Model provider and once under
-    Triage.
+    First look.
 
 Every file was read, text and screenshot, before it was committed.
 
@@ -37,7 +37,7 @@ material.
 
 | File | Kind | Model | Moment | Answer |
 | --- | --- | --- | --- | --- |
-| `20261129T104149.494Z-test-53c15e45.json` | test | Jev 1.14 | Settings > Models > Triage > Test Connection | greeting, 0.99 |
+| `20261129T104149.494Z-test-53c15e45.json` | test | Jev 1.14 | Settings > Models > First look > Test Connection | greeting, 0.99 |
 | `20261129T104155.066Z-test-31ab22d7.json` | test | Claude Haiku 4.5 | Settings > Models > Model provider > Test Connection | OK |
 | `20261129T105134.114Z-triage-d8e30c16.json` | triage | Jev 1.14 | reading-notes.txt in front at launch | not worth a look, 0.14 (sign: consuming) |
 | `20261129T105203.182Z-triage-39a69537.json` | triage | Jev 1.14 | switch to cleanup-script.txt | worth a look, 0.92 (sign: risky step) |

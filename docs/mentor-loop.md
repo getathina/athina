@@ -87,7 +87,7 @@ each kept observation it runs, in order:
    category must never be raised for that app again (the rule is listed and
    removable in Settings > Mentoring). Either answer, from the toast, the menu or
    a spoken reply, leaves a note in the toast's place saying what it did
-   (`UserFacing.confirmation`), and the history window says it beside the
+   (`UserFacing.confirmation`), and the Suggestions window says it beside the
    suggestion. The toast never takes keyboard focus, so
    the menu's Answer Suggestion submenu offers the same answers to the
    keyboard and VoiceOver, and VoiceOver announces a toast as it appears, with
@@ -96,7 +96,7 @@ each kept observation it runs, in order:
    VoiceOver or Switch Control is on, a toast does not expire on its own. A
    toast dragged aside stays where it was put until the next suggestion
    (`ToastPlacement`). Every
-   suggestion and every answer is journaled, and the history window
+   suggestion and every answer is journaled, and the Suggestions window
    (menu > Suggestions) lists them with time, app, category, feedback, and full
    text, with Not Now, Never for This and Copy Suggestion in its context menu.
 
@@ -217,7 +217,7 @@ its top-left corner, so the spot and the note it belongs to read as a pair.
 It draws no words: what it points at is the toast's to say, so nothing covers
 the lines around the spot. Athina's own windows are excluded from
 capture, so the overlay never appears in a frame. Settings > Mentoring > "Show
-callouts on screen" (on by default) turns callouts off; the history window
+callouts on screen" (on by default) turns callouts off; the Suggestions window
 records for each suggestion whether one was drawn, and the debug panel's
 Mentor card shows the last callout decision with the region in frame pixels
 and in screen points.
@@ -339,10 +339,10 @@ held suggestion is shown normally if it is at most 30 s old (the same staleness
 bound as a queued observation); otherwise, and
 whenever Athina is paused while one is held, it is journaled with the feedback
 "Expired, never shown" and never put on screen, since the screen it describes
-is gone. While it is held, a suggestion is not listed in the history window
+is gone. While it is held, a suggestion is not listed in the Suggestions window
 nor brought back by Show Last Suggestion or a key press, from before its row
 is journaled until it is shown or expires (`MentorStatus.shown`). One that
-expired unseen then appears in the history window but is skipped
+expired unseen then appears in the Suggestions window but is skipped
 by Show Last Suggestion and by a key press with no toast up, which bring back
 the most recent suggestion that was actually shown.
 
@@ -444,7 +444,7 @@ conflicts with the goal without paying for the whole thing. Three suggestion
 categories judge the current action against the inferred goal:
 `wont_achieve_goal`, `less_efficient`, and `unwanted_side_effect`. They are
 raised only when there is an understanding to judge against, they carry the
-goal they were judged against (shown in the history window), and Never for
+goal they were judged against (shown in the Suggestions window), and Never for
 This suppresses each one per app exactly like every other category.
 
 **Size and lifetime.** `understandingTokenBudget` (1200 tokens, settable up to

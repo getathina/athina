@@ -3,8 +3,8 @@
 Athina watches the screen: it captures frames, reads the focused window
 through Accessibility, keeps a journal of what it saw on this Mac, and sends
 text (and by default one screenshot) to the model provider chosen in
-Settings > Models (Anthropic, OpenAI or OpenCode) with a key the user pasted
-in. A flaw in any of that can expose someone's work, so reports
+Settings > Models (Anthropic, OpenAI or OpenCode), and text to TypeSafe for
+triage, each with a key the user pasted in. A flaw in any of that can expose someone's work, so reports
 are welcome and taken seriously. [Privacy model](docs/privacy.md) says what
 Athina promises; a way to break one of those promises is a security issue.
 

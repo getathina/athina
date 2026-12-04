@@ -128,7 +128,7 @@ added or dropped, so nothing has to be thrown away.
 `Journal` reaches the file through [GRDB](https://github.com/groue/GRDB.swift),
 pinned exactly in `Package.swift`: a pool of connections, one writer that every
 write goes through and readers beside it. The lists the app shows from the
-journal are live queries (GRDB's `ValueObservation`): the History window's
+journal are live queries (GRDB's `ValueObservation`): the Suggestions window's
 suggestions and their follow-ups and the debug panel's call log from launch,
 and its Timeline while the panel is open, which SQLite answers from the
 `observations_timeline` index alone, each observation's block count stored as

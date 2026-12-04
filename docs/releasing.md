@@ -236,8 +236,8 @@ downloading it has to do:
   app Apple has not notarized, so they open Athina, choose Done, then choose
   Open Anyway next to it in System Settings > Privacy & Security and confirm.
 - **Allow the key again after each update**: the keychain trusts an ad-hoc
-  app by its exact binary, so each new version asks once to read the saved
-  API key (Always Allow). Screen Recording and Accessibility carry over,
+  app by its exact binary, so each new version asks once to read each saved
+  API key, the provider's and TypeSafe's (Always Allow). Screen Recording and Accessibility carry over,
   since the grant is recorded against the bundle identifier, which every
   version meets; they hold for the first signed release too ([A released copy
   and your data, grants, and key](#a-released-copy-and-your-data-grants-and-key)).
@@ -266,7 +266,7 @@ then, so a wrong one fails before anything is built.
 A released copy is the same app as a development build: bundle identifier
 `com.ahcarpenter.athina`, no sandbox, so the same
 `~/Library/Application Support/athina`, the same preferences and the same
-keychain item. It shares the live journal, settings and bill with `make
+keychain items. It shares the live journal, settings and bill with `make
 run-live`, so do not run both: `make run-live` refuses to start while a live
 Athina runs,
 wherever it was installed.
@@ -308,11 +308,11 @@ is signed by `make release` instead (see [Releasing](#releasing)).
 
 The keychain is stricter than TCC: for an app that is not Apple-signed it
 trusts a keychain item's readers by the hash of the exact binary, so the
-first time a rebuilt ad-hoc Athina reads the API key, macOS can show its
-"Athina wants to access key" prompt. The app reads the key off the main
-thread and keeps sensing behind the prompt, but makes no live call until it
+first time a rebuilt ad-hoc Athina reads each saved API key, the provider's
+and TypeSafe's, macOS can show its "Athina wants to access key" prompt. The
+app reads the keys off the main thread and keeps sensing behind the prompt, but makes no live call until it
 is answered. Always Allow adds that build to the item's list; Deny leaves the
-loop without a key until the next launch. A replay never reads the key, so it
+loop without that key until the next launch. A replay never reads a key, so it
 never shows the prompt. A development certificate makes this go away too.
 
 If a grant was made against an older build (the app shows a permission as
