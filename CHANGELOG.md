@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.3.0](https://github.com/getathina/athina/compare/v0.2.3...v0.3.0) (2026-12-02)
+
+
+### Features
+
+* pick an app to exclude in the file chooser, and label the identifier field ([#173](https://github.com/getathina/athina/issues/173)) ([63dd04e](https://github.com/getathina/athina/commit/63dd04ef054aaaf87c9dec4f3254af7f7e28d184))
+* triage with TypeSafe's Jev and default the mentor to Opus 5.5 and GPT-6 Astra ([#194](https://github.com/getathina/athina/issues/194)) ([646fddc](https://github.com/getathina/athina/commit/646fddcaaa4f367899ff56397ce08500cd6e64ce))
+
+
+### Bug fixes
+
+* **debug-panel:** keep its text fields at their own height between renders ([#199](https://github.com/getathina/athina/issues/199)) ([7cc8eab](https://github.com/getathina/athina/commit/7cc8eab016c3c4442d6da8579deb311f78d2fb0b))
+* **e2e:** make the control API's choose wait for the pop-up's own menu ([#201](https://github.com/getathina/athina/issues/201)) ([fda1cae](https://github.com/getathina/athina/commit/fda1cae72c71b4e15ff45261d045311ac2e19506))
+* interface wording, formats and layout polish ([#172](https://github.com/getathina/athina/issues/172)) ([5f1ed14](https://github.com/getathina/athina/commit/5f1ed1420b7cda0ef46a87ca248af8a1d85f6839))
+* journal why a follow-up has no answer as a kind, with the provider asked ([#184](https://github.com/getathina/athina/issues/184)) ([c1b041a](https://github.com/getathina/athina/commit/c1b041aa9e35997554f4d67d0de178e9cb6fe3ff))
+* **journal:** read rows by column name and leave out values only a newer build knows ([#186](https://github.com/getathina/athina/issues/186)) ([0535010](https://github.com/getathina/athina/commit/05350105b62fc06c20932c92e3b91975aa370ab2))
+* keep settings ranges, launch flag reading, default models and key access each in one place ([#185](https://github.com/getathina/athina/issues/185)) ([95307c3](https://github.com/getathina/athina/commit/95307c3860719ca9281b74b7e41160620722932c))
+* keep the toast, Setup and Settings whole on a short screen ([#174](https://github.com/getathina/athina/issues/174)) ([d4d75c3](https://github.com/getathina/athina/commit/d4d75c34d81d1840d9e1b911959b655f739bd24e))
+* **mentor-loop:** hold calls while off or on an unread spend, and report reply and read failures ([#177](https://github.com/getathina/athina/issues/177)) ([d68fdc8](https://github.com/getathina/athina/commit/d68fdc8ca31ddba119974adb57c69bf35b3860a2))
+* save consent answers at once, and say when a settings save or Delete Everything does not succeed ([#183](https://github.com/getathina/athina/issues/183)) ([7ffc6f5](https://github.com/getathina/athina/commit/7ffc6f572d6c903b5514b94037af14c12cd6deaa))
+* say first look, not Triage, in the menu and debug panel ([#181](https://github.com/getathina/athina/issues/181)) ([85a2c6c](https://github.com/getathina/athina/commit/85a2c6ce111cdbbbc5ddd407752a719f40d17cc4))
+* say what to do next in error sentences, shortcut refusals and talk-back notes ([#176](https://github.com/getathina/athina/issues/176)) ([88a904d](https://github.com/getathina/athina/commit/88a904dbc7e3d39f2f8bf4e0e6f9b7ea42106204))
+* **sensing:** wait for focus to settle after a pause, idle or excluded app ([#190](https://github.com/getathina/athina/issues/190)) ([a968180](https://github.com/getathina/athina/commit/a968180f39f97c8c7ec18be1ee3ac99bdfd63242))
+* **settings:** exclude every Mac app of each default password manager ([#198](https://github.com/getathina/athina/issues/198)) ([56fac5b](https://github.com/getathina/athina/commit/56fac5bab3ddbf5daea5680822d9d325afbf93d2))
+* **settings:** put the Models, Understanding and Capture settings in plain words ([#171](https://github.com/getathina/athina/issues/171)) ([563f530](https://github.com/getathina/athina/commit/563f5303e7b618e0e463e6661c66f9d3064b49ec))
+* **settings:** Restore Defaults keeps added apps, Never for This rules get Undo, and Undo waits for VoiceOver ([#175](https://github.com/getathina/athina/issues/175)) ([289d04c](https://github.com/getathina/athina/commit/289d04c4a43a41a5b6774b2a8c942e8f99e07d38))
+* show the footers a person must read to decide in the primary colour ([#170](https://github.com/getathina/athina/issues/170)) ([1a623d2](https://github.com/getathina/athina/commit/1a623d2042585936c9aba48a6c1d53024d47ff80))
+* **toast:** keep the secondary lines and the main button readable at 4.5:1 ([#200](https://github.com/getathina/athina/issues/200)) ([c765363](https://github.com/getathina/athina/commit/c76536303313eeb879806a4c28c3582317cd0692))
+* wait in the control API without Clock.sleep(for:) ([#193](https://github.com/getathina/athina/issues/193)) ([3d092df](https://github.com/getathina/athina/commit/3d092df0d512d6734595bc20d4aeed58d729c016))
+
+
+### Performance
+
+* **replay:** keep only the newest calls the replay client served ([#160](https://github.com/getathina/athina/issues/160)) ([e52e203](https://github.com/getathina/athina/commit/e52e203bac7d36dc3947d1a165a63bf187e864d7))
+
 ## [0.2.3](https://github.com/getathina/athina/compare/v0.2.2...v0.2.3) (2026-11-29)
 
 
