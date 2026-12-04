@@ -4,7 +4,7 @@
 
 # Athina
 
-A live mentor for your Mac: it watches how you work and speaks up only when it sees a better way, a risk, or a dead end.
+Little Owl for your Mac: it watches how you work and speaks up only when it sees a better way, a risk, or a dead end.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/getathina/athina/ci.yml?branch=main&label=CI)](https://github.com/getathina/athina/actions/workflows/ci.yml?query=branch%3Amain)
 [![Latest release](https://img.shields.io/github/v/release/getathina/athina)](https://github.com/getathina/athina/releases/latest)
@@ -74,9 +74,9 @@ Open **Settings…** from the menu bar (⌘,). The settings people change most:
 | --- | --- | --- | --- |
 | Offer suggestions | General | On | Turns notes, and every model call, on or off |
 | Talk-back shortcut | General | None | The key you hold to answer or ask by voice |
-| Only mentor inside these contexts | Mentoring | Off | Limits notes to the kinds of work you name |
-| Not Now pauses a category for | Mentoring | 1 hour | How long Not Now keeps that kind of note quiet |
-| Show callouts on screen | Mentoring | On | Outlines the spot a note is about |
+| Use Little Owl only inside these contexts | Little Owl | Off | Limits notes to the kinds of work you name |
+| Not Now pauses a category for | Little Owl | 1 hour | How long Not Now keeps that kind of note quiet |
+| Show callouts on screen | Little Owl | On | Outlines the spot a note is about |
 | Pause shortcut | Privacy | ⌃⌥⌘P | Pauses and resumes watching from any app |
 | Excluded apps | Privacy | Keychain Access, Passwords, common password managers | Apps Athina never captures or reads |
 | Keep screenshots for / Keep text and events for | Privacy | 6 hours / 7 days | How long your Mac keeps what Athina saw |
@@ -84,7 +84,7 @@ Open **Settings…** from the menu bar (⌘,). The settings people change most:
 | Spend at most | Models | $1 an hour | The most model calls may cost per clock hour |
 | Send the latest screenshot | Models | On | Whether the strong model also sees the latest screenshot |
 
-Every setting is described in [the mentor loop](./docs/mentor-loop.md) and [the privacy model](./docs/privacy.md).
+Every setting is described in [how Little Owl works](./docs/mentor-loop.md) and [the privacy model](./docs/privacy.md).
 
 ## Permissions
 
@@ -137,7 +137,7 @@ make run
 make check
 ```
 
-`make` lists every command. No check spends money: tests and `make run` replay recorded answers. Reference docs: [architecture](./docs/architecture.md), [mentor loop](./docs/mentor-loop.md), [privacy](./docs/privacy.md), [design](./docs/design.md), [code style](./docs/code-style.md), [testing](./docs/testing.md), [replay](./docs/replay.md), [end-to-end](./docs/e2e.md), [debug panel](./docs/debug-panel.md), [CI](./docs/ci.md) and [releasing](./docs/releasing.md).
+`make` lists every command. No check spends money: tests and `make run` replay recorded answers. Reference docs: [architecture](./docs/architecture.md), [Little Owl](./docs/mentor-loop.md), [privacy](./docs/privacy.md), [design](./docs/design.md), [code style](./docs/code-style.md), [testing](./docs/testing.md), [replay](./docs/replay.md), [end-to-end](./docs/e2e.md), [debug panel](./docs/debug-panel.md), [CI](./docs/ci.md) and [releasing](./docs/releasing.md).
 
 ## License
 
