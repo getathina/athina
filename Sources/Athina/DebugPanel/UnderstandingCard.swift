@@ -103,7 +103,7 @@ struct UnderstandingCard: View {
   }
 
   private var emptyText: String {
-    "No understanding yet. The next Little Owl call writes the first one, or a refresh call does."
+    "No understanding yet. The next Owlside call writes the first one, or a refresh call does."
   }
 
   @ViewBuilder
@@ -239,7 +239,7 @@ struct UnderstandingCard: View {
 
   private func lastRefresh(now: Date) -> String {
     guard let call = state.mentorStatus.lastRefresh else {
-      return record == nil ? "none yet" : "none yet, Little Owl calls have kept it current"
+      return record == nil ? "none yet" : "none yet, Owlside calls have kept it current"
     }
     let model = ModelCatalog.displayName(for: call.model)
     var text = """

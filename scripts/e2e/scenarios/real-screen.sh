@@ -26,7 +26,7 @@
 #     is the one the real bar gave the item, read through accessibility, so a
 #     mark variant drawn at another size fails it; the bar-*.png strips are the
 #     evidence of what is drawn.
-#   8 A real click on each Settings footer link, Little Owl to Privacy and Models
+#   8 A real click on each Settings footer link, Owlside to Privacy and Models
 #     to Privacy, changes the pane in place rather than handing the link to the
 #     system. A link inside a Text follows neither accessibility's press nor a
 #     click the app simulates in its own window, so only a real click proves it;
@@ -245,10 +245,10 @@ locate_link() {
 
 # The title of the Settings window now open, whichever pane it shows, or
 # nothing: the window takes its title from its pane.
-SETTINGS_PANES=(General "Little Owl" Privacy Models Advanced)
+SETTINGS_PANES="General Owlside Privacy Models Advanced"
 settings_window() {
 	local pane
-	for pane in "${SETTINGS_PANES[@]}"; do
+	for pane in $SETTINGS_PANES; do
 		[ -n "$(window_id "$pane")" ] && { echo "$pane"; return 0; }
 	done
 	return 1
@@ -395,8 +395,8 @@ scenario_run() {
 	log "item $watching pt watching, $excluded excluded, $again watching again, $paused paused, $resumed resumed"
 
 	step "8 a real click on each Settings footer link changes the pane in place"
-	open_settings_on "Little Owl" little-owl || return 1
-	follow_link "Little Owl" "Privacy settings" Privacy little-owl || return 1
+	open_settings_on Owlside owlside || return 1
+	follow_link Owlside "Privacy settings" Privacy owlside || return 1
 	open_settings_on Models models || return 1
 	follow_link Models "Privacy settings" Privacy models || return 1
 	return 0

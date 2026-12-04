@@ -37,7 +37,7 @@ The builder's paths reach it without changing the owner's setting:
 - **A live launch** given `--open debug` opens the panel only while the switch
   is on.
 
-The panel itself. Left: frontmost app, window, the Little Owl card
+The panel itself. Left: frontmost app, window, the Owlside card
 (availability, the last triage gate decision and its reason, the current
 mentorship context verdict, the last triage and mentor calls with tokens,
 cached tokens, estimated cost and latency, spend this hour, the cadence state
@@ -62,10 +62,10 @@ Calls, a scrolling log of every API call with prompt size, tokens, cost,
 latency, outcome, and the model's reason. The status bar shows mode, permission
 state, last and next capture with reason, seconds since input, spend this hour
 against the cap (for live calls), and the app's own CPU and memory. While calls
-are replayed or recorded, the status bar and the Little Owl card carry a Replay or
+are replayed or recorded, the status bar and the Owlside card carry a Replay or
 Recording badge, the card says where calls go (for a replay, the fixtures by
 kind and their directory, and any stale ones), and each replayed call in the
-log is tagged Replay and not billed. In a replay the Little Owl card shows what the
+log is tagged Replay and not billed. In a replay the Owlside card shows what the
 clock reads and has the Advance field that moves it ahead, and the badge says
 how much faster the clock runs when it does (Replay 60x; see [A faster clock](replay.md#a-faster-clock)).
 A replay's card also shows its own data directory and the settings it started

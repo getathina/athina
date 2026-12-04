@@ -39,7 +39,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   var title: String {
     switch self {
     case .general: "General"
-    case .mentoring: "Little Owl"
+    case .mentoring: "Owlside"
     case .privacy: "Privacy"
     case .models: "Models"
     case .advanced: "Advanced"

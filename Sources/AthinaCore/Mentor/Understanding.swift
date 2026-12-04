@@ -213,7 +213,7 @@ public enum UnderstandingSource: String, Codable, Sendable, CaseIterable {
   /// The source as the debug panel's understanding card names it.
   public var label: String {
     switch self {
-    case .mentorCall: "carried by a Little Owl call"
+    case .mentorCall: "carried by an Owlside call"
     case .periodic: "periodic refresh"
     }
   }

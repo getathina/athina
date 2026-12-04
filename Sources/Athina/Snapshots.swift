@@ -168,7 +168,7 @@ enum Snapshots {
         AnyView(MentoringSettings().formStyle(.grouped)),
         state
       ),
-      // The Little Owl pane's contexts, on their own, in each state they can be in.
+      // The Owlside pane's contexts, on their own, in each state they can be in.
       Spec("settings-contexts", pane, AnyView(SampleContextsSection()), state),
       Spec(
         "settings-contexts-empty",
@@ -976,7 +976,7 @@ extension AppState {
     state.lastTranscript = TranscriptRecord(
       at: now.addingTimeInterval(-20),
       text: "does that work with tags as well",
-      handling: "asked Little Owl"
+      handling: "asked Owlside"
     )
     state.callLog = SampleSuggestions.calls(now: now)
     state.mentorStatus = MentorStatus(
@@ -1305,7 +1305,7 @@ struct StatusMessagesPreview: View {
   }
 }
 
-/// The Little Owl pane's contexts section in a form of its own, so each of its
+/// The Owlside pane's contexts section in a form of its own, so each of its
 /// states renders at the size it needs.
 private struct SampleContextsSection: View {
   var body: some View {
@@ -1527,7 +1527,7 @@ enum SampleSuggestions {
           Understanding.Goal(
             goal: "Keep the phase-two loop's spend under a dollar an hour",
             evidence:
-              "The spend cap was edited twice and the call log is checked after each Little Owl call.",
+              "The spend cap was edited twice and the call log is checked after each Owlside call.",
             confidence: 0.51
           ),
         ],

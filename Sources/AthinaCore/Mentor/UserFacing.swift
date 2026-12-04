@@ -70,8 +70,8 @@ public enum UserFacing {
       """
     case .noContextsDeclared:
       """
-      Athina did not ask: Little Owl works only inside your contexts, and none is declared. Add \
-      one in Little Owl settings.
+      Athina did not ask: Owlside works only inside your contexts, and none is declared. Add \
+      one in Owlside settings.
       """
     case .notAChangeMoment, .stale, .tooSoon, .nearIdentical:
       "Athina did not ask this time. Try again in a moment."
@@ -151,7 +151,7 @@ public enum UserFacing {
     case .notNow:
       return until.map { "\(kind) are quiet until \($0)." } ?? "\(kind) are quiet for a while."
     case .never:
-      return "\(kind) are off. Turn them back on in Little Owl settings."
+      return "\(kind) are off. Turn them back on in Owlside settings."
     case .tellMeMore, .expired, .expiredUnseen, .dismissed:
       return nil
     }

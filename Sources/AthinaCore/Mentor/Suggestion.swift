@@ -234,7 +234,7 @@ public enum ModelTier: String, Codable, Sendable, CaseIterable {
   public var label: String {
     switch self {
     case .triage: "First look"
-    case .mentor: "Little Owl"
+    case .mentor: "Owlside"
     case .followUp: "Follow-up"
     case .understanding: "Understanding"
     case .test: "Test"

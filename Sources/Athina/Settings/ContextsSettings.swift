@@ -2,7 +2,7 @@ import AthinaCore
 import SwiftUI
 
 /// The kinds of work the user wants mentoring in, and the switch that makes
-/// them a hard boundary, as a section of the Little Owl pane.
+/// them a hard boundary, as a section of the Owlside pane.
 ///
 /// The editor works on a local copy and commits on save, because
 /// `MentorSettings.validated()` runs on each change and would trim and drop
@@ -28,7 +28,7 @@ struct MentorshipContextsSection: View {
     Section(
       content: {
         Toggle(isOn: $state.settings.mentor.onlyMentorInsideContexts) {
-          Text("Use Little Owl only inside these contexts")
+          Text("Use Owlside only inside these contexts")
           Text(
             """
             Athina stays silent unless it can place what you are doing in one of the \
@@ -38,12 +38,12 @@ struct MentorshipContextsSection: View {
         }
         if enforcing, contexts.isEmpty {
           StatusLabel(
-            "No context is declared, so Little Owl stays quiet everywhere. Add a context, or turn this off.",
+            "No context is declared, so Owlside stays quiet everywhere. Add a context, or turn this off.",
             kind: .warning
           )
         }
         if contexts.isEmpty {
-          Text("None yet. Add a context to say where you want Little Owl's help.")
+          Text("None yet. Add a context to say where you want Owlside's help.")
             .foregroundStyle(.secondary)
         } else {
           ForEach(contexts) { context in

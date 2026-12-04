@@ -14,7 +14,7 @@ Any Mac knowledge worker doing focused work at their Mac, technical or not: term
 
 ## Product Purpose
 
-Athina brings Little Owl to the Mac. Little Owl notices what the user is working on (the app in front, its window, and the text on screen, read on the Mac), and when it sees a faster way, a risk the user may have missed, or a step that will not get them where they are going, it tells them in a small note under the menu bar and can outline the spot on screen it means.
+Athina brings Owlside to the Mac. Owlside notices what the user is working on (the app in front, its window, and the text on screen, read on the Mac), and when it sees a faster way, a risk the user may have missed, or a step that will not get them where they are going, it tells them in a small note under the menu bar and can outline the spot on screen it means.
 
 Success means:
 
@@ -36,7 +36,7 @@ It speaks up unprompted. Athina watches the user's real screen live and offers g
 
 ## Capabilities and Constraints
 
-- Notes under the menu bar, on-screen callouts, talking back by voice with a push-to-talk shortcut, a Suggestions window of past suggestions, contexts that limit where Little Owl helps, and a standing understanding of what the user appears to be working toward (docs/mentor-loop.md).
+- Notes under the menu bar, on-screen callouts, talking back by voice with a push-to-talk shortcut, a Suggestions window of past suggestions, contexts that limit where Owlside helps, and a standing understanding of what the user appears to be working toward (docs/mentor-loop.md).
 - Consent comes first: nothing is captured or sent until the user chooses Allow, and Settings > Privacy withdraws it. Pause stops all sensing, excluded apps and secure text fields are never read, and the journal stays on the Mac (docs/privacy.md).
 - A replay mode answers from recorded model calls, with no key and no spend.
 - A debug panel exists for development, in Settings, off by default.
@@ -46,7 +46,7 @@ It speaks up unprompted. Athina watches the user's real screen live and offers g
 
 - Apple's Human Interface Guidelines for macOS are the bar: every surface follows them, and conformance is an acceptance criterion, with the guideline cited (docs/design.md).
 - The menu bar is the app: no Dock icon or app window by default. It lives in the menu bar, notes appear under it, and the debug panel sits in Settings, off by default.
-- Little Owl's voice: calm, short, specific, never nagging, and it says why.
+- Owlside's voice: calm, short, specific, never nagging, and it says why.
 - Minimalistic.
 
 ## Evidence on Hand

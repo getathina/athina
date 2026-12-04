@@ -6,7 +6,7 @@ import SwiftUI
 /// back.
 ///
 /// How suggestions are shown, what they are about and the kinds turned off
-/// with Never for This are in the Little Owl pane.
+/// with Never for This are in the Owlside pane.
 struct GeneralSettings: View {
   @Environment(AppState.self)
   private var state

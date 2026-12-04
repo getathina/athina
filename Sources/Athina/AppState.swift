@@ -1050,7 +1050,7 @@ final class AppState {
   /// One tiny request to `provider`, the provider in force or TypeSafe; the
   /// result is the answering model's id or the API's error text.
   func testConnection(for provider: ModelProvider) async -> Result<String, ClaudeClientError> {
-    guard let mentor else { return .failure(.transport("Little Owl is not running")) }
+    guard let mentor else { return .failure(.transport("Owlside is not running")) }
     return provider == .typeSafe
       ? await mentor.testTriageConnection() : await mentor.testConnection()
   }
@@ -1986,7 +1986,7 @@ final class AppState {
         Task { await mentor?.setTalkingBack(true) }
       }
     case .question(let question):
-      lastTranscript = TranscriptRecord(at: clock.date, text: text, handling: "asked Little Owl")
+      lastTranscript = TranscriptRecord(at: clock.date, text: text, handling: "asked Owlside")
       AppState.log.notice("transcript asked the mentor")
       setTalkBack(.thinking(question: question))
       guard let mentor else {
@@ -2208,14 +2208,14 @@ final class AppState {
   /// One line for the menu: spend this hour against the cap, or why the loop is off.
   var mentorLine: String {
     if clientMode.isOffline {
-      return settings.mentor.enabled ? "Little Owl: replay mode, nothing billed" : "Little Owl: off"
+      return settings.mentor.enabled ? "Owlside: replay mode, nothing billed" : "Owlside: off"
     }
     switch mentorStatus.availability {
     case .ready, .capReached:
       let spend = Formatting.dollars(mentorStatus.spendThisHour)
       let cap = Formatting.dollars(settings.mentor.hourlySpendCap)
       let line =
-        "Little Owl: \(spend) of \(cap) this hour via \(settings.mentor.provider.name) and TypeSafe"
+        "Owlside: \(spend) of \(cap) this hour via \(settings.mentor.provider.name) and TypeSafe"
       if case .capReached = mentorStatus.availability {
         return "\(line), limit reached"
       }
@@ -2224,10 +2224,10 @@ final class AppState {
         return "\(line), waiting \(longer) longer to stay under the limit"
       }
       return line
-    case .disabled: return "Little Owl: off"
-    case .noConsent: return "Little Owl: not allowed to send"
-    case .noAPIKey: return "Little Owl: no \(settings.mentor.provider.name) API key"
-    case .noTriageKey: return "Little Owl: no TypeSafe API key"
+    case .disabled: return "Owlside: off"
+    case .noConsent: return "Owlside: not allowed to send"
+    case .noAPIKey: return "Owlside: no \(settings.mentor.provider.name) API key"
+    case .noTriageKey: return "Owlside: no TypeSafe API key"
     }
   }
 
@@ -2242,7 +2242,7 @@ final class AppState {
     let mentor = settings.mentor
     guard mentor.onlyMentorInsideContexts else { return nil }
     var notJudgedYet: String {
-      if mentor.contexts.isEmpty { return "Context: none declared, so Little Owl stays quiet" }
+      if mentor.contexts.isEmpty { return "Context: none declared, so Owlside stays quiet" }
       guard let appName = focus?.appName else { return "Context: not judged yet" }
       return "Context: not yet judged in \(appName)"
     }

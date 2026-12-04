@@ -21,7 +21,7 @@ struct ModelSettings: View {
       Section(
         content: {
           TierRows(
-            tier: "Little Owl",
+            tier: "Owlside",
             choices: ModelCatalog.choices(for: .mentor, provider: provider),
             provider: provider,
             model: $state.settings.mentor.tierModels.mentor,
@@ -41,9 +41,9 @@ struct ModelSettings: View {
         footer: {
           Text(
             """
-            Little Owl's model writes a suggestion when the first look finds a moment worth a \
+            Owlside's model writes a suggestion when the first look finds a moment worth a \
             closer look, and answers your questions about it. The understanding model rewrites \
-            what Athina believes you are working toward, only when Little Owl's model has not \
+            what Athina believes you are working toward, only when Owlside's model has not \
             done so recently. Effort sets how much a model thinks before answering, for the \
             models that offer the choice. Each provider keeps its own choices.
             """
@@ -66,14 +66,14 @@ struct ModelSettings: View {
               """
           )
           NumberRow(
-            "Little Owl at most every",
+            "Owlside at most every",
             value: $state.settings.mentor.mentorMinInterval,
             range: MentorSettings.mentorMinIntervalRange,
             step: 10,
             unit: .seconds,
             help:
               """
-              Little Owl runs only when the first look finds something that may be worth \
+              Owlside runs only when the first look finds something that may be worth \
               saying.
               """
           )
@@ -115,11 +115,11 @@ struct ModelSettings: View {
           )
           Toggle(isOn: $state.settings.mentor.sendThumbnail) {
             Text("Send the latest screenshot")
-            Text("Little Owl also receives the most recent screenshot as an image.")
+            Text("Owlside also receives the most recent screenshot as an image.")
           }
         },
         header: {
-          Text("What Little Owl sees")
+          Text("What Owlside sees")
         },
         footer: {
           Text(
@@ -207,7 +207,7 @@ struct TriageKeySection: View {
   static let footer =
     """
     Athina takes a first look each time what you are doing changes, using Jev, a model by \
-    TypeSafe, to decide whether Little Owl should look closer. It is billed to your \
+    TypeSafe, to decide whether Owlside should look closer. It is billed to your \
     TypeSafe account, with the key you add here. The key is kept safely on this Mac, shown to \
     no one, and sent only to TypeSafe, and nothing is sent until one is saved.
     """

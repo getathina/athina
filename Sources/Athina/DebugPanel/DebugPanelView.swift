@@ -777,7 +777,7 @@ private struct MentorCard: View {
   private var state
 
   var body: some View {
-    Card(title: "Little Owl") {
+    Card(title: "Owlside") {
       HStack(spacing: 8) {
         AvailabilityBadge(availability: state.mentorStatus.availability)
         if let badge = ClientModeBadge(
@@ -824,9 +824,9 @@ private struct MentorCard: View {
             value: describe(state.mentorStatus.lastTriage, now: now),
             lineLimit: 4
           )
-          Field(label: "Little Owl gate", value: mentorGate(now: now), lineLimit: 4)
+          Field(label: "Owlside gate", value: mentorGate(now: now), lineLimit: 4)
           Field(
-            label: "Last Little Owl call",
+            label: "Last Owlside call",
             value: describe(state.mentorStatus.lastMentor, now: now),
             lineLimit: 4
           )
@@ -987,7 +987,7 @@ private struct MentorCard: View {
     case .waiting(let question):
       return "waiting for the call in flight to ask: \"\(question)\""
     case .thinking(let question):
-      return "asking Little Owl: \"\(question)\""
+      return "asking Owlside: \"\(question)\""
     case .idle:
       guard let record = state.lastTranscript else { return "none yet" }
       return "\"\(record.text)\" \(Formatting.age(record.at, now: now)), \(record.handling)"
@@ -1017,7 +1017,7 @@ private struct MentorCard: View {
     }
     var notJudgedYet: String {
       if mentor.contexts.isEmpty {
-        return "enforced with no context declared, so Little Owl stays quiet"
+        return "enforced with no context declared, so Owlside stays quiet"
       }
       let enforcing = "enforcing \(Plural.count(mentor.contexts.count, "context", "contexts"))"
       guard let appName = state.focus?.appName else { return "\(enforcing), not judged yet" }
@@ -1078,7 +1078,7 @@ private struct MentorCard: View {
       parts.append("first look allowed \(Formatting.countdown(to: next, now: now))")
     }
     if let next = status.nextMentorAt {
-      parts.append("Little Owl allowed \(Formatting.countdown(to: next, now: now))")
+      parts.append("Owlside allowed \(Formatting.countdown(to: next, now: now))")
     }
     return parts.joined(separator: ", ")
   }

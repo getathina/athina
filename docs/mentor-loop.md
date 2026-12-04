@@ -85,7 +85,7 @@ each kept observation it runs, in order:
    toast stays until closed. *Not Now* dismisses and snoozes that category for
    that app for `notNowSnooze` (1 h). *Never for This* records that the
    category must never be raised for that app again (the rule is listed and
-   removable in Settings > Little Owl). Either answer, from the toast, the menu or
+   removable in Settings > Owlside). Either answer, from the toast, the menu or
    a spoken reply, leaves a note in the toast's place saying what it did
    (`UserFacing.confirmation`), and the Suggestions window says it beside the
    suggestion. The toast never takes keyboard focus, so
@@ -216,10 +216,10 @@ stroke over a faint fill with a halo outside it, and the note's kind tile on
 its top-left corner, so the spot and the note it belongs to read as a pair.
 It draws no words: what it points at is the toast's to say, so nothing covers
 the lines around the spot. Athina's own windows are excluded from
-capture, so the overlay never appears in a frame. Settings > Little Owl > "Show
+capture, so the overlay never appears in a frame. Settings > Owlside > "Show
 callouts on screen" (on by default) turns callouts off; the Suggestions window
 records for each suggestion whether one was drawn, and the debug panel's
-Little Owl card shows the last callout decision with the region in frame pixels
+Owlside card shows the last callout decision with the region in frame pixels
 and in screen points.
 
 ## Keyboard shortcuts
@@ -322,7 +322,7 @@ access Athina already has, never Input Monitoring); with no toast up the key bri
 most recent suggestion back to talk
 to. A question that got no answer says why in Athina's words (`UserFacing`),
 with the journaled error as its tooltip. The history window shows the full exchange under each suggestion, and the
-debug panel's Little Owl card shows the last transcript and what was done with it.
+debug panel's Owlside card shows the last transcript and what was done with it.
 
 A suggestion the mentor tier finishes while a talked-to toast is up never
 replaces it. `MentorScheduler.publishGate` holds it, leaving the toast, the
@@ -346,7 +346,7 @@ expired unseen then appears in the Suggestions window but is skipped
 by Show Last Suggestion and by a key press with no toast up, which bring back
 the most recent suggestion that was actually shown.
 
-The Little Owl card also has a **Talk back** field. Words typed there and sent take
+The Owlside card also has a **Talk back** field. Words typed there and sent take
 exactly the path a released key does, from transcript matching to the
 follow-up call and the answer in the toast, so the whole path can be
 checked, in a replay or while recording a follow-up fixture, on a Mac where
@@ -354,9 +354,9 @@ Microphone and Speech Recognition are not granted.
 
 ## Mentorship contexts
 
-Settings > Little Owl is where you say where you want
-Little Owl's help, in your own words: a short name such as "building web apps" and
-an optional sentence saying what counts. **Use Little Owl only inside these contexts**
+Settings > Owlside is where you say where you want
+Owlside's help, in your own words: a short name such as "building web apps" and
+an optional sentence saying what counts. **Use Owlside only inside these contexts**
 turns that list into a hard boundary; it is off by default, and while it is off
 the contexts change nothing.
 
@@ -380,7 +380,7 @@ disables Add Context at the cap, refuses a name another context already uses,
 and caps both fields as they are typed with a note at the limit, so nothing
 saved is dropped or cut on the way in. With the switch on and no context
 declared, nothing is inside anything: no triage call is made at all, and the
-Little Owl pane, the menu, and the debug panel all say so.
+Owlside pane, the menu, and the debug panel all say so.
 
 To keep an app from being looked at at all, exclude it in Settings > Privacy >
 Excluded apps: its windows are left out of every screenshot, and while it is
@@ -388,7 +388,7 @@ frontmost nothing is captured, so nothing in its windows can reach any tier.
 
 The menu bar menu shows the current verdict (`Context: inside "writing Swift"`,
 or why it is out) while it is still about the frontmost app, and
-`Context: not yet judged in <app>` otherwise; the debug panel's Little Owl card
+`Context: not yet judged in <app>` otherwise; the debug panel's Owlside card
 shows it with the app it was made for and its age, and the model call log marks
 a held call with the `outOfContext` outcome.
 
@@ -486,7 +486,7 @@ default) both minimum intervals and the refresh interval stretch by
 `1 / (1 - spent / cap)`, capped at 8x: 2x at half the cap, 4x at three
 quarters. At the cap no call is made until the next clock hour. The hour's total is seeded from the journal at launch, so
 relaunching does not reset it. Spend this hour shows in the menu, the debug
-panel status bar, and the Little Owl card, with the provider and TypeSafe it went
+panel status bar, and the Owlside card, with the provider and TypeSafe it went
 to, and the menu's next row names the model that answered the latest call,
 the provider it went by, and the tier that asked (`Last answer: Jev 1.14 via
 TypeSafe (First look), 3:23:06 PM`, in the person's own clock), from the call log. Replayed calls cost nothing and are never

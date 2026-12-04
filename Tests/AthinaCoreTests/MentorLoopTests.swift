@@ -853,7 +853,7 @@ struct MentorLoopTests {
     await h.client.enqueueTriage(worthALook: true)
     await h.client.enqueue(json: reply)
     await h.observe(Fixtures.observation(id: 1, at: h.clock.date, text: "one"), expectCalls: 2)
-    let detail = "could not parse the Little Owl reply (\(reason))"
+    let detail = "could not parse the Owlside reply (\(reason))"
     let status = await h.currentStatus()
     #expect(status.lastMentor?.outcome == .error)
     #expect(status.lastMentor?.detail == detail)

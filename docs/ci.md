@@ -102,10 +102,10 @@ The ruleset is kept in `.github/rulesets/main.json`; after a change to it,
 apply it with
 
 ```sh
-gh api -X PUT "repos/getathina/athina/rulesets/$(gh api repos/getathina/athina/rulesets --jq '.[] | select(.name == "main") | .id')" --input .github/rulesets/main.json
+gh api -X PUT "repos/getathina/owlside/rulesets/$(gh api repos/getathina/owlside/rulesets --jq '.[] | select(.name == "main") | .id')" --input .github/rulesets/main.json
 ```
 
-(`gh api -X POST repos/getathina/athina/rulesets --input .github/rulesets/main.json`
+(`gh api -X POST repos/getathina/owlside/rulesets --input .github/rulesets/main.json`
 creates it if it is gone). It requires each check from GitHub Actions itself
 (integration 15368), so a commit status of the same name cannot stand in for
 one, and it does not require a branch to be up to date with main, so a pull
@@ -113,7 +113,7 @@ request is not rerun each time another merges: the merge queue tests it
 against main instead. GitHub never reads the file, so
 the `lint` job ends by checking that the two still agree:
 `scripts/check-ruleset.sh` reads the rules GitHub applies to main from the
-public `repos/getathina/athina/rules/branches/main` endpoint and fails,
+public `repos/getathina/owlside/rules/branches/main` endpoint and fails,
 naming each one, when the required checks (each a context and its integration)
 differ from the file's, even after a lint failure, so both are reported at
 once. It compares nothing else: that endpoint merges the rules of every active
@@ -291,11 +291,11 @@ branch below it, link them bottom to top, and only then push or mark them
 ready:
 
 ```sh
-gh api -X POST repos/getathina/athina/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'
+gh api -X POST repos/getathina/owlside/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'
 ```
 
 A layer added later is linked with the same fields, for it alone, to
-`repos/getathina/athina/stacks/<stack>/add`.
+`repos/getathina/owlside/stacks/<stack>/add`.
 
 **What decides.** The `changes` job of each workflow gives the event's payload
 to `scripts/stack-checks.sh`, whose rules `StackChecksTests` checks. It skips

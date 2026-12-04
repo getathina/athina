@@ -145,8 +145,8 @@ import Testing
     (
       .noContextsDeclared,
       """
-      Athina did not ask: Little Owl works only inside your contexts, and none is declared. Add \
-      one in Little Owl settings.
+      Athina did not ask: Owlside works only inside your contexts, and none is declared. Add \
+      one in Owlside settings.
       """
     ),
   ])
@@ -293,7 +293,7 @@ import Testing
     )
     #expect(
       UserFacing.confirmation(of: .never, category: .risk, appName: "Xcode", until: nil)
-        == "Risk suggestions in Xcode are off. Turn them back on in Little Owl settings."
+        == "Risk suggestions in Xcode are off. Turn them back on in Owlside settings."
     )
     for other in [SuggestionFeedback.tellMeMore, .expired, .expiredUnseen, .dismissed] {
       #expect(UserFacing.confirmation(of: other, category: .risk, appName: "X", until: nil) == nil)

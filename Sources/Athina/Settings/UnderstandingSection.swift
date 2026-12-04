@@ -42,7 +42,7 @@ struct UnderstandingSection: View {
           range: MentorSettings.refreshIntervalRange,
           help:
             """
-            Whenever Little Owl looks closer it also rewrites the understanding, at no \
+            Whenever Owlside looks closer it also rewrites the understanding, at no \
             extra cost. After at least this much active use without that, Athina asks for a \
             refresh of its own.
             """,
