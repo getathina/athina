@@ -41,7 +41,7 @@ struct ConsentPage: View {
           SetupRow(
             icon: .symbol("list.bullet.rectangle"),
             text:
-              "A summary of your recent activity, your answers to its suggestions, Athina's own notes on what you are working toward, and the contexts you declare."
+              "A summary of your recent activity, your answers to its suggestions, Owlside's own notes on what you are working toward, and the contexts you declare."
           )
           SetupRow(
             icon: .symbol("bubble.left"),
@@ -61,11 +61,11 @@ struct ConsentPage: View {
         SetupRow(icon: .symbol("book.closed"), text: retentionText)
       }
 
-      SetupCard(title: "How to tell Athina is watching") {
+      SetupCard(title: "How to tell Owlside is watching") {
         VStack(alignment: .leading, spacing: SetupGrid.rowSpacing) {
           SetupRow(
             icon: .mark(.watching),
-            text: "While Athina watches, the eyes in the menu bar are open."
+            text: "While Owlside watches, the eyes in the menu bar are open."
           )
           SetupRow(icon: .mark(.paused), text: pausedText)
         }
@@ -73,7 +73,7 @@ struct ConsentPage: View {
 
       SetupFootnote(
         text:
-          "You can withdraw this at any time in Privacy settings, and Athina stops capturing and sending at once."
+          "You can withdraw this at any time in Privacy settings, and Owlside stops capturing and sending at once."
       )
     }
   }
@@ -93,6 +93,6 @@ struct ConsentPage: View {
   private var retentionText: String {
     let settings = state.settings
     return
-      "What Athina sees: screenshots for \(Formatting.spelledDuration(settings.thumbnailRetention)), text and events for \(Formatting.spelledDuration(settings.textRetention)), up to \(Formatting.bytes(settings.journalSizeCapBytes)) in all. Change this or delete it all at any time in Privacy settings."
+      "What Owlside sees: screenshots for \(Formatting.spelledDuration(settings.thumbnailRetention)), text and events for \(Formatting.spelledDuration(settings.textRetention)), up to \(Formatting.bytes(settings.journalSizeCapBytes)) in all. Change this or delete it all at any time in Privacy settings."
   }
 }

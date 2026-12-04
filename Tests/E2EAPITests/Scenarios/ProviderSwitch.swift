@@ -18,7 +18,7 @@
     @Test func `provider-switch`() async {
       await Run.scenario("provider-switch", arguments: ["--open", "settings:models"]) { run in
         let control = run.control
-        let consentWindow = "Athina and Your Privacy"
+        let consentWindow = "Owlside and Your Privacy"
         let paneTexts = { (name: String) -> [String] in
           let texts = try await control.find(.everything(in: "Models")).flatMap(\.texts)
           try (texts.joined(separator: "\n") + "\n").write(

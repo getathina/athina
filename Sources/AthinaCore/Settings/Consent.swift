@@ -46,7 +46,8 @@ public struct Consent: Codable, Equatable, Sendable {
   /// again.
   ///
   /// 2: triage goes to TypeSafe, which the page names beside the provider.
-  public static let disclosureVersion = 2
+  /// 3: the page names the app and its mentor Owlside.
+  public static let disclosureVersion = 3
 
   /// The privacy policy the consent page and Settings > Privacy both link
   /// to: docs/privacy.md on the repository's main branch.
@@ -97,9 +98,9 @@ public struct ConsentDisclosure: Equatable, Sendable {
     // The no-training statement is from https://docs.typesafe.ai/models.
     triage =
       """
-      Each time what you are doing changes, Athina first asks Jev, a model run by TypeSafe, \
+      Each time what you are doing changes, Owlside first asks Jev, a model run by TypeSafe, \
       whether the moment is worth a closer look. It sends the app and window name, the focused \
-      element, the screen's recognized text, a short summary of recent activity, Athina's notes \
+      element, the screen's recognized text, a short summary of recent activity, Owlside's notes \
       on what you are working toward and the contexts you declare. It goes only to TypeSafe, \
       with the TypeSafe API key you add in Models settings, and only while suggestions are on. \
       TypeSafe handles it under the terms of your API account and does not train Jev on it. \
@@ -107,10 +108,10 @@ public struct ConsentDisclosure: Equatable, Sendable {
       """
     switch provider {
     case .anthropic, .typeSafe:
-      title = "Athina reads your screen and asks Claude about it"
+      title = "Owlside reads your screen and asks Claude about it"
       summary =
         """
-        To mentor you, Athina watches what you do on this Mac and sends some of what it sees to \
+        To mentor you, Owlside watches what you do on this Mac and sends some of what it sees to \
         Anthropic, the company that makes Claude. Nothing is captured or sent until you choose \
         Allow.
         """
@@ -120,10 +121,10 @@ public struct ConsentDisclosure: Equatable, Sendable {
         suggestions are on. Anthropic handles it under the terms of your API account. \(never)
         """
     case .openAI:
-      title = "Athina reads your screen and asks GPT about it"
+      title = "Owlside reads your screen and asks GPT about it"
       summary =
         """
-        To mentor you, Athina watches what you do on this Mac and sends some of what it sees to \
+        To mentor you, Owlside watches what you do on this Mac and sends some of what it sees to \
         OpenAI, the company that makes ChatGPT and Codex. Nothing is captured or sent until you \
         choose Allow.
         """
@@ -131,13 +132,13 @@ public struct ConsentDisclosure: Equatable, Sendable {
         """
         It goes only to OpenAI, with the OpenAI API key you add in Models settings, and only \
         while suggestions are on. OpenAI handles it under the terms of your API account, and \
-        Athina asks it not to store the replies. \(never)
+        Owlside asks it not to store the replies. \(never)
         """
     case .openCode:
-      title = "Athina reads your screen and asks OpenCode about it"
+      title = "Owlside reads your screen and asks OpenCode about it"
       summary =
         """
-        To mentor you, Athina watches what you do on this Mac and sends some of what it sees to \
+        To mentor you, Owlside watches what you do on this Mac and sends some of what it sees to \
         OpenCode, the model service run by Anomaly. Nothing is captured or sent until you choose \
         Allow.
         """

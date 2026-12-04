@@ -17,7 +17,7 @@ public enum SetupPage: String, CaseIterable, Sendable {
   /// The window's title while it shows the page.
   public var title: String {
     switch self {
-    case .consent: "Athina and Your Privacy"
+    case .consent: "Owlside and Your Privacy"
     case .permissions: "Permissions"
     case .model: "Models"
     case .ready: "All Set"

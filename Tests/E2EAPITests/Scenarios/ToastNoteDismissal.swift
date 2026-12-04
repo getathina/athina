@@ -95,7 +95,7 @@
 
         // Allow, by the step the note named, and a suggestion to talk back to.
         _ = try await control.menu(press: "Allow Watching…")
-        let consentWindow = "Athina and Your Privacy"
+        let consentWindow = "Owlside and Your Privacy"
         guard try await control.waitWindow(consentWindow, timeout: 5),
           try await control.click(.identifier("consent.allow", in: consentWindow)).ok,
           try await control.waitSetting("consent.answer", equals: .string("allowed")).ok,

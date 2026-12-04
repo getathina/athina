@@ -254,7 +254,7 @@ import Testing
   /// The consent page keeps the title the consent window had, and each page has
   /// its own, so the window's title always says where the person is.
   @Test func eachPageHasItsOwnTitle() {
-    #expect(SetupPage.consent.title == "Athina and Your Privacy")
+    #expect(SetupPage.consent.title == "Owlside and Your Privacy")
     #expect(Set(SetupPage.allCases.map(\.title)).count == SetupPage.allCases.count)
   }
 }
