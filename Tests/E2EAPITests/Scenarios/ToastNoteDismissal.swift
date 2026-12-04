@@ -142,7 +142,7 @@
         )
 
         let paused = """
-          Athina is paused, so it is not listening. Choose Resume Watching in the Athina menu, \
+          Owlside is paused, so it is not listening. Choose Resume Watching in the Owlside menu, \
           then hold the shortcut again.
           """
         run.check(
