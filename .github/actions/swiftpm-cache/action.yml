@@ -1,7 +1,10 @@
 name: Cache the SwiftPM build
 description: >-
-  Restores .build from an earlier run of the same job, and saves it when the job
-  succeeds, so SwiftPM compiles only what changed since. Stamps every tracked
+  Restores .build from an earlier run of the same job, so SwiftPM compiles only
+  what changed since, and saves it when the job succeeds on a push to main. Only
+  main's runs save, so pull requests' and on-demand runs' caches never push
+  main's out of the repository's 10 GB, and a pull request's check spends no
+  time saving. Stamps every tracked
   file with a time derived from its content first, so an unchanged source looks
   unchanged to SwiftPM in a fresh checkout. Whether a build is up to date is
   still SwiftPM's own decision, from each source's time and size: a restored
@@ -37,17 +40,35 @@ runs:
       # such as before the repository was renamed, is never restored.
       shell: bash
       run: echo "id=$(printf '%s' "$GITHUB_WORKSPACE" | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
-    - name: Restore the SwiftPM build
+    - name: Name the cache
+      id: cache
       # The key's last part is the sources, so a run of the same sources, such as
       # a rerun or a change to the workflows only, restores that exact cache and
       # saves none. Otherwise the newest cache of the same job, toolchain and
-      # package manifest is restored (a pull request's own before main's), and
-      # this run saves its own when it succeeds. A new manifest, toolchain or
-      # checkout path starts empty: the path comes right after the prefix, so no
-      # restore key matches a cache from before it was part of the key.
+      # package manifest is restored, main's being the only ones there. A new
+      # manifest, toolchain or checkout path starts empty: the path comes right
+      # after the prefix, so no restore key matches a cache from before it was
+      # part of the key.
+      shell: bash
+      env:
+        PREFIX: swiftpm-at-${{ steps.workspace.outputs.id }}-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-
+        SOURCES: ${{ hashFiles('Sources/**', 'Tests/**') }}
+      run: |
+        echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
+        echo "key=$PREFIX$SOURCES" >> "$GITHUB_OUTPUT"
+    - name: Restore the SwiftPM build, and save it at the end of the job
+      # A push to main: restores, then saves the job's build once it succeeds.
+      if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       uses: actions/cache@v6
       with:
         path: .build
-        key: swiftpm-at-${{ steps.workspace.outputs.id }}-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**', 'Tests/**') }}
-        restore-keys: |
-          swiftpm-at-${{ steps.workspace.outputs.id }}-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift') }}-
+        key: ${{ steps.cache.outputs.key }}
+        restore-keys: ${{ steps.cache.outputs.prefix }}
+    - name: Restore the SwiftPM build
+      # Anything else, a pull request or an on-demand run: restores only.
+      if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
+      uses: actions/cache/restore@v6
+      with:
+        path: .build
+        key: ${{ steps.cache.outputs.key }}
+        restore-keys: ${{ steps.cache.outputs.prefix }}

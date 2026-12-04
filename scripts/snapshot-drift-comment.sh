@@ -2,14 +2,15 @@
 # Posts the full UI snapshot gate's drift on its pull request as one comment,
 # updated in place on every later run: each drifted snapshot's approved image,
 # this run's render and their difference, inline (docs/ci.md "UI snapshot
-# baselines"). snapshots.yml runs it once every shard has finished.
+# baselines"). snapshots.yml runs it once every shard has finished, in a full
+# suite run by hand on a branch that has an open pull request.
 #
 # Usage: scripts/snapshot-drift-comment.sh <reports>
 #   <reports> holds the shards' snapshots-report-shard-<k> artifacts, one
 #   folder each, as actions/download-artifact lays them out.
 #
 # Reads GH_TOKEN (a token that can push and comment), GITHUB_REPOSITORY,
-# PR_NUMBER, HEAD_SHA (the pull request's head), SHARDS_RESULT (the shards'
+# PR_NUMBER, HEAD_SHA (the branch's head, rendered), SHARDS_RESULT (the shards'
 # result) and RUN_URL (this run).
 #
 # A comment's image must be at a public address, and an artifact needs a login

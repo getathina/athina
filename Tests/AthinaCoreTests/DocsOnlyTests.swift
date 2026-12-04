@@ -1,12 +1,12 @@
 import Foundation
 import Testing
 
-/// scripts/docs-only.sh, which CI's changes job asks about pull requests outside stacks.
+/// scripts/docs-only.sh, which CI's changes job asks about every pull request.
 ///
-/// A pull request touching only documentation skips the build, the end-to-end
-/// tier and the screenshots (docs/ci.md "Docs-only pull requests"). A wrong true lets
-/// a change merge untested, so every doc something reads counts as code, and
-/// anything it cannot decide runs everything.
+/// A pull request touching only documentation skips the build and the unit tests
+/// (docs/ci.md "Docs-only pull requests"). A wrong true lets a change merge
+/// untested, so every doc something reads counts as code, and anything it cannot
+/// decide runs everything.
 @Suite struct DocsOnlyTests {
   private static let script = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()  // AthinaCoreTests

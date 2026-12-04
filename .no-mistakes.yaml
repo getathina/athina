@@ -56,9 +56,8 @@ document:
     to it, in code comments, scripts, CI files and error messages too.
     Never use the em dash; use a plain dash.
 
-# A pull request opens as a draft, which CI's fast lane checks on every push;
-# marking it ready for review once that passes runs the full snapshots gate
-# (docs/ci.md "Continuous integration").
+# A pull request opens as a draft; CI runs the same checks on it draft or
+# ready (docs/ci.md "Gate 2: this change works").
 providers:
   github:
     draft_pull_requests: true

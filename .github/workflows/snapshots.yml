@@ -1,90 +1,32 @@
 name: Snapshots
 
-# The slow UI snapshot gate, kept out of ci.yml so it does not hold up every
-# push to a pull request, and split across four runners. It runs on every push
-# to main and on a pull request that is ready for review: marking a draft ready
-# runs it, and so does every push while it is ready, while a draft renders
-# nothing and gets only ci.yml's fast lane. It also runs, in full, on every group the merge queue
-# builds, where there is no draft and no pull request to comment on. The main
-# ruleset requires snapshots at the pull request's head and on the queue's
-# group (.github/rulesets/main.json, docs/ci.md), and the check is named for
-# the make target that draws the same screens on a Mac (docs/ci.md "The checks
-# and their make targets").
-#
-# On a draft the shards are skipped and snapshots passes under its one name,
-# saying in its job summary that it skipped the gate; a draft cannot merge, and
-# marking it ready runs the gate at the same head, whose snapshots replaces the
-# draft's. The merge queue's group runs the full gate whatever the pull
-# request's head reported, so nothing reaches main unrendered. A dispatched run
-# would not count: its check runs are on the commit, but a pull request's
-# required checks ignore them.
-#
-# A pull request into main, outside a stack, that touches only documentation
-# renders nothing: the changes job decides, as ci.yml's does, the shards and
-# the drift comment are skipped, and snapshots passes (docs/ci.md "Docs-only
-# pull requests"). Nor does one that is ready but below the top of its stack:
-# the shards and the comment are skipped and snapshots passes, saying why
-# (docs/ci.md "Stacked pull requests").
+# The full-fidelity UI snapshot gate, split across four runners, which ci.yml
+# calls as part of gate 3's full suite: on every push to main, and on a run by
+# hand on a branch (docs/ci.md "Gate 3: everything on main works"). Called, its
+# jobs run in ci.yml's run, so a commit's full suite is one run with one
+# verdict, and their checks are named snapshots / snapshots (k/4). It renders
+# on no pull request: it cannot fit gate 2's budget.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:
+  workflow_call:
+    inputs:
+      pull-request:
+        description: >-
+          The open pull request whose head this run renders, which gets the drift
+          comment; empty for none, as on a push to main.
+        type: string
+        default: ''
 
-# A new push to a pull request, or marking it ready, cancels that pull
-# request's run still going; every push to main and every merge queue group
-# keeps its own run.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
 
 jobs:
-  changes:
-    # Whether this pull request touches only documentation nothing builds,
-    # tests or runs (scripts/docs-only.sh), and whether a stack lets this run
-    # skip the screenshot tests (scripts/stack-checks.sh), as in ci.yml, where
-    # the job is described. Should it fail, the shards see no answer and run.
-    runs-on: ubuntu-latest
-    outputs:
-      docs-only: ${{ steps.classify.outputs.docs-only || 'false' }}
-      screenshots: ${{ steps.stack.outputs.screenshots || 'run' }}
-      screenshots-reason: ${{ steps.stack.outputs.reason }}
-    steps:
-      - uses: actions/checkout@v7
-        if: github.event_name == 'pull_request'
-        with:
-          fetch-depth: 2
-      - name: Read the pull request's place in its stack
-        id: stack
-        if: github.event_name == 'pull_request'
-        run: |
-          decision="$(scripts/stack-checks.sh "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ATTEMPT" "$GITHUB_EVENT_PATH")"
-          echo "$decision"
-          echo "$decision" >> "$GITHUB_OUTPUT"
-      - name: Classify the change
-        id: classify
-        if: steps.stack.outputs.docs-only-allowed == 'true'
-        run: |
-          docs_only="$(scripts/docs-only.sh HEAD^1 HEAD)"
-          echo "Docs-only: $docs_only"
-          echo "docs-only=$docs_only" >> "$GITHUB_OUTPUT"
-
   snapshots-shard:
     # One of four runners, each rendering and comparing the quarter of the
     # snapshots SnapshotShard (Sources/SnapshotDiff) gives it. The approved
     # renders in Tests/Snapshots were made on this image with the Xcode that
     # .xcode-version pins, so a change to either is a deliberate baseline
-    # refresh (docs/ci.md "UI snapshot baselines"). This condition's draft and
-    # stack parts and the ones in snapshots' step are the same and change
-    # together; a docs-only pull request skips the shards alone, and a push to
-    # main and a merge queue group always run the full gate.
+    # refresh (docs/ci.md "UI snapshot baselines").
     name: snapshots (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: changes
-    if: >-
-      !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-      && needs.changes.outputs.docs-only != 'true'
-      && !(needs.changes.result == 'success' && needs.changes.outputs.screenshots == 'skip' && github.run_attempt == 1)
     strategy:
       # Every shard runs to the end, so one drift never hides another's.
       fail-fast: false
@@ -134,60 +76,19 @@ jobs:
             build/snapshots/determinism
           if-no-files-found: ignore
 
-  snapshots:
-    # The one check the main ruleset requires: passes only when every shard
-    # ran and passed, when the changes job found a docs-only pull request or a
-    # layer below the top of its stack and the shards were skipped for it, or
-    # on a draft, whose job summary says the gate was skipped until the pull
-    # request is ready for review.
-    needs: [changes, snapshots-shard]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Every shard passed
-        env:
-          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
-          DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
-          SKIP_SCREENSHOTS: ${{ needs.changes.result == 'success' && needs.changes.outputs.screenshots == 'skip' && github.run_attempt == 1 }}
-          SKIP_REASON: ${{ needs.changes.outputs.screenshots-reason }}
-          SHARDS: ${{ needs.snapshots-shard.result }}
-        run: |
-          echo "Draft: $DRAFT"
-          echo "Docs-only: $DOCS_ONLY"
-          echo "Below the top of a stack: $SKIP_SCREENSHOTS"
-          echo "The shards: $SHARDS"
-          if [ "$DRAFT" = true ]; then
-            echo "Skipped: this pull request is a draft, so no snapshot was rendered. Mark it ready for review to run the full snapshot gate." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if [ "$DOCS_ONLY" = true ] && [ "$SHARDS" = skipped ]; then
-            echo "Only documentation changed, so there is nothing to render."
-            exit 0
-          fi
-          if [ "$SKIP_SCREENSHOTS" = true ] && [ "$SHARDS" = skipped ]; then
-            echo "Skipped: $SKIP_REASON, so no snapshot was rendered. To render them on this commit, re-run all jobs." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          [ "$SHARDS" = success ]
-
   snapshots-drift-comment:
-    # Shows a pull request's drift where its reviewer already is: one comment,
-    # updated in place on every later run, with each drifted snapshot's
-    # approved image, this run's render and their difference inline
-    # (docs/ci.md "UI snapshot baselines"). A comment's image must be at a
-    # public address, and an artifact needs a login to fetch, so the images are
-    # pushed to refs/ui-snapshots-drift/pr-<number>, a ref outside refs/heads
-    # that a clone never fetches, replaced on each run and read through
-    # raw.githubusercontent.com at its commit. Not a required check; a pull
-    # request from a fork, whose token cannot write, gets no comment, and nor
-    # does a merge queue group, which has no pull request of its own.
+    # Shows the drift of a branch run by hand where its reviewer already is:
+    # one comment on its pull request, updated in place on every later run,
+    # with each drifted snapshot's approved image, this run's render and their
+    # difference inline (docs/ci.md "UI snapshot baselines"). A comment's image
+    # must be at a public address, and an artifact needs a login to fetch, so
+    # the images are pushed to refs/ui-snapshots-drift/pr-<number>, a ref
+    # outside refs/heads that a clone never fetches, replaced on each run and
+    # read through raw.githubusercontent.com at its commit. Not a check anyone
+    # requires; a push to main has no pull request and gets no comment.
     name: snapshots drift comment
-    needs: [changes, snapshots-shard]
-    if: >-
-      !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && needs.changes.outputs.docs-only != 'true'
-      && needs.snapshots-shard.result != 'skipped'
+    needs: snapshots-shard
+    if: ${{ !cancelled() && inputs.pull-request != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -204,8 +105,8 @@ jobs:
       - name: Post or update the comment
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ inputs.pull-request }}
+          HEAD_SHA: ${{ github.sha }}
           SHARDS_RESULT: ${{ needs.snapshots-shard.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: scripts/snapshot-drift-comment.sh build/snapshots/shards

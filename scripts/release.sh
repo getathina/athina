@@ -96,6 +96,11 @@ if [ -n "$RELEASE_TAG" ]; then
 		[ "$tagged" != "$(git rev-parse HEAD)" ]; then
 		fail "Athina $VERSION was already released from ${tagged:0:12} (tag $TAG); release a new version through the release pull request (docs/releasing.md \"Each release\")"
 	fi
+	# A version is released only from a commit main's full suite passed, which
+	# its record on origin says (docs/ci.md "Releases only from green commits").
+	head="$(git rev-parse HEAD)"
+	scripts/full-suite-record.sh check "$head" ||
+		fail "main's full suite has not passed ${head:0:12}, so Athina $VERSION is not released from it; fix forward and release the next version (docs/ci.md \"Releases only from green commits\")"
 fi
 # The release before this one, whose build number this one has to exceed,
 # since macOS and notarization order copies of one app by it.

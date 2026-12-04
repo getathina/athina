@@ -1,108 +1,90 @@
 name: CI
 
-# Runs on every push to a pull request and to main, and on every group the
-# merge queue builds: test, lint, the API tier of the end-to-end harness with
-# its checkpoints, test-e2e, and the fast UI check, snapshots-smoke, each named
-# for its make target (docs/ci.md "The checks and their make targets"). The
-# slow, full-fidelity snapshots check lives in snapshots.yml, which runs on
-# push to main and for a pull request only once it is ready for review; the
-# main ruleset requires all five, with pr-title.yml's title check, at a pull
-# request's head before it merges, and again on the merge queue's group before
-# it lands on main (docs/ci.md "The merge queue"). A pull request into main,
-# outside a stack, that touches only documentation runs lint alone here: the
-# changes job decides, and every other job here is skipped, which a required
-# check counts as passed
-# (docs/ci.md "Docs-only pull requests"). Below the top of a stack, test and
-# lint run as ever, test-e2e runs its scenarios without comparing checkpoints,
-# and snapshots-smoke passes saying it skipped (docs/ci.md "Stacked pull
-# requests").
+# The gates of docs/ci.md, each job named for the make target that does its
+# work (docs/ci.md "The checks and their make targets").
+#
+# On a pull request, gates 1 and 2 within five minutes: lint, and test on the
+# unit test targets the change can affect (scripts/relevant-tests.sh), with
+# the budget job reporting how long they took. A pull request that touches only
+# documentation runs lint alone. The main ruleset requires lint and test, with
+# pr-title.yml's title check, and nothing else, so a pull request merges on
+# these fast checks.
+#
+# On every push to main, gate 3: the full suite, lint, every unit test,
+# test-e2e, snapshots-smoke and snapshots.yml's four shards, then full-suite,
+# which passes only when all of them did. A pass is recorded as
+# refs/full-suite-passed/<sha>, from which alone a version is released
+# (scripts/full-suite-record.sh); a failure opens or updates the "Main is red"
+# issue, and main is fixed forward. Run by hand on a branch (workflow_dispatch),
+# it runs the same full suite on the branch's head and records nothing, so an
+# intended UI change can have its images approved before it merges.
 on:
   push:
     branches: [main]
   pull_request:
-  merge_group:
+  workflow_dispatch:
 
-# A new push to a pull request cancels that pull request's run still going, so
-# a superseded commit stops holding macOS runners, of which the account runs
-# five at once. Every push to main and every merge queue group keeps its own
-# run (the run id is its group), so a push to a pull request never cancels a
-# queued group's run.
+# A new push to a pull request, or a new run by hand on the same branch,
+# cancels the run still going, so a superseded commit stops holding macOS
+# runners, of which the account runs five at once. Every push to main keeps its
+# own run (the run id is its group), so every commit on main gets its verdict.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+# Read only, but for the jobs that record a pass, report a failure or comment
+# drift, which ask for what they need.
+permissions:
+  contents: read
 
 jobs:
   changes:
-    # Whether this pull request touches only documentation nothing builds,
-    # tests or runs (scripts/docs-only.sh), which test, test-e2e and
-    # snapshots-smoke read to skip themselves. Only a pull request is ever
-    # docs-only: a push to main, and any other event, runs everything. The
-    # checkout is the pull request merged into its base, so its first parent is
-    # the base and the diff between them is what the merge would change. Only a
-    # pull request outside a stack may be docs-only, and the same job says
-    # whether a stack lets this run skip the screenshot tests
-    # (scripts/stack-checks.sh). That skip holds only when this job succeeded,
-    # and only in a run's first attempt: rerunning one job keeps this job's
-    # first answer, so each reader checks the attempt too. Should this job
-    # fail, the others see no answer and run.
+    # On a pull request, whether it touches only documentation nothing builds,
+    # tests or runs (scripts/docs-only.sh), which test reads to skip itself.
+    # The checkout is the pull request merged into its base, so its first
+    # parent is the base and the diff between them is what the merge would
+    # change. Should this job fail, test sees no answer and runs. On a run by
+    # hand, the open pull request whose head is the branch, which the
+    # snapshots drift comment goes on.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       docs-only: ${{ steps.classify.outputs.docs-only || 'false' }}
-      screenshots: ${{ steps.stack.outputs.screenshots || 'run' }}
-      screenshots-reason: ${{ steps.stack.outputs.reason }}
+      pull-request: ${{ steps.pull-request.outputs.number }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
           fetch-depth: 2
-      - name: Read the pull request's place in its stack
-        id: stack
-        if: github.event_name == 'pull_request'
-        run: |
-          decision="$(scripts/stack-checks.sh "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ATTEMPT" "$GITHUB_EVENT_PATH")"
-          echo "$decision"
-          echo "$decision" >> "$GITHUB_OUTPUT"
       - name: Classify the change
         id: classify
-        if: steps.stack.outputs.docs-only-allowed == 'true'
+        if: github.event_name == 'pull_request'
         run: |
           docs_only="$(scripts/docs-only.sh HEAD^1 HEAD)"
           echo "Docs-only: $docs_only"
           echo "docs-only=$docs_only" >> "$GITHUB_OUTPUT"
-
-  test:
-    # The package targets macOS 26, so it needs the Xcode 26 SDK that the
-    # macos-26 image ships. Older images cannot build it.
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' }}
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/select-xcode
-      - uses: ./.github/actions/swiftpm-cache
-        with:
-          name: test
-      - name: Test
-        # make test, as people and local validation run it: swift test, then
-        # the check that a build without the ControlAPI trait carries no
-        # control API, on the debug Athina the tests' build already made, so
-        # this job compiles the package once (scripts/test.sh). The
-        # development bundle, which must carry it, is test-e2e's to build and
-        # check. The suite runs on a test clock and takes seconds once built;
-        # a wait that never ends fails the job here rather than at the
-        # six-hour limit.
-        timeout-minutes: 20
-        run: make test
+      - name: Find the branch's pull request
+        id: pull-request
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          echo "Pull request: ${number:-none}"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
 
   lint:
-    # Google's Swift style (docs/code-style.md): swift-format from the Xcode
-    # that .xcode-version pins checks every Swift file against the committed
-    # .swift-format and fails on any finding, then every target lists each
-    # module it imports among its dependencies, which keeps incremental and
-    # cached builds whole, then every relative link and anchor in the Markdown
-    # resolves, then every shell script passes shellcheck (scripts/lint.sh).
-    # Then the drift check:
-    # the rules GitHub enforces on main against the committed ruleset. Never
+    # Gate 1. Google's Swift style (docs/code-style.md): swift-format from the
+    # Xcode that .xcode-version pins checks every Swift file against the
+    # committed .swift-format and fails on any finding, then every target lists
+    # each module it imports among its dependencies, which keeps incremental
+    # and cached builds whole and the test selection's graph complete, then
+    # every relative link and anchor in the Markdown resolves, then every shell
+    # script passes shellcheck (scripts/lint.sh). Then the drift check: the
+    # rules GitHub enforces on main against the committed ruleset. Never
     # skipped, so a docs-only pull request gets its links checked.
     runs-on: macos-26
     steps:
@@ -130,23 +112,90 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/check-ruleset.sh
 
-  test-e2e:
-    # Every API-tier scenario of the end-to-end harness, the Swift Testing
-    # tests in Tests/E2EAPITests, each launching a hermetic replay and driving
-    # it through the app's control API, run twice, then their checkpoints
-    # compared with the approved baselines in Tests/Checkpoints as
-    # snapshots compares a snapshot (docs/ci.md "Checkpoints"). The app is launched through
-    # LaunchServices (--launch open): exec'd from this job's shell, which the
-    # runner image grants Accessibility, it would inherit the grant, and the
-    # run could never catch a change that made the API tier need one. Below
-    # the top of a stack the scenarios run once and no checkpoint is compared
-    # or published.
+  test:
+    # Gate 1's compile, then gate 2 on a pull request and gate 3 on main: the
+    # package and its tests compiled, then make test as people run it, swift
+    # test and the check that a build without the ControlAPI trait carries no
+    # control API, on the debug Athina the tests' build already made
+    # (scripts/test.sh). On a pull request it runs only the test targets the
+    # change can affect, all of them on main and by hand. The package targets
+    # macOS 26, so it needs the Xcode 26 SDK that the macos-26 image ships.
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' }}
     runs-on: macos-26
-    env:
-      SKIP_SCREENSHOTS: ${{ needs.changes.result == 'success' && needs.changes.outputs.screenshots == 'skip' && github.run_attempt == 1 }}
-      SKIP_REASON: ${{ needs.changes.outputs.screenshots-reason }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge commit's first parent, which the selection diffs against.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - uses: ./.github/actions/select-xcode
+      - uses: ./.github/actions/swiftpm-cache
+        with:
+          name: test
+      - name: Choose the tests
+        # The test targets reachable from what the pull request changed over
+        # the package's dependency graph, all of them for a file outside the
+        # package's targets, none when nothing can be affected
+        # (docs/ci.md "Gate 2: this change works").
+        id: select
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            targets="$(scripts/relevant-tests.sh HEAD^1 HEAD)" || targets=all
+          else
+            targets=all
+          fi
+          echo "Test targets: $targets" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+      - name: Compile the package and its tests
+        # Gate 1's compile, a step of its own so the budget names its time.
+        timeout-minutes: 20
+        run: swift build --build-tests
+      - name: Test
+        # The suite runs on a test clock and takes seconds once built; a wait
+        # that never ends fails the job here rather than at the six-hour limit.
+        timeout-minutes: 20
+        env:
+          TARGETS: ${{ steps.select.outputs.targets }}
+        run: make test TARGETS="$TARGETS"
+
+  budget:
+    # Gate 2's budget: how long lint and test took on this pull request, each
+    # check's wait for a runner and its steps, against five minutes, in the job
+    # summary (scripts/pr-budget.sh). Over the budget it warns, naming the
+    # largest part, and passes: it reports, never blocks, and no ruleset
+    # requires it. pr-title, seconds on Ubuntu in a workflow of its own, is
+    # left out.
+    needs: [changes, lint, test]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report the time against the budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          gh api "$attempt" > "$RUNNER_TEMP/run.json"
+          gh api --paginate "$attempt/jobs?per_page=100" --jq '{jobs: .jobs}' | jq -s '{jobs: map(.jobs[])}' > "$RUNNER_TEMP/jobs.json"
+          scripts/pr-budget.sh --summary "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/jobs.json" lint test
+
+  test-e2e:
+    # Gate 3. Every API-tier scenario of the end-to-end harness, the Swift
+    # Testing tests in Tests/E2EAPITests, each launching a hermetic replay and
+    # driving it through the app's control API, run twice, then their
+    # checkpoints compared with the approved baselines in Tests/Checkpoints as
+    # snapshots compares a snapshot (docs/ci.md "Checkpoints"). The app is
+    # launched through LaunchServices (--launch open): exec'd from this job's
+    # shell, which the runner image grants Accessibility, it would inherit the
+    # grant, and the run could never catch a change that made the API tier
+    # need one. On main and by hand only: it cannot fit a pull request's
+    # budget.
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/select-xcode
@@ -201,19 +250,10 @@ jobs:
           echo "::error::The Dock never hid, so the tallest Settings panes would shrink to fit." >&2
           exit 1
       - name: Run the API tier twice and compare its checkpoints with their baselines
-        if: env.SKIP_SCREENSHOTS != 'true'
         # The first run compiles the tests, with the E2EAPI trait in a build
         # directory of their own under .build, which the cache keeps.
         timeout-minutes: 30
         run: scripts/snapshots.sh checkpoints --launch open
-      - name: Run the API tier without comparing its checkpoints
-        # The same scenarios, launched the same way, so only the screenshot
-        # test is skipped: a failed scenario still fails the job.
-        if: env.SKIP_SCREENSHOTS == 'true'
-        timeout-minutes: 30
-        run: |
-          echo "Skipped the checkpoint comparison: $SKIP_REASON. The scenarios still run. To compare the checkpoints on this commit, re-run all jobs." | tee -a "$GITHUB_STEP_SUMMARY"
-          scripts/e2e/athina-e2e run --tier api --jobs 4 --launch open --out "$PWD/build/checkpoints/runs/functional" all
       - name: Summarize
         if: always()
         run: |
@@ -240,36 +280,23 @@ jobs:
           if-no-files-found: ignore
 
   snapshots-smoke:
-    # The fast UI check, and the check the main ruleset requires: draws every
-    # snapshot in the test process with swift-snapshot-testing and compares
-    # each with its reference image, recorded on this image with the pinned
-    # Xcode as the snapshots baselines were (docs/ci.md "UI snapshot smoke
-    # test"). One runner: most of the job is fetching and compiling, which the
-    # build cache cuts to what changed, and drawing every image takes about a
-    # minute, where four runners each compiled it again. Below the top of a
-    # stack it draws nothing and passes on Ubuntu, saying why, rather than be a
-    # skipped job, which has no summary, or hold a macOS runner.
+    # Gate 3. The fast UI check: draws every snapshot in the test process with
+    # swift-snapshot-testing and compares each with its reference image,
+    # recorded on this image with the pinned Xcode as the snapshots baselines
+    # were (docs/ci.md "UI snapshot smoke test"). One runner: most of the job
+    # is fetching and compiling, which the build cache cuts to what changed,
+    # and drawing every image takes about a minute. On main and by hand only:
+    # it cannot fit a pull request's budget.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' }}
-    runs-on: ${{ (needs.changes.result == 'success' && needs.changes.outputs.screenshots == 'skip' && github.run_attempt == 1) && 'ubuntu-latest' || 'macos-26' }}
-    env:
-      SKIP_SCREENSHOTS: ${{ needs.changes.result == 'success' && needs.changes.outputs.screenshots == 'skip' && github.run_attempt == 1 }}
-      SKIP_REASON: ${{ needs.changes.outputs.screenshots-reason }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: macos-26
     steps:
-      - name: Say why the screenshot test is skipped
-        if: env.SKIP_SCREENSHOTS == 'true'
-        run: |
-          echo "Skipped: $SKIP_REASON, so no snapshot was drawn. To draw them on this commit, re-run all jobs." | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
-        if: env.SKIP_SCREENSHOTS != 'true'
       - uses: ./.github/actions/select-xcode
-        if: env.SKIP_SCREENSHOTS != 'true'
       - uses: ./.github/actions/swiftpm-cache
-        if: env.SKIP_SCREENSHOTS != 'true'
         with:
           name: snapshots-smoke
       - name: Draw every snapshot and compare with its reference
-        if: env.SKIP_SCREENSHOTS != 'true'
         timeout-minutes: 20
         run: make snapshots-smoke
       - name: Summarize
@@ -295,3 +322,71 @@ jobs:
           name: snapshots-smoke-report
           path: build/snapshots-smoke/drift
           if-no-files-found: ignore
+
+  snapshots:
+    # Gate 3. The full-fidelity UI snapshot gate on four runners, with the
+    # drift comment on a run by hand whose branch has an open pull request
+    # (snapshots.yml). Its checks are named snapshots / snapshots (k/4).
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/snapshots.yml
+    with:
+      pull-request: ${{ needs.changes.outputs.pull-request }}
+
+  full-suite:
+    # Gate 3's verdict: passes only when every check of the full suite ran and
+    # passed. A required check never waits for it; on main it is what a commit
+    # is released on, through record below.
+    needs: [lint, test, test-e2e, snapshots-smoke, snapshots]
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check of the full suite passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"' | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$(echo "$RESULTS" | jq '[.[] | select(.result != "success")] | length')" = 0 ]
+
+  record:
+    # Records that the full suite passed this commit on main, as
+    # refs/full-suite-passed/<sha>, which outlasts the checks GitHub deletes
+    # after its retention period; a version is released only from a commit
+    # with one (scripts/full-suite-record.sh, docs/ci.md "Releases only from
+    # green commits"). The one job here that writes to the repository.
+    needs: full-suite
+    if: github.event_name == 'push' && needs.full-suite.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Record the pass
+        run: scripts/full-suite-record.sh add "$GITHUB_SHA"
+
+  main-is-red:
+    # Fix forward: a full suite that failed on main reaches whoever is on duty
+    # as the "Main is red" issue, opened once and commented on while it is open
+    # (scripts/failure-issue.sh), naming the commit, the run and who merged it.
+    # Nothing is reverted by itself. The issue is closed by hand once main's
+    # newest commit passes.
+    needs: full-suite
+    if: ${{ always() && github.event_name == 'push' && needs.full-suite.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          scripts/failure-issue.sh "Main is red" \
+            "The full suite failed on main at ${GITHUB_SHA}, merged by @${ACTOR}: ${RUN_URL}" \
+            "Fix forward with a pull request (docs/ci.md \"Gate 3: everything on main works\"). No version is released from a commit whose full suite failed. Close this once the full-suite check of main's newest commit passes."

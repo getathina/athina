@@ -12,8 +12,14 @@
 # again (docs/testing.md "Quarantine"). A filter runs exactly the tests it
 # matches, quarantined or not, and counts every one.
 #
-# Usage: scripts/test.sh [<filter>]
-#   <filter> runs only the tests matching it, as swift test --filter takes it
+# Usage: scripts/test.sh [<filter>] [<targets>]
+#   <filter>   runs only the tests matching it, as swift test --filter takes it
+#   <targets>  runs only these test targets' tests, as scripts/relevant-tests.sh
+#              names them for CI's test check on a pull request (docs/ci.md
+#              "Gate 2: this change works"): `all`, the default; `none`, which
+#              compiles the package and its tests and runs none; or test
+#              target names separated by spaces. The quarantine list applies as
+#              it does to all of them.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
@@ -24,12 +30,37 @@ runs() { grep -E 'Test run with [0-9]+ tests? ' "build/logs/$1.log" 2>/dev/null;
 tests() { runs "$1" | sed -E 's/.*Test run with ([0-9]+) tests?.*/\1/' | awk '{ n += $1 } END { print n + 0 }'; }
 issues() { runs "$1" | grep ' failed after ' | sed -nE 's/.* with ([0-9]+) issues?.*/\1/p' | awk '{ n += $1 } END { print n + 0 }'; }
 
+filter="${1:-}"
+targets="${2:-}"
+[ -n "$targets" ] || targets=all
+# The selected targets' tests, as one pattern: each test's name starts with
+# its target's, as AthinaCoreTests.ConsentTests does.
+selection=""
+case "$targets" in
+all | none) ;;
+*)
+	read -ra names <<<"$targets"
+	for name in "${names[@]}"; do
+		[[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || {
+			echo "test: \"$name\" is not a test target's name" >&2
+			exit 2
+		}
+	done
+	selection="^($(
+		IFS='|'
+		echo "${names[*]}"
+	))\\."
+	;;
+esac
+
 quarantined=""
-if [ -n "${1:-}" ]; then
-	scripts/quietly.sh test swift test --filter "$1"
+if [ -n "$filter" ]; then
+	scripts/quietly.sh test swift test --filter "$filter"
+elif [ "$targets" = none ]; then
+	scripts/quietly.sh test swift build --build-tests
 else
 	quarantined="$(scripts/quarantine.sh tests)" || exit 2
-	scripts/quietly.sh test swift test ${quarantined:+--skip "$quarantined"}
+	scripts/quietly.sh test swift test ${selection:+--filter "$selection"} ${quarantined:+--skip "$quarantined"}
 fi
 status=$?
 if [ "$status" -ne 0 ]; then
@@ -58,4 +89,9 @@ if ! scripts/check-no-control-api.sh "$(swift build --show-bin-path)/Athina" >/d
 	echo "test: failed, a build without the ControlAPI trait carries the control API" >&2
 	exit 1
 fi
-echo "test: passed, ${count:-0} tests${aside} and no control API in a build without the trait; log build/logs/test.log"
+case "$targets" in
+all) ran="${count:-0} tests" ;;
+none) ran="the package and its tests compiled, no test target affected" ;;
+*) ran="${count:-0} tests of $targets" ;;
+esac
+echo "test: passed, ${ran}${aside} and no control API in a build without the trait; log build/logs/test.log"

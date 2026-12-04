@@ -34,23 +34,16 @@ jobs:
       - name: Replay the committed fixtures against the current prompts
         # ReplayLoopTests' theCommittedFixturesAreCurrent is the freshness
         # check; the rest of it and ReplayInterventionTests replay the set
-        # strictly through the loop, as the test check does on every push.
+        # strictly through the loop, as the test check does on every push to main.
         timeout-minutes: 20
         run: make test FILTER='ReplayLoopTests|ReplayInterventionTests'
       - name: Open or update the issue
+        # One issue, commented on while it is open (scripts/failure-issue.sh).
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Nightly: the replay fixtures no longer match the current prompts"
-          body="The nightly replay of the committed fixtures failed on main at ${GITHUB_SHA}: ${RUN_URL}"
-          number="$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-            --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --body "$body"
-          else
-            gh issue create --title "$title" --body "$body
-
-          docs/replay.md \"The committed fixtures\" says how to re-record them. Close this once a nightly run passes."
-          fi
+          scripts/failure-issue.sh "Nightly: the replay fixtures no longer match the current prompts" \
+            "The nightly replay of the committed fixtures failed on main at ${GITHUB_SHA}: ${RUN_URL}" \
+            "docs/replay.md \"The committed fixtures\" says how to re-record them. Close this once a nightly run passes."
