@@ -4,11 +4,11 @@
 
 # Athina
 
-Little Owl for your Mac: it watches how you work and speaks up only when it sees a better way, a risk, or a dead end.
+Think owlside the box. Owlside watches how you work, and shows you a better way when there is one.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/getathina/athina/ci.yml?branch=main&label=CI)](https://github.com/getathina/athina/actions/workflows/ci.yml?query=branch%3Amain)
-[![Latest release](https://img.shields.io/github/v/release/getathina/athina)](https://github.com/getathina/athina/releases/latest)
-[![License](https://img.shields.io/github/license/getathina/athina)](./LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/getathina/owlside/ci.yml?branch=main&label=CI)](https://github.com/getathina/owlside/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/getathina/owlside)](https://github.com/getathina/owlside/releases/latest)
+[![License](https://img.shields.io/github/license/getathina/owlside)](./LICENSE)
 
 Athina lives in the menu bar while you work in any app: a terminal, an editor, a document, a spreadsheet, email. It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.
 
@@ -32,7 +32,7 @@ Releases are not yet notarized by Apple, so the first open takes one extra step.
 
 Requires macOS 26 or later, on Apple silicon or Intel, an API key from Anthropic, OpenAI or OpenCode, and one from [TypeSafe](https://typesafe.ai) for the quick look at each new screen.
 
-1. Download `Athina-<version>.dmg` from the [latest release](https://github.com/getathina/athina/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
+1. Download `Athina-<version>.dmg` from the [latest release](https://github.com/getathina/owlside/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
 2. Open the disk image and drag Athina onto Applications.
 3. Open Athina. macOS says it cannot check it: choose **Done**.
 4. Go to System Settings > Privacy & Security, choose **Open Anyway** next to Athina, and confirm.
@@ -53,8 +53,8 @@ Go back to work. When Athina has something worth saying, a note appears under th
 To try Athina without a key or any spending, run it from source on recorded answers (needs Xcode 26 or later):
 
 ```bash
-git clone https://github.com/getathina/athina.git
-cd athina
+git clone https://github.com/getathina/owlside.git
+cd owlside
 make run
 ```
 
@@ -74,9 +74,9 @@ Open **Settings…** from the menu bar (⌘,). The settings people change most:
 | --- | --- | --- | --- |
 | Offer suggestions | General | On | Turns notes, and every model call, on or off |
 | Talk-back shortcut | General | None | The key you hold to answer or ask by voice |
-| Use Little Owl only inside these contexts | Little Owl | Off | Limits notes to the kinds of work you name |
-| Not Now pauses a category for | Little Owl | 1 hour | How long Not Now keeps that kind of note quiet |
-| Show callouts on screen | Little Owl | On | Outlines the spot a note is about |
+| Use Owlside only inside these contexts | Owlside | Off | Limits notes to the kinds of work you name |
+| Not Now pauses a category for | Owlside | 1 hour | How long Not Now keeps that kind of note quiet |
+| Show callouts on screen | Owlside | On | Outlines the spot a note is about |
 | Pause shortcut | Privacy | ⌃⌥⌘P | Pauses and resumes watching from any app |
 | Excluded apps | Privacy | Keychain Access, Passwords, common password managers | Apps Athina never captures or reads |
 | Keep screenshots for / Keep text and events for | Privacy | 6 hours / 7 days | How long your Mac keeps what Athina saw |
@@ -84,7 +84,7 @@ Open **Settings…** from the menu bar (⌘,). The settings people change most:
 | Spend at most | Models | $1 an hour | The most model calls may cost per clock hour |
 | Send the latest screenshot | Models | On | Whether the strong model also sees the latest screenshot |
 
-Every setting is described in [how Little Owl works](./docs/mentor-loop.md) and [the privacy model](./docs/privacy.md).
+Every setting is described in [how Owlside works](./docs/mentor-loop.md) and [the privacy model](./docs/privacy.md).
 
 ## Permissions
 
@@ -125,7 +125,7 @@ Calls slow down as spending nears the hourly limit and stop at it until the next
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the development loop, the rules and how a change reaches `main`, and open an [issue](https://github.com/getathina/athina/issues) for bugs and ideas.
+Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the development loop, the rules and how a change reaches `main`, and open an [issue](https://github.com/getathina/owlside/issues) for bugs and ideas.
 
 ### Develop
 
@@ -137,7 +137,7 @@ make run
 make check
 ```
 
-`make` lists every command. No check spends money: tests and `make run` replay recorded answers. Reference docs: [architecture](./docs/architecture.md), [Little Owl](./docs/mentor-loop.md), [privacy](./docs/privacy.md), [design](./docs/design.md), [code style](./docs/code-style.md), [testing](./docs/testing.md), [replay](./docs/replay.md), [end-to-end](./docs/e2e.md), [debug panel](./docs/debug-panel.md), [CI](./docs/ci.md) and [releasing](./docs/releasing.md).
+`make` lists every command. No check spends money: tests and `make run` replay recorded answers. Reference docs: [architecture](./docs/architecture.md), [Owlside](./docs/mentor-loop.md), [privacy](./docs/privacy.md), [design](./docs/design.md), [code style](./docs/code-style.md), [testing](./docs/testing.md), [replay](./docs/replay.md), [end-to-end](./docs/e2e.md), [debug panel](./docs/debug-panel.md), [CI](./docs/ci.md) and [releasing](./docs/releasing.md).
 
 ## License
 
