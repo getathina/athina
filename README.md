@@ -43,7 +43,7 @@ Repeat steps 3 and 4 after each update, and choose **Always Allow** when macOS a
 
 On first launch the Setup window walks you through four pages:
 
-1. **Athina and Your Privacy**: read what is sent and to whom, then choose **Allow**.
+1. **Owlside and Your Privacy**: read what is sent and to whom, then choose **Allow**.
 2. **Permissions**: choose **Open System Settings…** for Screen Recording and Accessibility and turn each on.
 3. **Connect a model**: pick a provider, paste its key into **API key** and choose **Save**, then paste your TypeSafe key into **TypeSafe API key** and choose **Save**. **Test Connection** under each key checks it.
 4. **All Set**: the eyes in the menu bar open. Owlside is watching.
