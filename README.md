@@ -12,7 +12,7 @@ A live mentor for your Mac: it watches how you work and speaks up only when it s
 
 Athina lives in the menu bar while you work in any app: a terminal, an editor, a document, a spreadsheet, email. It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.
 
-There are no privacy or billing surprises. Nothing is watched or sent until you choose Allow, what it sees is kept on your Mac, and model calls use your own API key with a spending limit of $1 an hour by default.
+There are no privacy or billing surprises. Nothing is watched or sent until you choose Allow, what it sees is kept on your Mac, and model calls use your own API keys with a spending limit of $1 an hour by default.
 
 Releases are not yet notarized by Apple, so the first open takes one extra step.
 
@@ -30,14 +30,14 @@ Releases are not yet notarized by Apple, so the first open takes one extra step.
 
 ## Installation
 
-Requires macOS 26 or later, on Apple silicon or Intel, and an API key from Anthropic, OpenAI or OpenCode.
+Requires macOS 26 or later, on Apple silicon or Intel, an API key from Anthropic, OpenAI or OpenCode, and one from [TypeSafe](https://typesafe.ai) for the quick look at each new screen.
 
 1. Download `Athina-<version>.dmg` from the [latest release](https://github.com/getathina/athina/releases/latest). The `.zip` holds the same app; the `.dSYM.zip` is debug symbols, not the app.
 2. Open the disk image and drag Athina onto Applications.
 3. Open Athina. macOS says it cannot check it: choose **Done**.
 4. Go to System Settings > Privacy & Security, choose **Open Anyway** next to Athina, and confirm.
 
-Repeat steps 3 and 4 after each update, and choose **Always Allow** when macOS asks whether Athina may read its saved key. Permissions carry over. See [Unsigned releases](./docs/releasing.md#unsigned-releases).
+Repeat steps 3 and 4 after each update, and choose **Always Allow** when macOS asks whether Athina may read its saved keys. Permissions carry over. See [Unsigned releases](./docs/releasing.md#unsigned-releases).
 
 ## Quickstart
 
@@ -45,7 +45,7 @@ On first launch the Setup window walks you through four pages:
 
 1. **Athina and Your Privacy**: read what is sent and to whom, then choose **Allow**.
 2. **Permissions**: choose **Open System Settings…** for Screen Recording and Accessibility and turn each on.
-3. **Connect a model**: pick a provider, paste your key into **API key**, choose **Save**, then **Test Connection**.
+3. **Connect a model**: pick a provider, paste its key into **API key** and choose **Save**, then paste your TypeSafe key into **TypeSafe API key** and choose **Save**. **Test Connection** under each key checks it.
 4. **All Set**: the eyes in the menu bar open. Athina is watching.
 
 Go back to work. When Athina has something worth saying, a note appears under the menu bar.
@@ -80,7 +80,7 @@ Open **Settings…** from the menu bar (⌘,). The settings people change most:
 | Pause shortcut | Privacy | ⌃⌥⌘P | Pauses and resumes watching from any app |
 | Excluded apps | Privacy | Keychain Access, Passwords, common password managers | Apps Athina never captures or reads |
 | Keep screenshots for / Keep text and events for | Privacy | 6 hours / 7 days | How long your Mac keeps what Athina saw |
-| Provider | Models | Anthropic | Who answers: Anthropic, OpenAI or OpenCode |
+| Provider | Models | Anthropic | Who answers everything but the quick look: Anthropic, OpenAI or OpenCode |
 | Spend at most | Models | $1 an hour | The most model calls may cost per clock hour |
 | Send the latest screenshot | Models | On | Whether the strong model also sees the latest screenshot |
 
@@ -103,8 +103,8 @@ With neither Screen Recording nor Accessibility, Athina watches nothing. Noticin
 
 - **Nothing before Allow.** Nothing is watched or sent until you choose Allow. Withdraw Consent in Settings > Privacy stops both at once.
 - **What leaves your Mac.** The app name, window title, the text of the field you are in, the text on screen, a summary of recent activity, Athina's own running summary of your work, any question you ask, and by default the latest screenshot. Window titles and screen text often show file names, so those can be sent too.
-- **What never leaves.** Keystrokes, password fields, earlier screenshots, your audio, your key, and the journal itself. Athina does not read file paths.
-- **Who receives it.** Only the provider you chose: Anthropic, OpenAI, or OpenCode, which passes each call on to Anthropic or OpenAI, whichever makes the model you picked.
+- **What never leaves.** Keystrokes, password fields, earlier screenshots, your audio, your keys, and the journal itself. Athina does not read file paths.
+- **Who receives it.** Only the provider you chose: Anthropic, OpenAI, or OpenCode, which passes each call on to Anthropic or OpenAI, whichever makes the model you picked. TypeSafe receives the quick look's text, never a screenshot, and does not train Jev on it.
 - **Excluded apps.** While one is in front, Athina captures and reads nothing and notes only the app's name, which can be sent. Its windows are left out of every screenshot, in front or not.
 - **Pause and idle.** Pausing, or a minute away, stops all watching: no screenshots and no app or window noted. A call already on its way may finish, but its note is not shown while paused.
 - **Your data.** It stays on your Mac, in `~/Library/Application Support/athina`. Choose **Delete Everything…** in Settings > Privacy to erase it at any time.
@@ -113,15 +113,15 @@ The full model is in [the privacy model](./docs/privacy.md). Report a security i
 
 ## Models and cost
 
-Athina uses your own key, so calls are billed to your account with that provider. A cheap model looks at most every 20 seconds, and only when the screen changed. A strong model takes a closer look at most every 2 minutes, and only when the cheap one finds something worth it.
+Athina uses your own keys, so calls are billed to your accounts with the provider you chose and with TypeSafe. Jev, a model by TypeSafe, takes a quick look at most every 20 seconds, and only when the screen changed, whichever provider you chose. A strong model from your provider takes a closer look at most every 2 minutes, and only when the quick look finds something worth it.
 
-| Provider | Quick look | Note and understanding |
-| --- | --- | --- |
-| Anthropic (default) | Claude Haiku 4.5 | Claude Opus 5 |
-| OpenAI | GPT-6 Luna | GPT-6 Sol |
-| OpenCode | Claude Haiku 4.5 | Claude Opus 5 |
+| Provider | Quick look | Note | Understanding |
+| --- | --- | --- | --- |
+| Anthropic (default) | Jev 1.14 | Claude Opus 5.5 | Claude Opus 5 |
+| OpenAI | Jev 1.14 | GPT-6 Astra | GPT-6 Sol |
+| OpenCode | Jev 1.14 | Claude Opus 5 | Claude Opus 5 |
 
-Calls slow down as spending nears the hourly limit and stop at it until the next hour. This hour's spend shows in the menu. Change each step's model and the limit in Settings > Models; see [Providers](./docs/mentor-loop.md#providers) and [Spend control](./docs/mentor-loop.md#spend-control).
+Calls slow down as spending nears the hourly limit and stop at it until the next hour. The limit covers every call, TypeSafe's included, and this hour's spend shows in the menu. Change the note and understanding models and the limit in Settings > Models; see [Providers](./docs/mentor-loop.md#providers) and [Spend control](./docs/mentor-loop.md#spend-control).
 
 ## Contributing
 
