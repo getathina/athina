@@ -159,14 +159,21 @@ public enum UserFacing {
 
   // MARK: - Reading journaled text back
 
-  /// What `Hold.label` writes for each hold with nothing varying in it.
+  /// What `Hold.label` writes for each hold with nothing varying in it, and
+  /// what earlier builds journaled for the same holds (`earlierHoldLabels`).
   private static let holdsByLabel: [String: MentorScheduler.Hold] = Dictionary(
     uniqueKeysWithValues: [
       MentorScheduler.Hold.noConsent, .disabled, .noAPIKey, .noTriageKey, .paused,
       .interrupted, .idle, .excludedApp, .waitingForPermissions, .notSensing, .callInFlight,
       .noContextsDeclared,
     ].map { ($0.label, $0) }
-  )
+  ).merging(earlierHoldLabels) { current, _ in current }
+
+  /// The phrases earlier builds' `Hold.label` wrote, which rows journaled then
+  /// still carry.
+  private static let earlierHoldLabels: [String: MentorScheduler.Hold] = [
+    "mentor is off in Settings": .disabled
+  ]
 
   private static let spendCapPrefix = "spend cap reached until "
 

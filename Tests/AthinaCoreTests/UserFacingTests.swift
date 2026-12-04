@@ -187,6 +187,18 @@ import Testing
     #expect(capped.hasSuffix("\(until.formatted(date: .omitted, time: .shortened))."))
   }
 
+  /// A follow-up held while suggestions were off, journaled by a build whose
+  /// label for that hold was "mentor is off in Settings", still reads as the
+  /// hold's sentence, as one journaled now does.
+  @Test func aHoldJournaledUnderItsEarlierLabelReadsBackAsItsSentence() {
+    let sentence = UserFacing.sentence(for: MentorScheduler.Hold.disabled)
+    #expect(MentorScheduler.Hold.disabled.label == "suggestions are off in Settings")
+    #expect(UserFacing.followUpError("mentor is off in Settings", provider: .anthropic) == sentence)
+    #expect(
+      UserFacing.sentence(for: .notSent("mentor is off in Settings"), provider: .openAI) == sentence
+    )
+  }
+
   @Test(arguments: ModelProvider.allCases)
   func aCallHeldBackSaysWhyInItsHoldsWords(provider: ModelProvider) {
     for hold in [MentorScheduler.Hold.noConsent, .noAPIKey, .paused] {

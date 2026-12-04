@@ -506,7 +506,9 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     #expect(sent.body == (try AnthropicClient.encoder.encode(request)))
 
     request.model = "gemini-3.8-flash"
-    await #expect(throws: ClaudeClientError.self) {
+    await #expect(
+      throws: ClaudeClientError.notSent("OpenCode has no model gemini-3.8-flash in Owlside's list")
+    ) {
       try await zenClaude.send(
         request,
         call: call,
