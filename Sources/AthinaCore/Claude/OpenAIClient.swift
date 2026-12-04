@@ -286,7 +286,7 @@ public struct OpenCodeClient: ClaudeClient {
     timeout: TimeInterval
   ) async throws -> MessagesResponse {
     guard let model = ModelCatalog.model(id: request.model, provider: .openCode) else {
-      throw ClaudeClientError.notSent("OpenCode has no model \(request.model) in Athina's list")
+      throw ClaudeClientError.notSent("OpenCode has no model \(request.model) in Owlside's list")
     }
     let client = model.api == .messages ? messages : responses
     return try await client.send(request, call: call, route: route, timeout: timeout)

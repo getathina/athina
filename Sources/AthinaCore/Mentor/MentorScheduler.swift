@@ -119,10 +119,13 @@ public struct MentorScheduler: Equatable, Sendable {
 
     /// A short lowercase phrase for the hold, as the debug panel shows it; a
     /// held follow-up journals it as its error.
+    ///
+    /// Rows journaled under an earlier phrase are still read back by it
+    /// (`UserFacing`), so changing one keeps the old phrase there.
     public var label: String {
       switch self {
       case .noConsent: "not allowed to watch and send"
-      case .disabled: "mentor is off in Settings"
+      case .disabled: "suggestions are off in Settings"
       case .noAPIKey: "no API key"
       case .noTriageKey: "no TypeSafe key"
       case .paused: "paused"
