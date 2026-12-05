@@ -1,4 +1,7 @@
-<h1 align="left">Owlside: Watches how you work, and shows you a better way when there is one</h1>
+<p align="center">
+  <img src="Resources/Mark/ReadmeIcon.png" alt="Owlside's app icon" width="128" height="128">
+</p>
+<h1 align="center">Owlside</h1>
 <p align="center">
   <a
     href="https://github.com/getathina/owlside/actions/workflows/ci.yml?query=branch%3Amain"
@@ -18,15 +21,10 @@
   /></a>
 </p>
 
-<h3 align="center">Think owlside the box.</h3>
-
-<p align="center">
-  <img src="Resources/Mark/ReadmeIcon.png" alt="Owlside's app icon" width="128" height="128">
-</p>
+<h3 align="center">Think owlside the box</h3>
 
 ## What it is
-
-Think of Athena's owl. It sat on her shoulder and was legendary for its ability to see further and help guide her strategy. This is that, except the owl sits on your menu bar.
+Think of [Athena's owl](https://www.stakora.com/en-us/blogs/latest-blogs/wisdom-embodied-the-owl-of-athena-in-myth-and-symbolism?srsltid=AY6E962VxBl2BxmLUSE9ZDyZC41rPnyZQiXIeXSQHo2kxIcLi-iBuDHW). It sat on her shoulder and was legendary for its ability to see further and help guide her strategy. This is that, except the owl sits on your menu bar.
 
 It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.  
 
