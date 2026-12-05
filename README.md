@@ -1,18 +1,36 @@
+<h1 align="left">Owlside: Watches how you work, and shows you a better way when there is one</h1>
+<p align="center">
+  <a
+    href="https://github.com/getathina/owlside/actions/workflows/ci.yml?query=branch%3Amain"
+    ><img
+      alt="CI"
+      src="https://img.shields.io/github/actions/workflow/status/getathina/owlside/ci.yml?branch=main&label=CI"
+  /></a>
+  <a href="https://github.com/getathina/owlside/releases/latest"
+    ><img
+      alt="Latest release"
+      src="https://img.shields.io/github/v/release/getathina/owlside"
+  /></a>
+  <a href="./LICENSE"
+    ><img
+      alt="License"
+      src="https://img.shields.io/github/license/getathina/owlside"
+  /></a>
+</p>
+
+<h3 align="center">Think owlside the box.</h3>
+
 <p align="center">
   <img src="Resources/Mark/ReadmeIcon.png" alt="Owlside's app icon" width="128" height="128">
 </p>
 
-# Owlside
+## What it is
 
-Think owlside the box. Owlside watches how you work, and shows you a better way when there is one.
+Think of Athena's owl. It sat on her shoulder and was legendary for its ability to see further and help guide her strategy. This is that, except the owl sits on your menu bar.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/getathina/owlside/ci.yml?branch=main&label=CI)](https://github.com/getathina/owlside/actions/workflows/ci.yml?query=branch%3Amain)
-[![Latest release](https://img.shields.io/github/v/release/getathina/owlside)](https://github.com/getathina/owlside/releases/latest)
-[![License](https://img.shields.io/github/license/getathina/owlside)](./LICENSE)
+It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.  
 
-Owlside lives in the menu bar while you work in any app: a terminal, an editor, a document, a spreadsheet, email. It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.
-
-There are no privacy or billing surprises. Nothing is watched or sent until you choose Allow, what it sees is kept on your Mac, and model calls use your own API keys with a spending limit of $1 an hour by default.
+There are no privacy or billing surprises. Nothing is watched or sent until you choose Allow, what it sees is kept on your Mac, and model calls use your own API keys, with a customizable spending limit.
 
 Releases are not yet notarized by Apple, so the first open takes one extra step.
 
