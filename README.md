@@ -26,7 +26,7 @@
 
 ## What it is
 
-Think of Athena's owl. It sat on her shoulder and was legendary for it's ability to see further and help guide her strategy. This is that, except the owl sit's on your menu bar.
+Think of Athena's owl. It sat on her shoulder and was legendary for its ability to see further and help guide her strategy. This is that, except the owl sits on your menu bar.
 
 It notices the app in front, its window and the text on screen, and stays quiet until it sees a faster way, a risk you may have missed, or a step that will not get you where you are going. Then a short note appears under the menu bar, says why, and can outline the spot on screen it means.  
 
