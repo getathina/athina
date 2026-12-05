@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/getathina/owlside/compare/v0.4.0...v0.5.0) (2026-12-05)
+
+
+### Features
+
+* name the app Owlside in its bundle and release files ([0d944be](https://github.com/getathina/owlside/commit/0d944be68743a98c0407dd3a242accc40f827c35))
+
 ## [0.4.0](https://github.com/getathina/owlside/compare/v0.3.0...v0.4.0) (2026-12-04)
 
 
