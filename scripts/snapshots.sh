@@ -75,7 +75,7 @@
 # Each command ends in one summary line; swift's own output goes to
 # build/logs (scripts/quietly.sh).
 #
-# ATHINA_APP names the app to render with (build/Athina.app by default).
+# ATHINA_APP names the app to render with (build/Owlside.app by default).
 # Exit: 0 match, 1 drift or renders that differ, 2 bad usage or a step that
 # could not run.
 set -euo pipefail
@@ -87,7 +87,7 @@ SMOKE_REFERENCES="$ROOT/Tests/UISnapshotsSmokeTests/__Snapshots__/UISnapshotsSmo
 SMOKE_OUT="$ROOT/build/snapshots-smoke"
 CHECKPOINT_BASELINES="$ROOT/Tests/Checkpoints"
 CHECKPOINTS_OUT="$ROOT/build/checkpoints"
-APP="${ATHINA_APP:-$ROOT/build/Athina.app}"
+APP="${ATHINA_APP:-$ROOT/build/Owlside.app}"
 
 SMOKE_LOCAL_OUT="$ROOT/build/snapshots-smoke-local"
 SMOKE_CACHE="$HOME/Library/Caches/athina-snapshots-smoke"
@@ -134,9 +134,9 @@ diff_tool() {
 # reach the app's own preferences for this launch only and change no setting.
 render() {
   local dir="$1"
-  [ -x "$APP/Contents/MacOS/Athina" ] || die "no app at $APP; run make build first"
+  [ -x "$APP/Contents/MacOS/Owlside" ] || die "no app at $APP; run make build first"
   rm -rf "$dir"
-  TZ=UTC "$APP/Contents/MacOS/Athina" --snapshot "$dir" ${render_shard[@]+"${render_shard[@]}"} \
+  TZ=UTC "$APP/Contents/MacOS/Owlside" --snapshot "$dir" ${render_shard[@]+"${render_shard[@]}"} \
     -AppleLocale en_US -AppleLanguages '(en-US)' -AppleICUForce24HourTime NO -AppleShowScrollBars Always \
     || die "could not render every snapshot into $dir"
 }

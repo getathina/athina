@@ -30,12 +30,12 @@ push to main, runs every API-tier scenario on the runner and compares their
 checkpoints with approved baselines (see [Checkpoints](ci.md#checkpoints)),
 and CI runs the harness's unit tests with the rest of the suite.
 `ATHINA_E2E_APP=<bundle>` runs the scenarios against another bundle than
-`build/Athina.app`, such as the hardened release build (see [Releasing](releasing.md)), which
+`build/Owlside.app`, such as the hardened release build (see [Releasing](releasing.md)), which
 the harness then checks as it is rather than rebuilding. A bundle without the
 control API, as every release build is (`scripts/check-no-control-api.sh`
 decides), cannot run the API tier, so each API-tier scenario reports `skip`
 with that reason, neither passed nor failed, and the run's tally counts it
-apart. Only such a bundle skips: `build/Athina.app` is the development bundle,
+apart. Only such a bundle skips: `build/Owlside.app` is the development bundle,
 so when it carries no control API, as after `scripts/bundle.sh --no-control`,
 the harness rebuilds it with the trait, or stops when something runs from it.
 
@@ -58,7 +58,7 @@ hermetic (see [Hermetic runs](#hermetic-runs)) and takes no lock at all, so any 
 once, beside each other, beside a real-screen run, and beside whoever is using
 the Mac: `run --jobs <n>` runs up to `n` of them at a time, with the
 real-screen scenarios one at a time beside them, and each scenario's log lines
-carry its name. `run` and `warm` build `build/Athina.app` when a source file
+carry its name. `run` and `warm` build `build/Owlside.app` when a source file
 was saved after its last build started (any `scripts/bundle.sh` build, `make
 build` included), the API tier's copy of the app when the app is not the one
 it was made from, and `athina-drive` and the API tier's tests, which SwiftPM
@@ -367,7 +367,7 @@ serves.
   press of it by the owner would reach the run. The API's `outside-click` and `hotkey`
   run the same handlers instead.
 - **It writes nothing to the owner's preferences.** The API tier runs
-  `build/e2e/Athina.app`, a copy of the development bundle the harness makes
+  `build/e2e/Owlside.app`, a copy of the development bundle the harness makes
   under the identifier `com.ahcarpenter.athina.e2e`, signed ad hoc with a
   requirement on that identifier as the development bundle is, so its
   preferences are a domain of their own and the real `com.ahcarpenter.athina`

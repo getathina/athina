@@ -34,7 +34,7 @@ private func scratch() throws -> URL {
   func anAppBundleNamesItsOwnIdentifier(identifier: String) throws {
     let root = try scratch()
     defer { try? FileManager.default.removeItem(at: root) }
-    let app = root.appendingPathComponent("Athina.app", isDirectory: true)
+    let app = root.appendingPathComponent("Owlside.app", isDirectory: true)
     try writeInfo(identifier: identifier, in: app)
 
     #expect(AppPaths.bundleIdentifier(of: try #require(Bundle(url: app))) == identifier)

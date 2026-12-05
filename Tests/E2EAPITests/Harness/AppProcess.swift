@@ -93,7 +93,7 @@
       let process = Process()
       process.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
       process.arguments =
-        ["-f", profile.path, app.appendingPathComponent("Contents/MacOS/Athina").path] + arguments
+        ["-f", profile.path, app.appendingPathComponent("Contents/MacOS/Owlside").path] + arguments
       var environment = ProcessInfo.processInfo.environment
       environment["TZ"] = "UTC"
       environment["CFFIXED_USER_HOME"] = home.path
@@ -155,21 +155,21 @@
       )
     }
 
-    /// Waits up to 45 seconds for `Athina started: pid <pid> in <directory>`, of `pid` when that
+    /// Waits up to 45 seconds for `Owlside started: pid <pid> in <directory>`, of `pid` when that
     /// is given, so a relaunch in the same home never reads the last one's.
     private static func startedLine(
       in files: [URL],
       pid: Int32?,
       running: () -> Bool
     ) async throws -> (pid: Int32, journal: URL) {
-      let prefix = pid.map { "Athina started: pid \($0) in " } ?? "Athina started: pid "
+      let prefix = pid.map { "Owlside started: pid \($0) in " } ?? "Owlside started: pid "
       for _ in 0..<90 {
         let lines = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
           .flatMap { $0.split(separator: "\n") }
         if let line = lines.first(where: { $0.hasPrefix(prefix) }),
           let range = line.range(of: " in ")
         {
-          let number = line.dropFirst("Athina started: pid ".count).prefix { $0.isNumber }
+          let number = line.dropFirst("Owlside started: pid ".count).prefix { $0.isNumber }
           if let started = Int32(number) {
             let directory = String(line[range.upperBound...])
             return (

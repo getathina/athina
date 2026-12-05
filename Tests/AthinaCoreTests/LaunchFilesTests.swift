@@ -578,7 +578,7 @@ private func finishedLaunch(_ name: String, in support: URL, written: Date) thro
     #expect(
       failed.line
         == """
-        Athina did not start: Could not open the journal at /lanes/a/journal.sqlite: disk \
+        Owlside did not start: Could not open the journal at /lanes/a/journal.sqlite: disk \
         I/O error\n
         """
     )
@@ -586,7 +586,7 @@ private func finishedLaunch(_ name: String, in support: URL, written: Date) thro
 
     let up = LaunchReport(pid: 4242, dataDirectory: lane, journalError: nil)
     #expect(up == .started(pid: 4242, dataDirectory: lane))
-    #expect(up.line == "Athina started: pid 4242 in /lanes/a\n")
+    #expect(up.line == "Owlside started: pid 4242 in /lanes/a\n")
   }
 
   /// The started line ends in the data directory and nothing follows it, so a
@@ -601,7 +601,7 @@ private func finishedLaunch(_ name: String, in support: URL, written: Date) thro
       pid: 7,
       dataDirectory: URL(fileURLWithPath: path, isDirectory: true)
     ).line
-    #expect(line == "Athina started: pid 7 in \(path)\n")
+    #expect(line == "Owlside started: pid 7 in \(path)\n")
     // What the shell does: everything past the first " in ".
     let read = line.dropLast().range(of: " in ").map { String(line.dropLast()[$0.upperBound...]) }
     #expect(read == path)

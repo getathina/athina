@@ -13,18 +13,18 @@ ROOT="$(cd "$E2E_DIR/../.." && pwd)"
 # ATHINA_E2E_APP runs the scenarios against another bundle, such as the
 # hardened release build `make release` leaves in build/release (docs/releasing.md
 # "Releasing"); the harness then checks that bundle as it is and never rebuilds it.
-APP="$ROOT/build/Athina.app"
+APP="$ROOT/build/Owlside.app"
 if [ -n "${ATHINA_E2E_APP:-}" ]; then
 	# Absolute, since pids are matched on the path the process runs from.
 	APP="$(cd "$ATHINA_E2E_APP" 2>/dev/null && pwd || printf '%s' "$ATHINA_E2E_APP")"
 fi
-APP_BINARY="$APP/Contents/MacOS/Athina"
+APP_BINARY="$APP/Contents/MacOS/Owlside"
 # When the build of the bundle now in $APP started (scripts/bundle.sh).
 APP_BUILT="$APP.built"
 # The API tier runs a copy of $APP under an identifier of its own, so its
 # preferences are its own domain, never the owner's (ensure_e2e_app).
-E2E_APP="$ROOT/build/e2e/Athina.app"
-E2E_BINARY="$E2E_APP/Contents/MacOS/Athina"
+E2E_APP="$ROOT/build/e2e/Owlside.app"
+E2E_BINARY="$E2E_APP/Contents/MacOS/Owlside"
 E2E_BUNDLE_ID="com.ahcarpenter.athina.e2e"
 DRIVE="$ROOT/.build/debug/athina-drive"
 FIXTURES="$ROOT/Tests/AthinaCoreTests/Fixtures/Replay"
@@ -302,7 +302,7 @@ ensure_app() {
 ensure_app_bundle() {
 	CONTROL_API=yes
 	if [ -n "${ATHINA_E2E_APP:-}" ]; then
-		[ -x "$APP_BINARY" ] || die "ATHINA_E2E_APP names $APP, which holds no Athina executable"
+		[ -x "$APP_BINARY" ] || die "ATHINA_E2E_APP names $APP, which holds no Owlside executable"
 		sources_newer_than "$APP_BINARY" "$ROOT/Sources" && log "WARNING: a source file is newer than $APP, which is checked as it is"
 		bundle_has_control_api || CONTROL_API=no
 		return 0
@@ -452,8 +452,8 @@ seed_settings() {
 # seconds for the mentor call that raises a toast, which a check has no use for
 # and which is time for a click by whoever is at the Mac to dismiss the toast.
 #
-# Never `make run` and never `pkill -x Athina`: the first stops the lane
-# it launched before, and the second stops every Athina on the Mac, including
+# Never `make run` and never `pkill -x Owlside`: the first stops the lane
+# it launched before, and the second stops every Owlside on the Mac, including
 # other lanes' and the owner's own.
 #
 # Where the run's journal is, is the app's to say: a replay makes a directory
@@ -482,7 +482,7 @@ launch_athina() {
 	for i in $(seq 1 90); do
 		kill -0 "$ATHINA_PID" 2>/dev/null || die "Athina exited during launch; see $RUN_DIR/app.log"
 		# Its own pid, so a relaunch in the same home never reads the last one's.
-		started="$(grep -m 1 "^Athina started: pid $ATHINA_PID in " "$RUN_DIR/app.log" 2>/dev/null || true)"
+		started="$(grep -m 1 "^Owlside started: pid $ATHINA_PID in " "$RUN_DIR/app.log" 2>/dev/null || true)"
 		if [ -n "$started" ]; then JOURNAL="${started#* in }/journal.sqlite"; break; fi
 		sleep 0.5
 	done

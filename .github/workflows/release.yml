@@ -154,9 +154,9 @@ jobs:
             security list-keychains -d user -s "${keychains[@]}"
             if [ -n "$NOTARY_APPLE_ID" ] && [ -n "$NOTARY_TEAM_ID" ] && [ -n "$NOTARY_PASSWORD" ]; then
               # Checked with Apple as it is stored, so wrong credentials fail here.
-              xcrun notarytool store-credentials athina-notary --keychain "$keychain" \
+              xcrun notarytool store-credentials owlside-notary --keychain "$keychain" \
                 --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD"
-              echo "ATHINA_NOTARY_PROFILE=athina-notary" >> "$GITHUB_ENV"
+              echo "ATHINA_NOTARY_PROFILE=owlside-notary" >> "$GITHUB_ENV"
               echo "ATHINA_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
             fi
           fi
@@ -179,7 +179,7 @@ jobs:
               echo
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-          for notes in build/release/Athina-*-notes.md; do
+          for notes in build/release/Owlside-*-notes.md; do
             if [ -f "$notes" ]; then cat "$notes" >> "$GITHUB_STEP_SUMMARY"; fi
           done
       - name: Delete the keychain
@@ -187,7 +187,7 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/release.keychain-db" ]; then security delete-keychain "$RUNNER_TEMP/release.keychain-db"; fi
       - name: Upload the release
-        # Everything release.sh wrote but Athina.app itself, which an artifact
+        # Everything release.sh wrote but Owlside.app itself, which an artifact
         # would not keep intact (its symbolic links and signature); the disk
         # image and the zip each hold it as signed.
         uses: actions/upload-artifact@v7
@@ -195,7 +195,7 @@ jobs:
           name: release-build
           path: |
             build/release
-            !build/release/Athina.app*
+            !build/release/Owlside.app*
           if-no-files-found: error
 
   publish:
@@ -220,10 +220,10 @@ jobs:
         run: |
           cd release
           version="${TAG#v}"
-          sha256sum --check "Athina-$version-checksums.txt"
-          files=("Athina-$version.dmg" "Athina-$version.zip" "Athina-$version-checksums.txt" "Athina-$version.dSYM.zip")
+          sha256sum --check "Owlside-$version-checksums.txt"
+          files=("Owlside-$version.dmg" "Owlside-$version.zip" "Owlside-$version-checksums.txt" "Owlside-$version.dSYM.zip")
           # The notes without their first line, the title the release shows.
-          sed '1{/^# /d;}' "Athina-$version-notes.md" > notes.md
+          sed '1{/^# /d;}' "Owlside-$version-notes.md" > notes.md
           if draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
             gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
             # The draft release-please made: its notes, its changelog entry,
@@ -236,9 +236,9 @@ jobs:
                 /^## Changes / { skip = 1; while ((getline line < changelog) > 0) print line; print ""; next }
                 /^## / { skip = 0 }
                 !skip' notes.md > body.md
-              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Athina $version" --notes-file body.md --draft=false
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Owlside $version" --notes-file body.md --draft=false
             fi
           else
             gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "Athina $version" --notes-file notes.md
+              --verify-tag --title "Owlside $version" --notes-file notes.md
           fi

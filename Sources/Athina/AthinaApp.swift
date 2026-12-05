@@ -212,7 +212,7 @@ final class WindowOpener {
 /// `--open consent|permissions|model|ready` the Setup window on that page
 /// (`SetupPage`) once consent is given (`SetupFlow.atLaunch`), the debug panel on a live launch only while Settings > Advanced
 /// turns it on (`DebugPanelAccess`) (for example
-/// `open -n build/Athina.app --args --replay <dir> --open debug`; a plain
+/// `open -n build/Owlside.app --args --replay <dir> --open debug`; a plain
 /// `open` brings an already running Athina forward and drops the arguments,
 /// and without `--replay` the new instance is a second live Athina on the live
 /// journal, the live settings and the same bill, which only `scripts/launch.sh`

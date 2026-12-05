@@ -14,7 +14,7 @@ commands:
 test:
   instructions: |
     Hard rule: never run the full snapshots gate
-    (scripts/snapshots.sh gate, `Athina --snapshot`), the checkpoint gate
+    (scripts/snapshots.sh gate, `Owlside --snapshot`), the checkpoint gate
     (scripts/snapshots.sh checkpoints) or any approve command (make
     snapshots-approve, or scripts/snapshots.sh baselines-approve,
     smoke-approve or checkpoints-approve) in this validation. CI's

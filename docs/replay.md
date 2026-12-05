@@ -17,7 +17,7 @@ make run REPLAY_DIR=~/Library/Application\ Support/athina/recordings
 make run ALLOW_STALE=1              # also serve stale fixtures, see below
 make run TIME_SCALE=60              # on a clock 60 times real time, see A faster clock
 make run SETTINGS=check.json LANE=a # its own settings, in a lane of its own, see Replays side by side
-open -n build/Athina.app --args --replay <dir> --open debug
+open -n build/Owlside.app --args --replay <dir> --open debug
 ```
 
 The whole product runs as it does live. Sensing watches the real screen, the
@@ -102,7 +102,7 @@ scripted check can compress:
 
 ```sh
 make run TIME_SCALE=60
-open -n build/Athina.app --args --replay <dir> --time-scale 60 --advance-clock 1d --open debug
+open -n build/Owlside.app --args --replay <dir> --time-scale 60 --advance-clock 1d --open debug
 ```
 
 - `--time-scale <n>` runs the replay's clock n times faster than real time,
@@ -177,7 +177,7 @@ of them disturbs another or the live app:
   path: there is no flag for it, so there is nothing to point at the live data
   folder, at a directory someone else can read, or at one another replay is
   already using. A launch says where it put its files on the line it writes as
-  it starts, `Athina started: pid <pid> in <directory>`, and everything past
+  it starts, `Owlside started: pid <pid> in <directory>`, and everything past
   the first ` in ` is the path, so a script reads it without quoting however
   the path is spelled. `make run` prints it, the debug panel's Mentor
   card shows it, and the log at launch records it. A replay holds its directory

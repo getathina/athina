@@ -13,7 +13,7 @@ itself; which launches may open it at launch is one pure rule,
 `DebugPanelAccess`, under test.
 The builder's paths reach it without changing the owner's setting:
 
-- **A replay**: `open -n build/Athina.app --args --replay <dir> --open debug`
+- **A replay**: `open -n build/Owlside.app --args --replay <dir> --open debug`
   opens it whatever the switch says. `make run` passes no `--open`, so
   there it opens from the replay's own Settings > Advanced, or from its menu
   while the switch is on: the switch starts where the live one is (or where

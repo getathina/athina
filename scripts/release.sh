@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, sign, notarize, and package a direct-download release of Athina: the
+# Build, sign, notarize, and package a direct-download release of Owlside: the
 # route outside the App Store, with no App Sandbox and no App Review.
 #
 # Usage: scripts/release.sh   (or `make release`)
@@ -29,10 +29,10 @@
 #                            1 to exit 0 rather than 1 when steps that need
 #                            Apple credentials were skipped
 #
-# Writes to build/release: Athina.app, Athina-<version>.dmg (the app beside a
-# link to Applications), Athina-<version>.zip, Athina-<version>-checksums.txt
-# (their SHA-256, as shasum -a 256 -c reads it), Athina-<version>.dSYM.zip for
-# crash reports, and Athina-<version>-notes.md: any notes written by hand and
+# Writes to build/release: Owlside.app, Owlside-<version>.dmg (the app beside a
+# link to Applications), Owlside-<version>.zip, Owlside-<version>-checksums.txt
+# (their SHA-256, as shasum -a 256 -c reads it), Owlside-<version>.dSYM.zip for
+# crash reports, and Owlside-<version>-notes.md: any notes written by hand and
 # committed in docs/release-notes/<version>.md, then the Conventional Commit
 # titles since the previous release, set among this build's version and
 # checksums. The version is Resources/Info.plist's own, the one place it is
@@ -47,7 +47,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build/release"
-APP="$OUT/Athina.app"
+APP="$OUT/Owlside.app"
 INFO="$ROOT/Resources/Info.plist"
 ENTITLEMENTS="$ROOT/Resources/Athina.entitlements"
 BUNDLE_ID="com.ahcarpenter.athina"
@@ -77,13 +77,13 @@ BUILD="$("$PLIST_BUDDY" -c 'Print :CFBundleVersion' "$INFO")"
 [[ "$BUILD" =~ ^[1-9][0-9]*$ ]] ||
 	fail "CFBundleVersion in Resources/Info.plist is \"$BUILD\", not a whole number"
 TAG="v$VERSION"
-DMG="$OUT/Athina-$VERSION.dmg"
-ZIP="$OUT/Athina-$VERSION.zip"
-CHECKSUMS="$OUT/Athina-$VERSION-checksums.txt"
-DSYM_ZIP="$OUT/Athina-$VERSION.dSYM.zip"
-NOTES="$OUT/Athina-$VERSION-notes.md"
+DMG="$OUT/Owlside-$VERSION.dmg"
+ZIP="$OUT/Owlside-$VERSION.zip"
+CHECKSUMS="$OUT/Owlside-$VERSION-checksums.txt"
+DSYM_ZIP="$OUT/Owlside-$VERSION.dSYM.zip"
+NOTES="$OUT/Owlside-$VERSION-notes.md"
 WRITTEN_NOTES="docs/release-notes/$VERSION.md"
-say "Athina $VERSION (build $BUILD)"
+say "Owlside $VERSION (build $BUILD)"
 
 # A released version is never released again from other code: a copy that
 # says 0.1.0 has to be the 0.1.0 people downloaded. A snapshot of main between
@@ -94,13 +94,13 @@ if [ -n "$RELEASE_TAG" ]; then
 		fail "ATHINA_RELEASE_TAG is $RELEASE_TAG, but Resources/Info.plist sets version $VERSION; release it as $TAG"
 	if tagged="$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" 2>/dev/null)" &&
 		[ "$tagged" != "$(git rev-parse HEAD)" ]; then
-		fail "Athina $VERSION was already released from ${tagged:0:12} (tag $TAG); release a new version through the release pull request (docs/releasing.md \"Each release\")"
+		fail "Owlside $VERSION was already released from ${tagged:0:12} (tag $TAG); release a new version through the release pull request (docs/releasing.md \"Each release\")"
 	fi
 	# A version is released only from a commit main's full suite passed, which
 	# its record on origin says (docs/ci.md "Releases only from green commits").
 	head="$(git rev-parse HEAD)"
 	scripts/full-suite-record.sh check "$head" ||
-		fail "main's full suite has not passed ${head:0:12}, so Athina $VERSION is not released from it; fix forward and release the next version (docs/ci.md \"Releases only from green commits\")"
+		fail "main's full suite has not passed ${head:0:12}, so Owlside $VERSION is not released from it; fix forward and release the next version (docs/ci.md \"Releases only from green commits\")"
 fi
 # The release before this one, whose build number this one has to exceed,
 # since macOS and notarization order copies of one app by it.
@@ -166,8 +166,8 @@ fi
 
 # --- Build --------------------------------------------------------------------
 
-if pgrep -f "$APP/Contents/MacOS/Athina" >/dev/null 2>&1; then
-	fail "an Athina is running from $APP; quit it before building over it"
+if pgrep -f "$APP/Contents/MacOS/Owlside" >/dev/null 2>&1; then
+	fail "an Owlside is running from $APP; quit it before building over it"
 fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -182,7 +182,7 @@ trap cleanup EXIT
 # Universal, so it runs on every Mac that runs macOS 26, Intel ones included.
 scripts/bundle.sh release --universal --out "$OUT" --no-sign --no-control
 BIN_DIR="$(swift build -c release --product Athina --arch arm64 --arch x86_64 --show-bin-path)"
-archs="$(lipo -archs "$APP/Contents/MacOS/Athina")"
+archs="$(lipo -archs "$APP/Contents/MacOS/Owlside")"
 [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] ||
 	fail "the binary is built for \"$archs\", not arm64 and x86_64"
 [ "$("$PLIST_BUDDY" -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION" ] &&
@@ -190,7 +190,7 @@ archs="$(lipo -archs "$APP/Contents/MacOS/Athina")"
 	fail "the bundle's Info.plist does not carry version $VERSION (build $BUILD)"
 ok "universal Release build ($archs), version $VERSION (build $BUILD)"
 # The end-to-end harness's control API is for development builds only.
-scripts/check-no-control-api.sh "$APP/Contents/MacOS/Athina" >/dev/null ||
+scripts/check-no-control-api.sh "$APP/Contents/MacOS/Owlside" >/dev/null ||
 	fail "the binary carries the end-to-end harness's control API, which only a development build may"
 ok "no control API in the binary"
 
@@ -198,7 +198,7 @@ ok "no control API in the binary"
 # people running it.
 [ -d "$BIN_DIR/Athina.dSYM" ] || fail "no debug symbols at $BIN_DIR/Athina.dSYM"
 [ "$(xcrun dwarfdump --uuid "$BIN_DIR/Athina.dSYM" | awk '{ print $2 }' | sort)" = \
-	"$(xcrun dwarfdump --uuid "$APP/Contents/MacOS/Athina" | awk '{ print $2 }' | sort)" ] ||
+	"$(xcrun dwarfdump --uuid "$APP/Contents/MacOS/Owlside" | awk '{ print $2 }' | sort)" ] ||
 	fail "the debug symbols at $BIN_DIR/Athina.dSYM are not this binary's"
 ditto -c -k --keepParent "$BIN_DIR/Athina.dSYM" "$DSYM_ZIP"
 ok "debug symbols $(basename "$DSYM_ZIP")"
@@ -217,7 +217,7 @@ fi
 entitlements="$ENTITLEMENTS"
 
 # Nested code first, inside out, each with the same signature as the app, so
-# library validation accepts it. Athina embeds none yet; this covers the
+# library validation accepts it. Owlside embeds none yet; this covers the
 # libraries it will load from Contents/Frameworks, such as the local speech
 # models' runtime (whisper.cpp for Whisper and Parakeet), with no further change.
 nested=()
@@ -290,12 +290,12 @@ notarize() {
 }
 
 if [ "$NOTARIZE" = 1 ]; then
-	ditto -c -k --keepParent "$APP" "$WORK/Athina-notarize.zip"
-	notarize "$WORK/Athina-notarize.zip" app
+	ditto -c -k --keepParent "$APP" "$WORK/Owlside-notarize.zip"
+	notarize "$WORK/Owlside-notarize.zip" app
 	if ! xcrun stapler staple -q "$APP" || ! xcrun stapler validate -q "$APP"; then
 		fail "could not staple the notarization ticket to $APP"
 	fi
-	ok "stapled the ticket to Athina.app"
+	ok "stapled the ticket to Owlside.app"
 else
 	skip "notarize and staple the app" "$NO_NOTARY"
 fi
@@ -305,9 +305,9 @@ fi
 # What a person sees on opening the image: the app, and a link to drag it onto.
 stage="$WORK/dmg"
 mkdir -p "$stage"
-ditto "$APP" "$stage/Athina.app"
+ditto "$APP" "$stage/Owlside.app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname "Athina $VERSION" -srcfolder "$stage" -fs HFS+ -format ULFO -ov "$DMG"
+hdiutil create -quiet -volname "Owlside $VERSION" -srcfolder "$stage" -fs HFS+ -format ULFO -ov "$DMG"
 ok "disk image $(basename "$DMG")"
 
 if [ -n "$IDENTITY" ]; then
@@ -356,14 +356,14 @@ mkdir -p "$MOUNT"
 hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" "$DMG" ||
 	fail "could not mount $DMG"
 entries="$(cd "$MOUNT" && find . -mindepth 1 -maxdepth 1 ! -name '.*' | sort | tr '\n' ' ')"
-[ "$entries" = "./Applications ./Athina.app " ] || fail "the disk image holds \"$entries\", not Athina.app and Applications"
+[ "$entries" = "./Applications ./Owlside.app " ] || fail "the disk image holds \"$entries\", not Owlside.app and Applications"
 [ -L "$MOUNT/Applications" ] && [ "$(readlink "$MOUNT/Applications")" = /Applications ] ||
 	fail "Applications in the disk image is not a link to /Applications"
-verify_copy "$MOUNT/Athina.app" "the disk image"
+verify_copy "$MOUNT/Owlside.app" "the disk image"
 hdiutil detach -quiet "$MOUNT" || fail "could not unmount $DMG"
 MOUNT=""
 ditto -x -k "$ZIP" "$WORK/unzipped"
-verify_copy "$WORK/unzipped/Athina.app" "the zip"
+verify_copy "$WORK/unzipped/Owlside.app" "the zip"
 ok "the disk image and the zip hold the signed app, which still verifies"
 
 if [ "$NOTARIZE" = 1 ]; then
@@ -409,7 +409,7 @@ changes="$(git log --no-merges --format=%s "$range" | awk '
 	}')"
 [ -n "$changes" ] || changes="No features, fixes or performance changes."
 {
-	printf '# Athina %s (build %s)\n\n' "$VERSION" "$BUILD"
+	printf '# Owlside %s (build %s)\n\n' "$VERSION" "$BUILD"
 	if [ -z "$IDENTITY" ]; then
 		# What someone downloading an unsigned release has to know first. The
 		# ad-hoc signature's requirement is the bundle identifier alone, so
@@ -418,8 +418,8 @@ changes="$(git log --no-merges --format=%s "$range" | awk '
 		printf '> [!IMPORTANT]\n'
 		printf '> **This release is not signed with a Developer ID or notarized by Apple**, so macOS will not open it at first.\n'
 		printf '>\n'
-		printf '> - **The first time you open it** (and after each update): open Athina, choose Done when macOS says it cannot check it, then go to System Settings > Privacy & Security, scroll to Security, choose **Open Anyway** next to Athina, and confirm.\n'
-		printf '> - **After each update**, until releases are signed: macOS asks again whether Athina may read its saved API key; choose Always Allow. Screen Recording and Accessibility carry over; if System Settings shows either on but Athina reports it missing, remove Athina from that list with the minus button and add it again.\n\n'
+		printf '> - **The first time you open it** (and after each update): open Owlside, choose Done when macOS says it cannot check it, then go to System Settings > Privacy & Security, scroll to Security, choose **Open Anyway** next to Owlside, and confirm.\n'
+		printf '> - **After each update**, until releases are signed: macOS asks again whether Owlside may read its saved API key; choose Always Allow. Screen Recording and Accessibility carry over; if System Settings shows either on but Owlside reports it missing, remove Owlside from that list with the minus button and add it again.\n\n'
 		printf 'This build skipped:\n\n'
 		printf -- '- %s\n' "${SKIPPED[@]}"
 		printf '\n'
@@ -430,7 +430,10 @@ changes="$(git log --no-merges --format=%s "$range" | awk '
 	fi
 	printf 'Requires macOS 26 or later, on Apple silicon or Intel.\n\n'
 	printf '## Install\n\n'
-	printf 'Open %s and drag Athina onto Applications, or unzip %s into Applications.\n\n' "\`$(basename "$DMG")\`" "\`$(basename "$ZIP")\`"
+	printf 'Open %s and drag Owlside onto Applications, or unzip %s into Applications.\n\n' "\`$(basename "$DMG")\`" "\`$(basename "$ZIP")\`"
+	# Owlside.app does not replace Athina.app, its name before, when dragged
+	# into Applications, and a login item still opens whichever app it names.
+	printf '**Coming from Athina?** Owlside is its new name. Quit Athina and move it from Applications to the Trash before you drag Owlside in, since the new name does not replace it. Owlside keeps its data, saved keys and permissions. If Athina opened at login, add Owlside in System Settings > General > Login Items.\n\n'
 	printf '%s## Changes %s\n\n%s\n\n' "$written" "$since" "$changes"
 	printf '## Checksums (SHA-256)\n\n```\n'
 	cat "$CHECKSUMS"
@@ -450,4 +453,4 @@ if [ "${#SKIPPED[@]}" -gt 0 ]; then
 	[ "${ATHINA_RELEASE_ALLOW_SKIPS:-}" = 1 ] || exit 1
 	exit 0
 fi
-say "Athina $VERSION is signed, notarized, stapled, and verified; push its tag and CI publishes it: git tag $TAG && git push origin $TAG"
+say "Owlside $VERSION is signed, notarized, stapled, and verified; push its tag and CI publishes it: git tag $TAG && git push origin $TAG"

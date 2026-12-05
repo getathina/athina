@@ -906,9 +906,7 @@ final class AppState {
     case .openDebugPanel: windows.open(WindowID.debug)
     case .about:
       AppActivation.request()
-      // The panel names the app as people know it; the bundle keeps its old name until the
-      // app itself is renamed.
-      NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Owlside"])
+      NSApp.orderFrontStandardAboutPanel(nil)
     case .quit: NSApp.terminate(nil)
     }
   }

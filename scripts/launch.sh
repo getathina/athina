@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch build/Athina.app for a make target, replacing only the copy that the
+# Launch build/Owlside.app for a make target, replacing only the copy that the
 # same lane launched before from this checkout: never an Athina from another
 # checkout, another lane, or anything started some other way.
 #
@@ -150,8 +150,8 @@ record)
 	;;
 *) usage ;;
 esac
-APP="$ROOT/build/Athina.app"
-EXECUTABLE="$APP/Contents/MacOS/Athina"
+APP="$ROOT/build/Owlside.app"
+EXECUTABLE="$APP/Contents/MacOS/Owlside"
 PID_FILE="$ROOT/build/$LANE.pid"
 # The token is kept beside the pid rather than in it, so the pid stays the
 # whole of that file for a person to `cat build/<lane>.pid` and `kill`.
@@ -178,10 +178,10 @@ lane_pid() {
 	}' | head -n 1
 }
 
-# Every Athina on this Mac that is not a replay or a snapshot render, whatever
+# Every Owlside on this Mac that is not a replay or a snapshot render, whatever
 # checkout or bundle it came from, as "<pid> <command>" lines. A build from
-# before the rename is the same app under its old name, Mentor, spending on the
-# same key and holding the journal the first live Athina moves, so it counts.
+# before a rename is the same app under an earlier name, Athina or Mentor,
+# spending on the same key and holding the same journal, so it counts.
 #
 # Which process is an Athina is decided on `comm`, the executable alone, never
 # on the joined command line: a path with a space in it cannot be told from a
@@ -196,6 +196,7 @@ live_athinas() {
 			pid = $1
 			sub(/^ *[0-9]+ +/, "")
 			if (!commands) {
+				if ($0 ~ /\/Owlside\.app\/Contents\/MacOS\/Owlside$/) athina[pid] = 1
 				if ($0 ~ /\/Athina\.app\/Contents\/MacOS\/Athina$/) athina[pid] = 1
 				if ($0 ~ /\/Mentor\.app\/Contents\/MacOS\/Mentor$/) athina[pid] = 1
 				next
@@ -255,7 +256,7 @@ if [ "$LIVE" = 1 ]; then
 	running="$(live_athinas || true)"
 	if [ -n "$running" ]; then
 		{
-			echo "launch: a live Athina, or Mentor as it was called, is already running, so this one would share its journal, its settings, and its API spend:"
+			echo "launch: a live Owlside, or Athina or Mentor as it was called, is already running, so this one would share its journal, its settings, and its API spend:"
 			echo "  ${running//$'\n'/$'\n'  }"
 			echo "Quit it first (kill <pid>)."
 		} >&2
@@ -301,7 +302,7 @@ for _ in $(seq 100); do
 done
 if [ -z "$pid" ]; then
 	{
-		echo "launch: Athina did not start from $APP"
+		echo "launch: Owlside did not start from $APP"
 		# It can refuse itself and be gone before the poll above ever sees it,
 		# and what it said on the way out is the only explanation there is.
 		if [ -s "$STARTUP_ERRORS" ]; then sed 's/^/  /' <"$STARTUP_ERRORS"; fi
@@ -320,7 +321,7 @@ STARTED_TIMEOUT=600
 # The app's own way of saying it is not up (`LaunchReport` in AthinaCore), on
 # stderr. Nothing else counts: this script is only ever given a launch that
 # means to keep running.
-DID_NOT_START='^Athina did not start: '
+DID_NOT_START='^Owlside did not start: '
 ready=0
 for _ in $(seq "$STARTED_TIMEOUT"); do
 	if [ -s "$STARTED_LINE" ]; then ready=1; break; fi
@@ -344,11 +345,11 @@ if [ "$ready" = 0 ]; then
 		# Why the wait ended, rather than the one reason it used to have: a lane
 		# that said it did not start is not a lane that said nothing for a minute.
 		if [ "$said_no" = 1 ]; then
-			echo "launch: Athina (lane $LANE) said it did not start:"
+			echo "launch: Owlside (lane $LANE) said it did not start:"
 		elif [ "$started_ours" = 1 ]; then
-			echo "launch: Athina (lane $LANE, pid $pid) never wrote the line it writes once it has started, after $((STARTED_TIMEOUT / 10))s:"
+			echo "launch: Owlside (lane $LANE, pid $pid) never wrote the line it writes once it has started, after $((STARTED_TIMEOUT / 10))s:"
 		else
-			echo "launch: Athina (lane $LANE) quit as it started:"
+			echo "launch: Owlside (lane $LANE) quit as it started:"
 		fi
 		if [ -s "$STARTUP_ERRORS" ]; then
 			sed 's/^/  /' <"$STARTUP_ERRORS"
@@ -378,4 +379,4 @@ if [ -n "$CONTROL_DIR" ]; then
 fi
 # Where it put its journal and settings, which it chose for itself: nothing
 # names that directory any more, so the app is what says where it is.
-echo "Athina running as pid $pid (lane $LANE) in $(sed -n '1s/^Athina started: pid [0-9]* in //p' "$STARTED_LINE")"
+echo "Owlside running as pid $pid (lane $LANE) in $(sed -n '1s/^Owlside started: pid [0-9]* in //p' "$STARTED_LINE")"
