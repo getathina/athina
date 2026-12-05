@@ -2,7 +2,8 @@
 # `make test`, which CI's test check runs as it stands: swift test, the
 # replayed loop and the fixture freshness check included, then the check that
 # a build without the ControlAPI trait carries no control API (docs/e2e.md "The
-# control API"). The debug Athina the tests' build already made is such a
+# control API"), then the spend-cap check (scripts/launch-spend-cap-test.sh),
+# which runs on the whole suite only and not on a filtered run. The debug Athina the tests' build already made is such a
 # build, so it checks that one rather than compiling the package again; `swift
 # build` only confirms it is current. Ends in one summary line; the whole
 # output is in build/logs (scripts/quietly.sh).

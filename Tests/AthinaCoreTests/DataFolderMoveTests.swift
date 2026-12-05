@@ -11,6 +11,21 @@ import Testing
 /// after it, a folder Owlside made first, both folders holding data, and a
 /// journal or a replay still in use. Every case runs in a throwaway folder,
 /// never the real Application Support.
+/// A file manager whose listing of one folder is empty, as a stale check made
+/// before a second live copy wrote into it sees it. Everything else is real.
+private final class StaleListing: FileManager {
+  let staleFolder: String
+
+  init(staleFolder: String) {
+    self.staleFolder = staleFolder
+    super.init()
+  }
+
+  override func contentsOfDirectory(atPath path: String) throws -> [String] {
+    path == staleFolder ? [] : try super.contentsOfDirectory(atPath: path)
+  }
+}
+
 @Suite struct DataFolderMoveTests {
   private let manager = FileManager.default
 
@@ -327,5 +342,26 @@ import Testing
     let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
     let folder = home.appendingPathComponent("Library/Application Support/owlside")
     #expect(DataFolderMove.readable(folder) == "~/Library/Application Support/owlside")
+  }
+
+  /// A second live copy writes its journal into the folder after the first
+  /// check found it empty.
+  ///
+  /// The move must refuse it, never delete it.
+  @Test func aFolderThatFilledAfterTheCheckIsNeverDeleted() throws {
+    let files = try support()
+    defer { try? manager.removeItem(at: files.root) }
+    try writeAthinaData(at: files.old)
+    try manager.createDirectory(at: files.new, withIntermediateDirectories: true)
+    try writeJournal(at: files.new.appendingPathComponent("journal.sqlite"), notes: ["kept"])
+
+    let stale = StaleListing(staleFolder: files.new.path)
+    let outcome = DataFolderMove.run(from: files.old, to: files.new, fileManager: stale)
+    guard case .failed = outcome else {
+      Issue.record("a folder that filled after the check must refuse the move, got \(outcome)")
+      return
+    }
+    #expect(try notes(in: files.new.appendingPathComponent("journal.sqlite")) == ["kept"])
+    #expect(manager.fileExists(atPath: files.old.appendingPathComponent("journal.sqlite").path))
   }
 }

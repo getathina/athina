@@ -189,7 +189,7 @@ public struct LaunchFiles: Equatable, Sendable {
       LaunchFiles.pruneFinishedLaunches(
         in: AppPaths.replayRoot(in: supportDirectory),
         keeping: LaunchFiles.keptFinishedLaunches,
-        window: SettingsStore(url: SettingsStore.defaultURL(in: supportDirectory)).load()
+        window: SettingsStore(url: LaunchFiles.replaySeedSettings(in: supportDirectory)).load()
           .thumbnailRetention,
         now: Date()
       )
