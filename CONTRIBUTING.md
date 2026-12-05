@@ -75,10 +75,10 @@ only the copy its own lane launched earlier from this checkout, by the pid
 `scripts/launch.sh` wrote to `build/<lane>.pid`, so other checkouts, other
 replays, and an Owlside started any other way keep running. `make run-live`
 and `make record` share the lane `live`; `make run` uses `replay`, or
-`LANE=<name>` (see [Replays side by side](docs/replay.md#replays-side-by-side)). Because two live Athinas would share
+`LANE=<name>` (see [Replays side by side](docs/replay.md#replays-side-by-side)). Because two live copies would share
 one journal, one settings file, and one API bill, a live launch refuses to
-start while another live Owlside runs and names it; a build from before the
-rename, running as Mentor, counts as one. Nothing stops a person
+start while another live copy runs and names it; a build from before the
+rename, running as Athina or Mentor, counts as one. Nothing stops a person
 launching a second copy from Finder, which was equally true before.
 
 `Package.swift` defines the targets and `scripts/bundle.sh` wraps the release

@@ -302,7 +302,7 @@ ensure_app() {
 ensure_app_bundle() {
 	CONTROL_API=yes
 	if [ -n "${ATHINA_E2E_APP:-}" ]; then
-		[ -x "$APP_BINARY" ] || die "ATHINA_E2E_APP names $APP, which holds no Athina executable"
+		[ -x "$APP_BINARY" ] || die "ATHINA_E2E_APP names $APP, which holds no Owlside executable"
 		sources_newer_than "$APP_BINARY" "$ROOT/Sources" && log "WARNING: a source file is newer than $APP, which is checked as it is"
 		bundle_has_control_api || CONTROL_API=no
 		return 0

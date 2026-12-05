@@ -7,7 +7,7 @@ import ScreenCaptureKit
 import SnapshotDiff
 import SwiftUI
 
-/// Developer aid: `Athina --snapshot <dir>` renders every window with sample
+/// Developer aid: `Owlside --snapshot <dir>` renders every window with sample
 /// data to PNG files (light and dark) and quits.
 ///
 /// It draws the app's own views, so it needs no Screen Recording permission and
