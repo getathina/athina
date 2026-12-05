@@ -53,7 +53,10 @@ which it names as it starts (see [Replays side by side](#replays-side-by-side)).
 starts from your live settings, read and never written (or from the defaults
 when there are none), unless `--settings` names another file, so the apps you
 excluded stay excluded, and your retention and sensing choices hold, exactly as
-you set them. Nothing a replay does, a suggestion and its feedback, a Not Now
+you set them. Until the first live launch moves the data folder from its old
+`athina` name, the live settings are still in `athina/settings.json`, and a
+replay reads that file, never writing it; once `owlside/settings.json` exists,
+it is the one used. Nothing a replay does, a suggestion and its feedback, a Not Now
 or Never for This, a changed setting, reaches the live journal, the live
 settings, another replay, or the prompts of a later live run; a setting
 changed during a replay lasts until the app quits. `--record` is a real session

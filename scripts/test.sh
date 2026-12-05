@@ -85,6 +85,10 @@ if ! scripts/quietly.sh test-build swift build --product Athina; then
 	echo "test: failed, swift build --product Athina did not build; log build/logs/test-build.log" >&2
 	exit 1
 fi
+if [ "$targets" = all ] && ! scripts/launch-spend-cap-test.sh >/dev/null; then
+	echo "test: failed, the spend cap scripts/launch.sh names is wrong; run scripts/launch-spend-cap-test.sh" >&2
+	exit 1
+fi
 if ! scripts/check-no-control-api.sh "$(swift build --show-bin-path)/Athina" >/dev/null; then
 	echo "test: failed, a build without the ControlAPI trait carries the control API" >&2
 	exit 1

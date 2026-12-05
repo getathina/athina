@@ -69,11 +69,10 @@ public struct LaunchFiles: Equatable, Sendable {
     launchName: String = LaunchFiles.launchName()
   ) {
     let settingsArgument = LaunchArgument(LaunchFiles.settingsFlag, in: arguments)
-    let liveSettings = SettingsStore.defaultURL(in: supportDirectory)
     refusals = []
     unusableSettings = nil
     settingsGiven = false
-    settingsSource = liveSettings
+    settingsSource = SettingsStore.defaultURL(in: supportDirectory)
 
     guard clientMode.isOffline else {
       dataDirectory = supportDirectory
@@ -87,6 +86,7 @@ public struct LaunchFiles: Equatable, Sendable {
       launchName,
       isDirectory: true
     )
+    settingsSource = LaunchFiles.replaySeedSettings(in: supportDirectory)
     switch settingsArgument {
     case .absent: break
     case .missingValue: refusals.append("\(LaunchFiles.settingsFlag) needs a settings file")
@@ -94,6 +94,22 @@ public struct LaunchFiles: Equatable, Sendable {
       settingsSource = ModelClientMode.url(forPath: path).standardizedFileURL
       settingsGiven = true
     }
+  }
+
+  /// The settings a replay starts from when `--settings` names none.
+  ///
+  /// Owlside's own once they exist, otherwise Athina's, which the first live
+  /// launch moves across. Until that move, Owlside's file is missing and a replay would
+  /// start from defaults and watch the screen without the apps the person
+  /// excluded. Athina's file is only ever read; the replay saves to its own.
+  static func replaySeedSettings(in supportDirectory: URL) -> URL {
+    let owlside = SettingsStore.defaultURL(in: supportDirectory)
+    if FileManager.default.fileExists(atPath: owlside.path) { return owlside }
+    let athina = SettingsStore.defaultURL(
+      in: supportDirectory.deletingLastPathComponent()
+        .appendingPathComponent(AppPaths.athinaDirectoryName, isDirectory: true)
+    )
+    return FileManager.default.fileExists(atPath: athina.path) ? athina : owlside
   }
 
   /// Where the launch saves its settings.
@@ -130,7 +146,7 @@ public struct LaunchFiles: Equatable, Sendable {
       if FileManager.default.fileExists(atPath: settingsSource.path) {
         unusableSettings = reason
       }
-      settingsSource = SettingsStore.defaultURL(in: supportDirectory)
+      settingsSource = LaunchFiles.replaySeedSettings(in: supportDirectory)
       settingsGiven = false
       return SettingsStore(url: settingsSource).load()
     }

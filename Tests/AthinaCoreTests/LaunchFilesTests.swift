@@ -619,3 +619,64 @@ private func finishedLaunch(_ name: String, in support: URL, written: Date) thro
     }
   }
 }
+
+/// Settings a replay starts from before the first live launch moves the data
+/// folder.
+///
+/// Until then a replay starts from Athina's settings, read only, so the apps
+/// the person excluded stay excluded. Once Owlside has its own settings, those
+/// are the ones used.
+@Suite struct ReplaySeedSettingsTests {
+  private let manager = FileManager.default
+
+  private func launch(support: URL) -> LaunchFiles {
+    LaunchFiles(
+      arguments: ["Athina", "--replay", "/f"],
+      clientMode: .replay(directory: URL(fileURLWithPath: "/fixtures"), allowStale: false),
+      supportDirectory: support,
+      launchName: "launch-1-0123abcd"
+    )
+  }
+
+  @Test func aReplayReadsAthinasSettingsWithoutWritingThem() throws {
+    let root = scratch()
+    defer { try? manager.removeItem(at: root) }
+    let athina = root.appendingPathComponent(AppPaths.athinaDirectoryName, isDirectory: true)
+    try manager.createDirectory(at: athina, withIntermediateDirectories: true)
+    var kept = SensingSettings()
+    kept.excludedBundleIDs.append("com.apple.MobileSMS")
+    try SettingsStore(url: SettingsStore.defaultURL(in: athina)).save(kept)
+    let before = try Data(contentsOf: SettingsStore.defaultURL(in: athina))
+    let support = root.appendingPathComponent(AppPaths.directoryName, isDirectory: true)
+
+    var files = launch(support: support)
+    #expect(files.settingsSource == SettingsStore.defaultURL(in: athina))
+    #expect(
+      files.loadSettings(supportDirectory: support).excludedBundleIDs.contains(
+        "com.apple.MobileSMS"
+      )
+    )
+    #expect(try Data(contentsOf: SettingsStore.defaultURL(in: athina)) == before)
+    #expect(!manager.fileExists(atPath: SettingsStore.defaultURL(in: support).path))
+  }
+
+  @Test func aReplayReadsOwlsidesSettingsOnceTheyExist() throws {
+    let root = scratch()
+    defer { try? manager.removeItem(at: root) }
+    let athina = root.appendingPathComponent(AppPaths.athinaDirectoryName, isDirectory: true)
+    let support = root.appendingPathComponent(AppPaths.directoryName, isDirectory: true)
+    try manager.createDirectory(at: athina, withIntermediateDirectories: true)
+    try manager.createDirectory(at: support, withIntermediateDirectories: true)
+    try SettingsStore(url: SettingsStore.defaultURL(in: athina)).save(SensingSettings())
+    try SettingsStore(url: SettingsStore.defaultURL(in: support)).save(SensingSettings())
+
+    #expect(launch(support: support).settingsSource == SettingsStore.defaultURL(in: support))
+  }
+
+  @Test func aReplayWithNoSettingsAnywhereStartsFromDefaultsInOwlside() throws {
+    let root = scratch()
+    defer { try? manager.removeItem(at: root) }
+    let support = root.appendingPathComponent(AppPaths.directoryName, isDirectory: true)
+    #expect(launch(support: support).settingsSource == SettingsStore.defaultURL(in: support))
+  }
+}
