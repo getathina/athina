@@ -54,12 +54,17 @@
     /// (docs/privacy.md "Consent"); `consented: false` starts it without one, as a first launch
     /// does.
     ///
+    /// `onlyAthinaFolder: true` starts it from a home that holds Athina's folder and no Owlside
+    /// one, as a Mac that has not moved its data yet is, so the replay reads the old settings
+    /// file (docs/replay.md).
+    ///
     /// No more scenarios run at once than the harness's `--jobs` allows; the wait for a turn is
     /// not part of the time limit.
     static func scenario(
       _ name: String,
       arguments: [String] = [],
       consented: Bool = true,
+      onlyAthinaFolder: Bool = false,
       timeLimit: Duration = defaultTimeLimit,
       _ body: (Run) async throws -> Void
     ) async {
@@ -75,7 +80,16 @@
       }
       await Turns.shared.take()
       do {
-        try await perform(name, app, arguments, consented, timeLimit, configuration, body)
+        try await perform(
+          name,
+          app,
+          arguments,
+          consented,
+          onlyAthinaFolder,
+          timeLimit,
+          configuration,
+          body
+        )
       } catch {
         Issue.record("\(name) left no evidence: \(error)")
       }
@@ -87,6 +101,7 @@
       _ app: URL,
       _ arguments: [String],
       _ consented: Bool,
+      _ onlyAthinaFolder: Bool,
       _ timeLimit: Duration,
       _ configuration: Configuration,
       _ body: (Run) async throws -> Void
@@ -113,7 +128,12 @@
       var run: Run?
       var failure: String?
       do {
-        try seed(home, from: configuration.settings, consented: consented)
+        try seed(
+          home,
+          from: configuration.settings,
+          consented: consented,
+          onlyAthinaFolder: onlyAthinaFolder
+        )
         let directory = try ControlDirectory.make()
         control = directory
         say("control directory \(directory.url.path)")
@@ -395,9 +415,16 @@
 
     /// A fresh home with the seeded settings: the owner's own apps excluded, so a replayed
     /// callout never lands on his work, the triage gate at its 5 second floor, and, unless
-    /// `consented` is false, an Allow on the consent page.
-    private static func seed(_ home: URL, from settings: URL, consented: Bool) throws {
-      let support = home.appendingPathComponent("Library/Application Support/owlside")
+    /// `consented` is false, an Allow on the consent page. `onlyAthinaFolder` seeds Athina's
+    /// folder instead, and no Owlside one.
+    private static func seed(
+      _ home: URL,
+      from settings: URL,
+      consented: Bool,
+      onlyAthinaFolder: Bool
+    ) throws {
+      let folder = onlyAthinaFolder ? "athina" : "owlside"
+      let support = home.appendingPathComponent("Library/Application Support/\(folder)")
       try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
       let seeded = support.appendingPathComponent("settings.json")
       guard !consented else {
