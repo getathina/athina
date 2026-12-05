@@ -13,7 +13,7 @@ change makes it stale, and the separate live check of the models' answers.
 
 ```sh
 make run                            # the committed fixtures
-make run REPLAY_DIR=~/Library/Application\ Support/athina/recordings
+make run REPLAY_DIR=~/Library/Application\ Support/owlside/recordings
 make run ALLOW_STALE=1              # also serve stale fixtures, see below
 make run TIME_SCALE=60              # on a clock 60 times real time, see A faster clock
 make run SETTINGS=check.json LANE=a # its own settings, in a lane of its own, see Replays side by side
@@ -48,12 +48,15 @@ is the rule, under test.
 **A replay runs against files of its own, seeded from your live settings.** A
 replay, and a replay that was refused, keeps its journal and settings in a data
 directory of its own rather than beside the live ones: a new one for each
-launch, `~/Library/Application Support/athina/replay/launch-<pid>-<random>`,
+launch, `~/Library/Application Support/owlside/replay/launch-<pid>-<random>`,
 which it names as it starts (see [Replays side by side](#replays-side-by-side)). Every replay launch
 starts from your live settings, read and never written (or from the defaults
 when there are none), unless `--settings` names another file, so the apps you
 excluded stay excluded, and your retention and sensing choices hold, exactly as
-you set them. Nothing a replay does, a suggestion and its feedback, a Not Now
+you set them. Until the first live launch moves the data folder from its old
+`athina` name, the live settings are still in `athina/settings.json`, and a
+replay reads that file, never writing it; once `owlside/settings.json` exists,
+it is the one used. Nothing a replay does, a suggestion and its feedback, a Not Now
 or Never for This, a changed setting, reaches the live journal, the live
 settings, another replay, or the prompts of a later live run; a setting
 changed during a replay lasts until the app quits. `--record` is a real session
@@ -251,7 +254,7 @@ scripts/advance-clock.sh a 2h                     # moves only lane a's clock, a
 ## Record
 
 ```sh
-make record SPEND=1                          # into ~/Library/Application Support/athina/recordings
+make record SPEND=1                          # into ~/Library/Application Support/owlside/recordings
 make record SPEND=1 RECORD_DIR=recordings    # into ./recordings, which git ignores
 ```
 
@@ -277,7 +280,7 @@ the Owlside card, and the call log, so a recording that could write nothing
 never spends anything. Those refused calls are journaled as live errors that
 cost nothing, not as replays. The menu bar shows **Recording** beside the mark
 while it runs. Deleting the app's own recordings directory,
-`~/Library/Application Support/athina/recordings`, deletes every recording.
+`~/Library/Application Support/owlside/recordings`, deletes every recording.
 
 A file's name starts with the time its call started, to the millisecond, and
 each call is stamped in a later millisecond than the one before, even when two

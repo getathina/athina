@@ -138,7 +138,7 @@ cmd_warm() {
 
 	local building="$CACHE_ROOT/warm-home.building"
 	rm -rf "$building"
-	mkdir -p "$building/Library/Application Support/athina"
+	mkdir -p "$building/Library/Application Support/owlside"
 	HOME_DIR="$building"
 	seed_settings "$building"
 
@@ -170,7 +170,7 @@ cmd_warm() {
 	ATHINA_PID=""
 	sleep 1
 	# Keep the caches, drop everything the session wrote about itself.
-	rm -rf "$building/Library/Application Support/athina"
+	rm -rf "$building/Library/Application Support/owlside"
 	date '+%Y-%m-%d %H:%M:%S' >"$building/.athina-e2e-warm"
 	rm -rf "$WARM_HOME"
 	mkdir -p "$(dirname "$WARM_HOME")"
@@ -435,7 +435,7 @@ cmd_journal() {
 	# `|| true` so a replay root that is not there reaches the guard below: under
 	# `set -euo pipefail` the failing `find` would otherwise end the script here,
 	# silently, in exactly the case the message names.
-	journal="$(find "$home/Library/Application Support/athina/replay" -maxdepth 2 -name 'journal.sqlite' -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1 || true)"
+	journal="$(find "$home/Library/Application Support/owlside/replay" -maxdepth 2 -name 'journal.sqlite' -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1 || true)"
 	[ -n "$journal" ] || die "no journal under $home; that home may hold no replay"
 	"$DRIVE" journal "$journal" "$query"
 }

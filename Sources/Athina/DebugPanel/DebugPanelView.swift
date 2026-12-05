@@ -359,6 +359,12 @@ private struct NowPane: View {
               .font(.caption)
               .textSelection(.enabled)
           }
+          let move = LaunchDataMove.outcome
+          if let note = move.note {
+            StatusLabel(note, kind: move.needsAttention ? .warning : .info)
+              .font(.caption)
+              .textSelection(.enabled)
+          }
           if let stats = state.journalStats {
             Field(label: "Size", value: Formatting.bytes(stats.usedBytes))
             Field(

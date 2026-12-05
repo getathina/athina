@@ -97,7 +97,9 @@ covers with gray.
 
 ## Journal
 
-`~/Library/Application Support/athina/journal.sqlite`, WAL mode, incremental
+`~/Library/Application Support/owlside/journal.sqlite` (the first live launch
+renames the `athina` folder the app kept before, see `DataFolderMove`), WAL
+mode, incremental
 vacuum. Tables: `observations` (timestamp, app, window, accessibility summary
 and JSON, OCR text and blocks, frame hash, frame geometry, reason), `thumbnails`
 (JPEG blob per observation, separate so it can expire first), `events`

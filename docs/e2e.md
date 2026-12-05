@@ -141,6 +141,7 @@ A change that touches none of those takes no screen time.
 | `settings-corrections` | api | Settings > Models' Spend at most names its range, takes $5,000 and $0 typed as $1,000.00 and $0.05, saying so in the row and to VoiceOver, and takes $3 as typed with no correction; a replayed Test Connection's result is announced |
 | `debug-timeline` | api | the debug panel's Timeline, open from launch, lists each journal row once: its entry count matches the journal, and the startup Started row appears once, listed by the live query of the journal rather than once from a load and again from a write |
 | `launch-arguments` | api | `--open settings:advanced` after a flag that takes no value (`--allow-stale-fixtures`) still opens Settings on that pane, where AppKit once took the pane's name for a document to open and opened no window |
+| `replay-reads-athina-settings` | api | a replay started from a home that holds only Athina's settings folder reads that file: the app it excludes stays excluded, Athina's settings file is unchanged byte for byte, the folder holds nothing else, and no Owlside settings file is created |
 | `demo` | screen | records the demo from the real screen (`demo.mov` in its evidence): the committed fixtures' own scene in TextEdit, the switch to the script, the note under the menu bar with the callout on the script's line, and Tell Me More opening the explanation, checking each along the way; it runs only when named, since a run of every scenario is a check and this is a recording, and `make demo` cuts the GIF from it (see [The committed fixtures](replay.md#the-committed-fixtures)) |
 
 A scenario prints one JSON line on the harness's standard output, with the
@@ -179,8 +180,10 @@ The settings every run starts from, `scripts/e2e/lib/settings.json`, carry an
 Allow to the current consent disclosure (see [Consent](privacy.md#consent)),
 so a scenario starts sensing as the owner's own Owlside does; `consent-first`
 starts without one (`Run.scenario(consented: false)`), as a fresh install
-does. A disclosure version bump fails the unit tests until the seed is bumped
-with it.
+does. `replay-reads-athina-settings` seeds Athina's settings folder and no
+Owlside one (`Run.scenario(onlyAthinaFolder: true)`), as a Mac that has not
+moved its data yet is. A disclosure version bump fails the unit tests until the
+seed is bumped with it.
 
 ## Drive helpers
 
@@ -486,9 +489,10 @@ launched for these requests, failed at 2.05 seconds there.
   TextEdit the harness started is then quit by its pid (`quit`), not signalled:
   one stopped by a signal right after the sweep can still bring the swept
   documents back, its saved window state not yet caught up.
-- **A sandbox** denies the real `~/Library/Application Support/athina`, the
-  `mentor` folder beside it that the app kept before the rename, and all
-  outbound network, so no run can reach live data or make a live call.
+- **A sandbox** denies the real `~/Library/Application Support/owlside`, the
+  `athina` and `mentor` folders beside it that the app kept under its earlier
+  names, and all outbound network, so no run can reach live data or make a
+  live call.
 - **Cleanup runs on failure**, through a trap on the real screen and in each
   API-tier test's own ending: helpers, taps, staged apps, the app itself, the
   preferences, the control directory, and the scratch home. `clean` leaves a run that

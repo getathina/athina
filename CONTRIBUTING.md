@@ -46,7 +46,7 @@ make doctor                  # start here: names what this Mac is missing (Xcode
 make                         # lists every command with its variables under it, grouped Everyday and Occasional
 make build                   # builds build/Athina.app, the development bundle (make all is the same)
 make run                     # builds and launches a replay: recorded fixtures, no network, no key, no spend (TIME_SCALE=60 runs its clock faster)
-make test                    # runs swift test, the replayed loop and the fixture freshness check included (FILTER=<name> for some tests, TARGETS=<names> for some test targets), then checks a build without the ControlAPI trait carries no control API, as CI's test check does
+make test                    # runs swift test, the replayed loop and the fixture freshness check included (FILTER=<name> for some tests, TARGETS=<names> for some test targets), then checks a build without the ControlAPI trait carries no control API, then runs the spend-cap check (scripts/launch-spend-cap-test.sh), as CI's test check does
 make test-e2e                # runs the end-to-end scenarios, replays only (SCENARIO=<name>, JOBS=<n>; see docs/e2e.md)
 make snapshots               # the smoke set drawn on this Mac at HEAD and at main, and every changed screen reported
 make check                   # lint, test and snapshots: the one command to run before a push, and what local validation runs

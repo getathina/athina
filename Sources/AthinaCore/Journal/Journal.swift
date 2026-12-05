@@ -64,7 +64,7 @@ public actor Journal {
     return encoder
   }()
 
-  /// `~/Library/Application Support/athina/journal.sqlite`, or the same file
+  /// `~/Library/Application Support/owlside/journal.sqlite`, or the same file
   /// in another data directory (see `LaunchFiles`).
   public static func defaultURL(in directory: URL = AppPaths.supportDirectory()) -> URL {
     directory.appendingPathComponent("journal.sqlite")

@@ -73,7 +73,11 @@ expand_tilde() {
 # Models, `mentor.hourlySpendCap` in the live settings.json, clamped as
 # `MentorSettings.validated()` clamps it, and its default when unset.
 spend_cap() {
-	local file="$HOME/Library/Application Support/athina/settings.json" cap=""
+	local support="$HOME/Library/Application Support" cap="" file
+	# Until the first live launch moves Athina's folder, the settings are still
+	# there; this only reads them, as the replay seed does (LaunchFiles).
+	file="$support/owlside/settings.json"
+	[ -f "$file" ] || file="$support/athina/settings.json"
 	if [ -f "$file" ]; then
 		cap="$(plutil -extract mentor.hourlySpendCap raw -o - "$file" 2>/dev/null || true)"
 	fi

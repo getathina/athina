@@ -115,8 +115,9 @@ jobs:
   test:
     # Gate 1's compile, then gate 2 on a pull request and gate 3 on main: the
     # package and its tests compiled, then make test as people run it, swift
-    # test and the check that a build without the ControlAPI trait carries no
-    # control API, on the debug Athina the tests' build already made
+    # test, the check that a build without the ControlAPI trait carries no
+    # control API, on the debug Athina the tests' build already made, and the
+    # spend-cap check
     # (scripts/test.sh). On a pull request it runs only the test targets the
     # change can affect, all of them on main and by hand. The package targets
     # macOS 26, so it needs the Xcode 26 SDK that the macos-26 image ships.

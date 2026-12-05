@@ -5,10 +5,13 @@
 ;; a live model call but the absence of a key. This denies both outright.
 ;;
 ;; __LIVE_SUPPORT__ is replaced with the owner's Application Support directory
-;; when a run writes its copy of this profile, and __LEGACY_SUPPORT__ with the
-;; one the app kept while it was called Mentor, which stays on the owner's Mac.
+;; when a run writes its copy of this profile, __ATHINA_SUPPORT__ with the one
+;; the app kept while it was called Athina, which the first live launch
+;; renames, and __LEGACY_SUPPORT__ with the one it kept while it was called
+;; Mentor, which stays on the owner's Mac.
 (version 1)
 (allow default)
 (deny file* (subpath "__LIVE_SUPPORT__"))
+(deny file* (subpath "__ATHINA_SUPPORT__"))
 (deny file* (subpath "__LEGACY_SUPPORT__"))
 (deny network-outbound)

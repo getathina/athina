@@ -80,8 +80,11 @@
     }
 
     /// The owner's real data, which every run is kept away from: where the app keeps it now,
-    /// and the folder it kept while it was called Mentor, which stays on the owner's Mac.
+    /// the folder it kept while it was called Athina, which the first live launch renames, and
+    /// the one it kept while it was called Mentor, which stays on the owner's Mac.
     static let liveData = [
+      FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/owlside"),
       FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/athina"),
       FileManager.default.homeDirectoryForCurrentUser

@@ -231,7 +231,7 @@ public enum CallFixtureFiles {
   public static let minimumExactKeyLength = 16
 
   /// Where `Athina --record` writes when no directory is given:
-  /// `~/Library/Application Support/athina/recordings`, outside any
+  /// `~/Library/Application Support/owlside/recordings`, outside any
   /// repository, created with mode 0700.
   public static func defaultRecordingDirectory() -> URL {
     AppPaths.supportDirectory().appendingPathComponent("recordings", isDirectory: true)
