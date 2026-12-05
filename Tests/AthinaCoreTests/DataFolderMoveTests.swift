@@ -4,15 +4,10 @@ import Testing
 
 @testable import AthinaCore
 
-/// The move of the data folder Athina kept to the one Owlside keeps.
+/// A file manager whose listing of one folder is empty.
 ///
-/// This is a person's real journal, settings and recorded calls, so every case
-/// is checked on a fake Athina install: a fresh install, the move, a launch
-/// after it, a folder Owlside made first, both folders holding data, and a
-/// journal or a replay still in use. Every case runs in a throwaway folder,
-/// never the real Application Support.
-/// A file manager whose listing of one folder is empty, as a stale check made
-/// before a second live copy wrote into it sees it. Everything else is real.
+/// It stands in for a stale check made before a second live copy wrote into
+/// the folder. Everything else is real.
 private final class StaleListing: FileManager {
   let staleFolder: String
 
@@ -26,6 +21,13 @@ private final class StaleListing: FileManager {
   }
 }
 
+/// The move of the data folder Athina kept to the one Owlside keeps.
+///
+/// This is a person's real journal, settings and recorded calls, so every case
+/// is checked on a fake Athina install: a fresh install, the move, a launch
+/// after it, a folder Owlside made first, both folders holding data, and a
+/// journal or a replay still in use. Every case runs in a throwaway folder,
+/// never the real Application Support.
 @Suite struct DataFolderMoveTests {
   private let manager = FileManager.default
 

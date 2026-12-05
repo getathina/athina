@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # `make test`, which CI's test check runs as it stands: swift test, the
-# replayed loop and the fixture freshness check included, then the check that
-# a build without the ControlAPI trait carries no control API (docs/e2e.md "The
-# control API"), then the spend-cap check (scripts/launch-spend-cap-test.sh),
-# which runs on the whole suite only and not on a filtered run. The debug Athina the tests' build already made is such a
-# build, so it checks that one rather than compiling the package again; `swift
-# build` only confirms it is current. Ends in one summary line; the whole
-# output is in build/logs (scripts/quietly.sh).
+# replayed loop and the fixture freshness check included, then the spend-cap
+# check (scripts/launch-spend-cap-test.sh) when every target is tested, a
+# filtered run included, then the check that a build without the ControlAPI
+# trait carries no control API (docs/e2e.md "The control API"). The debug
+# Athina the tests' build already made is such a build, so it checks that one
+# rather than compiling the package again; `swift build` only confirms it is
+# current. Ends in one summary line; the whole output is in build/logs
+# (scripts/quietly.sh).
 #
 # The tests on the quarantine list, Tests/quarantine.json, run on their own
 # after the rest, and their failure is reported, not counted; nothing runs
