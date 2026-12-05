@@ -125,7 +125,7 @@ With neither Screen Recording nor Accessibility, Owlside watches nothing. Notici
 - **Who receives it.** Only the provider you chose: Anthropic, OpenAI, or OpenCode, which passes each call on to Anthropic or OpenAI, whichever makes the model you picked. TypeSafe receives the quick look's text, never a screenshot, and does not train Jev on it.
 - **Excluded apps.** While one is in front, Owlside captures and reads nothing and notes only the app's name, which can be sent. Its windows are left out of every screenshot, in front or not.
 - **Pause and idle.** Pausing, or a minute away, stops all watching: no screenshots and no app or window noted. A call already on its way may finish, but its note is not shown while paused.
-- **Your data.** It stays on your Mac, in `~/Library/Application Support/athina`. Choose **Delete Everything…** in Settings > Privacy to erase it at any time.
+- **Your data.** It stays on your Mac, in `~/Library/Application Support/owlside`; the first time Owlside opens, it moves the `athina` folder from when it was called Athina there, whole. Choose **Delete Everything…** in Settings > Privacy to erase it at any time.
 
 The full model is in [the privacy model](./docs/privacy.md). Report a security issue as [SECURITY.md](./SECURITY.md) describes.
 
