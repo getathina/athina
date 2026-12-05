@@ -10,8 +10,8 @@
     /// Until the first live launch moves the data folder, a replay reads `athina/settings.json`
     /// and writes nothing there (docs/replay.md), so a replay can start from the settings the
     /// owner chose and leave his folder alone. The seeded settings exclude `com.apple.MobileSMS`.
-    /// This also covers the replay half of replay-and-snapshot-isolation: no replay renames or
-    /// changes either folder. The snapshot render half has no harness route.
+    /// A replay never moves the data folder (`LaunchDataMove`), so the folders it finds stay as
+    /// they were.
     @Test func `replay-reads-athina-settings`() async {
       await Run.scenario("replay-reads-athina-settings", onlyAthinaFolder: true) { run in
         let home = run.evidence.appendingPathComponent("home/Library/Application Support")
@@ -25,15 +25,17 @@
           try await run.control.setting("excludedBundleIDs").array?
             .compactMap(\.string).contains("com.apple.MobileSMS") ?? false
         )
+        let expectedSettings: Data? = seeded
         run.check(
           "athina/settings.json is byte for byte what the replay started from",
-          seeded,
-          try Data(contentsOf: athina.appendingPathComponent("settings.json"))
+          expectedSettings,
+          try? Data(contentsOf: athina.appendingPathComponent("settings.json"))
         )
+        let expectedListing: [String]? = ["settings.json"]
         run.check(
           "athina holds only its settings file",
-          ["settings.json"],
-          try FileManager.default.contentsOfDirectory(atPath: athina.path).sorted()
+          expectedListing,
+          (try? FileManager.default.contentsOfDirectory(atPath: athina.path))?.sorted()
         )
         run.check(
           "no owlside settings file is created by the replay",
