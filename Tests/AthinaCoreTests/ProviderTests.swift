@@ -165,7 +165,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     }
     // TypeSafe is never the chosen provider; asked about, it reads as the default.
     #expect(ConsentDisclosure(for: .typeSafe) == ConsentDisclosure(for: .anthropic))
-    #expect(Consent.disclosureVersion == 2)
+    #expect(Consent.disclosureVersion == 3)
     #expect(ConsentDisclosure(for: .openAI).summary.contains("OpenAI"))
     #expect(ConsentDisclosure(for: .openCode).summary.contains("Anomaly"))
   }

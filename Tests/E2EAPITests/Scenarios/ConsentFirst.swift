@@ -8,7 +8,7 @@
     ///
     /// A first launch, and every install from before the consent window existed, starts with no
     /// Allow on record (docs/privacy.md "Consent"). The Setup window then opens on its consent
-    /// page, titled "Athina and Your Privacy", ahead of the permissions page, and while it waits
+    /// page, titled "Owlside and Your Privacy", ahead of the permissions page, and while it waits
     /// a window scripted in front is neither journaled nor sent, and the menu says Athina is not
     /// watching and offers Allow Watching…. Allow, clicked in the window, starts sensing and the
     /// mentor loop and, with every permission granted and no key needed in a replay, closes the
@@ -20,7 +20,7 @@
     @Test func `consent-first`() async {
       await Run.scenario("consent-first", consented: false) { run in
         let control = run.control
-        let consentWindow = "Athina and Your Privacy"
+        let consentWindow = "Owlside and Your Privacy"
         // Everything the journal holds about what the person did, and every model call: what
         // must not grow while there is no Allow.
         let activity = {

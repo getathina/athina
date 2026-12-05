@@ -149,7 +149,7 @@
 ## Consent
 
 Nothing is sensed and nothing is sent until the person allows it. The consent
-page of the Setup window, titled "Athina and Your Privacy", is the first thing
+page of the Setup window, titled "Owlside and Your Privacy", is the first thing
 a launch shows while there is no Allow on record: a first launch, an install
 from before the window existed, and a launch after Not Now or a withdrawal. It
 comes before the permissions page, which Allow moves on to only when a
