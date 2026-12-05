@@ -247,13 +247,13 @@ apply, then run the job again, then merge.
 fails unless a pull request's title follows Conventional Commits 1.0.0 as
 CONTRIBUTING.md's [rules](../CONTRIBUTING.md#conventional-commits) apply it,
 `type(scope)!: description` with the scope and the `!` optional, and fails a
-title scoped with the app's name, `athina` or `mentor`, since the title
-becomes the squash commit's subject on main: the repository's squash commit
-title setting, which the owner keeps in the repository's settings rather than
-a file, is the pull request title. It runs again when the title is edited,
-in a workflow of its own so an edit never restarts `ci.yml`'s checks, so the
-title it last passed is the subject that lands. It runs on GitHub's Ubuntu
-runner, in seconds.
+title scoped with the app's name, `owlside`, or an earlier one, `athina` or
+`mentor`, since the title becomes the squash commit's subject on main: the
+repository's squash commit title setting, which the owner keeps in the
+repository's settings rather than a file, is the pull request title. It runs
+again when the title is edited, in a workflow of its own so an edit never
+restarts `ci.yml`'s checks, so the title it last passed is the subject that
+lands. It runs on GitHub's Ubuntu runner, in seconds.
 
 **Dependency updates.** Renovate (`.github/renovate.json5`) opens the update
 pull requests, weekly on Monday morning: one for the GitHub Actions the

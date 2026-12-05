@@ -162,7 +162,8 @@ strictly:
 - **A scope**, when given, is a noun naming one section of the codebase,
   such as `e2e`, `ci`, `settings`, `debug-panel`, `consent`, `replay`,
   `history`, `menu`, `snapshots` or `release`; never the app's name,
-  `athina` or `mentor`. A change that spans the app has no scope.
+  `owlside`, or its earlier names, `athina` and `mentor`. A change that
+  spans the app has no scope.
 - **A breaking change**, such as removing or changing behaviour a person
   relies on, carries `!` before the colon and a `BREAKING CHANGE: ...`
   footer saying what breaks.
@@ -172,9 +173,9 @@ strictly:
   since the repository squashes under the pull request title (a repository
   setting the owner keeps, not a file), so it follows the same rules, and
   `pr-title`, a required check, fails a title that does not or that uses the
-  scope `athina` or `mentor`. The squash commit's body is free-form under the
-  spec, whatever GitHub fills it with; a breaking change's footer goes at its
-  end.
+  scope `owlside`, `athina` or `mentor`. The squash commit's body is
+  free-form under the spec, whatever GitHub fills it with; a breaking
+  change's footer goes at its end.
 
 For example `feat(history): search past suggestions`,
 `fix(consent): keep Allow enabled after a relaunch`,
