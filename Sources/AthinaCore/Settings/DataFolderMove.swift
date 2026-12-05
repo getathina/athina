@@ -120,8 +120,16 @@ public enum DataFolderMove {
       )
     }
     do {
-      // Only what the app made there on its own, which no running replay holds.
-      if manager.fileExists(atPath: new.path) { try manager.removeItem(at: new) }
+      // Clear only what the app made there on its own, then the folder itself.
+      // `rmdir` removes it only while it is empty, so data a second copy has
+      // just written there makes this fail instead of being deleted.
+      for name in disposable {
+        let entry = new.appendingPathComponent(name)
+        if manager.fileExists(atPath: entry.path) { try manager.removeItem(at: entry) }
+      }
+      if rmdir(new.path) != 0, errno != ENOENT {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+      }
       try manager.moveItem(at: old, to: new)
     } catch {
       return .failed(

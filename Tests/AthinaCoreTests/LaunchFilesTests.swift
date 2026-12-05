@@ -140,7 +140,7 @@ private func finishedLaunch(_ name: String, in support: URL, written: Date) thro
   }
 
   /// A live launch on a Mac with no Athina files yet starts its own journal
-  /// and default settings in `athina`, whether or not a `mentor` folder, left
+  /// and default settings in `owlside`, whether or not a `mentor` folder, left
   /// by the app's earlier name, sits beside it; that folder is never read,
   /// moved or changed, and nothing about it is reported.
   @Test(arguments: [false, true])

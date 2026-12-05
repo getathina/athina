@@ -128,8 +128,8 @@ import Testing
       Issue.record("expected the move, got \(outcome)")
       return
     }
-    #expect(from == DataFolderMove.readable(files.old))
-    #expect(to == DataFolderMove.readable(files.new))
+    #expect(from == files.old.path)
+    #expect(to == files.new.path)
     #expect(outcome.note == "Moved your data from \(from) to \(to).")
     #expect(!outcome.needsAttention)
     #expect(!outcome.stopsLaunch)
@@ -207,8 +207,8 @@ import Testing
       Issue.record("both folders holding data must be refused, got \(outcome)")
       return
     }
-    #expect(reason.contains(DataFolderMove.readable(files.old)))
-    #expect(reason.contains(DataFolderMove.readable(files.new)))
+    #expect(reason.contains(files.old.path))
+    #expect(reason.contains(files.new.path))
     #expect(outcome.needsAttention)
     #expect(!outcome.stopsLaunch)
     #expect(try everyByte(in: files.old) == old)
@@ -271,7 +271,7 @@ import Testing
       Issue.record("a running replay must stop the move, got \(outcome)")
       return
     }
-    #expect(reason.contains("A replay (pid 4242) is using \(DataFolderMove.readable(folder))"))
+    #expect(reason.contains("A replay (pid 4242) is using \(folder.path)"))
     #expect(outcome.stopsLaunch)
     #expect(manager.fileExists(atPath: files.old.appendingPathComponent("journal.sqlite").path))
     #expect(
@@ -318,5 +318,14 @@ import Testing
     )
     #expect(DataFolderMove.run(from: files.old, to: files.new) == .nothingToMove)
     #expect(manager.fileExists(atPath: files.old.path))
+  }
+
+  /// A folder under the home folder is written with `~`, as people read it in
+  /// Settings; the throwaway folders above sit outside it, so only this case
+  /// covers the abbreviation.
+  @Test func aFolderUnderTheHomeFolderIsWrittenWithATilde() {
+    let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    let folder = home.appendingPathComponent("Library/Application Support/owlside")
+    #expect(DataFolderMove.readable(folder) == "~/Library/Application Support/owlside")
   }
 }
